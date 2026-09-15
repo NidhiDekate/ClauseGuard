@@ -1,5 +1,5 @@
 # graph.py
-# the actual langgraph pipeline, now complete:
+# the actual langgraph pipeline:
 # planner -> retriever -> reviewer -> calculator -> report
 #
 # usage: python src/agents/graph.py
