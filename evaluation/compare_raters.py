@@ -37,7 +37,7 @@ RUNS = 5
 
 # USD per token. OpenRouter's public price list, checked 2026-12-23
 PRICE_IN, PRICE_OUT = 0.75e-6, 3.75e-6
-SPEND_LIMIT = 0.95
+SPEND_LIMIT = 1.05
 
 # output tokens per paragraph in the first run, compare_raters_ftc.json, thinking
 # included. each way rated 15 paragraphs 5 times. C has never run, so it is a guess

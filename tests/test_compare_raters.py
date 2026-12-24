@@ -85,7 +85,7 @@ def test_the_amount_held_back_is_for_the_limit_the_call_really_has(script, model
 
 
 def test_the_estimate_covers_every_way_and_is_under_the_stop(script, capsys):
-    assert script.SPEND_LIMIT == 0.95
+    assert script.SPEND_LIMIT == 1.05
     assert 0 < script.estimate() < script.SPEND_LIMIT
     out = capsys.readouterr().out
     assert all(line in out for line in ("A: 75 calls", "B: 5 calls", "C: 15 calls"))
