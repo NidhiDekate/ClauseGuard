@@ -188,7 +188,7 @@ def test_report_wording(models):  # noqa: F811
     models.reply = reply
     text = page_text(analyze()).replace("**", "")
     for sentence in (f"{LATE_FEES}: CONCERNING",
-                     "security deposit terms: not addressed in this document",
+                     "security deposit terms: not found. It may still be in your lease, so check for it yourself.",
                      "guest and occupancy restrictions: analysis failed, so nothing can be said",
                      "liability and indemnification: found, but could not be rated",
                      "1 of 8 topics could not be checked. That says nothing about your lease."):
@@ -208,7 +208,7 @@ def test_frontend_wording(monkeypatch):
         {"category": "liability", "status": "found", "label": "neutral", "reason": "R.", "clause": "B."}])
     text = page_text(app).replace("**", "")
     assert "2. Your report" in [s.value for s in app.subheader]
-    for sentence in ("deposit: not addressed in this document", "guests: analysis failed",
+    for sentence in ("deposit: not found. It may still be in your lease, so check for it yourself.", "guests: analysis failed",
                      "repairs: found, but could not be rated", "liability: NEUTRAL"):
         assert sentence in text, sentence
     assert "\u2014" not in text

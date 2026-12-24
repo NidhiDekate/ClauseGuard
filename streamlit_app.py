@@ -165,7 +165,7 @@ if st.button("Analyze", type="primary", disabled=not has_document):
     col1.metric("Concerning", len(concerning))
     col2.metric("Neutral", len(neutral))
     col3.metric("Favorable", len(favorable))
-    col4.metric("Not addressed", len(not_addressed))
+    col4.metric("Not found", len(not_addressed))
     col5.metric("Not rated", len(unrated))
     if len(not_addressed) == len(report):
         st.warning("None of the 8 topics were found. This document may not be a lease, "
@@ -197,7 +197,7 @@ if st.button("Analyze", type="primary", disabled=not has_document):
             continue
 
         if finding["status"] == "not_addressed":
-            st.info(f"**{finding['category']}**: not addressed in this document")
+            st.info(f"**{finding['category']}**: not found. It may still be in your lease, so check for it yourself.")
             continue
 
         label = finding["label"]

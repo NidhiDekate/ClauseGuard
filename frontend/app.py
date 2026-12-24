@@ -75,7 +75,7 @@ if "document_text" in st.session_state:
             col1.metric("Concerning", len(concerning))
             col2.metric("Neutral", len(neutral))
             col3.metric("Favorable", len(favorable))
-            col4.metric("Not addressed", len(not_addressed))
+            col4.metric("Not found", len(not_addressed))
             col5.metric("Not rated", len(unrated))
             if unrated:
                 st.warning(f"{len(unrated)} of {len(report)} topics could not be rated. The clause was found, "
@@ -100,7 +100,7 @@ if "document_text" in st.session_state:
                     continue
 
                 if finding["status"] == "not_addressed":
-                    st.info(f"**{finding['category']}**: not addressed in this document")
+                    st.info(f"**{finding['category']}**: not found. It may still be in your lease, so check for it yourself.")
                     continue
 
                 label = finding["label"]
