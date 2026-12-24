@@ -25,12 +25,12 @@ class CallBudgetError(Exception):
 
 def validate_document(text):
     if not text or len(text.strip()) < MIN_DOCUMENT_CHARS:
-        raise DocumentValidationError("Document is empty or too short to analyze meaningfully.")
+        raise DocumentValidationError("This text is empty or too short to check.")
 
     if len(text) > MAX_DOCUMENT_CHARS:
         raise DocumentValidationError(
-            f"Document is {len(text)} characters, over the {MAX_DOCUMENT_CHARS} limit. "
-            "Longer documents need chunked/paginated analysis - not supported yet."
+            f"This document is too long. It has {len(text):,} characters, "
+            f"and ClauseGuard can read up to {MAX_DOCUMENT_CHARS:,}."
         )
 
 

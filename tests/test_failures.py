@@ -4,6 +4,7 @@
 # Run: python -m pytest tests/test_failures.py
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -106,7 +107,8 @@ def page_text(app):
     for kind in ("markdown", "caption", "warning", "info", "error", "code"):
         parts += [e.value for e in app.get(kind)]
     parts += [f"{e.message} {e.stack_trace}" for e in app.exception]
-    return "\n".join(str(p) for p in parts)
+    # the app escapes markdown with backslashes, which the browser does not show
+    return re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", "\n".join(str(p) for p in parts))
 
 
 def assert_full_report(app):
@@ -186,12 +188,16 @@ def test_calculator_failure_only_drops_the_dollar_figure(models):
 
 # --- 3. the classifier fallback ---
 
-def test_classifier_fallback_shows_the_warning(models):
+def test_classifier_fallback_shows_the_warning(models, capsys):
     models.reply = lambda node, provider, text: (
         RuntimeError("out of credit") if node == "classifier" and provider == "openrouter" else None)
     app = analyze()
     assert_full_report(app)
-    assert "Ran on a backup model" in page_text(app)
+    assert ("One of the AI models was not available, so a backup model did its work. Results may "
+            "differ from a normal run, and the second check may be weaker than usual.") in page_text(app)
+    # the model names are for the log, not the visitor
+    assert "gpt-oss" not in page_text(app) and "gemini" not in page_text(app)
+    assert "backup model used: google/gemini-3.6-flash to openai/gpt-oss-120b" in capsys.readouterr().out
     # only recorded: every clause still tries gemini first, then gpt-oss
     assert models.calls.count(("classifier", "openrouter")) == 8
     assert models.calls.count(("classifier", "groq")) == 8
@@ -200,4 +206,4 @@ def test_classifier_fallback_shows_the_warning(models):
 def test_normal_run_shows_no_warning(models):
     app = analyze()
     assert_full_report(app)
-    assert "Ran on a backup model" not in page_text(app)
+    assert "backup model" not in page_text(app)

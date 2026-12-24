@@ -6,6 +6,7 @@
 # (make sure the backend is running first: uvicorn api.main:app --reload)
 
 import os
+import re
 from pathlib import Path
 
 import requests
@@ -21,9 +22,19 @@ SAMPLE_DOCS = {
     "FTC sample lease": "data/sample_docs/ftc_lease_sample.txt",
 }
 
+
+def as_plain_text(text):
+    """Stop streamlit reading contract text as formatting. Without this, two
+    dollar signs in a clause turn into a formula and disappear."""
+    text = re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", text)
+    # keep line breaks, and drop indents, which markdown shows as code
+    return re.sub(r"\s*\n[ \t]*", "  \n", text)
+
 st.set_page_config(page_title="ClauseGuard", page_icon="📄")
 st.title("ClauseGuard")
-st.caption("Understand a lease in under a minute — every finding backed by the exact clause it came from.")
+st.caption("Upload a lease. ClauseGuard checks 8 common topics, flags what could cost you, "
+           "and shows you the clause behind each flag.")
+st.caption("⚠️ Educational AI engineering project. Not legal advice.")
 
 st.subheader("1. Choose a document")
 choice = st.radio("Source", ["Try a sample", "Upload my own"])
@@ -57,13 +68,18 @@ if "document_text" in st.session_state:
             neutral = [f for f in report if f.get("label") == "neutral"]
             favorable = [f for f in report if f.get("label") == "favorable"]
             not_addressed = [f for f in report if f["status"] == "not_addressed"]
+            unrated = [f for f in report if f["status"] == "found_unclassified"]
 
-            st.subheader("2. Decision report")
-            col1, col2, col3, col4 = st.columns(4)
+            st.subheader("2. Your report")
+            col1, col2, col3, col4, col5 = st.columns(5)
             col1.metric("Concerning", len(concerning))
             col2.metric("Neutral", len(neutral))
             col3.metric("Favorable", len(favorable))
             col4.metric("Not addressed", len(not_addressed))
+            col5.metric("Not rated", len(unrated))
+            if unrated:
+                st.warning(f"{len(unrated)} of {len(report)} topics could not be rated. The clause was found, "
+                           f"but the AI gave no usable rating. Read those clauses yourself.")
 
             for finding in report:
                 if finding["status"] == "error":
@@ -71,7 +87,7 @@ if "document_text" in st.session_state:
                     # server log and not to the visitor.
                     print(f"  [{finding['category']} failed: {finding.get('detail')}]", flush=True)
                     st.warning(
-                        f"**{finding['category']}** — analysis failed, so nothing can be said "
+                        f"**{finding['category']}**: analysis failed, so nothing can be said "
                         f"about this either way")
                     continue
 
@@ -79,18 +95,17 @@ if "document_text" in st.session_state:
                     # there is a clause but no label, because the classifier failed.
                     # reading finding["label"] here used to crash the page.
                     print(f"  [{finding['category']} could not be rated: {finding.get('detail')}]", flush=True)
-                    with st.expander(f"⚫ {finding['category']} — found, but could not be rated"):
-                        st.caption(f"Source: {finding['clause']}")
+                    with st.expander(f"⚫ {finding['category']}: found, but could not be rated"):
+                        st.caption(f"Source: {as_plain_text(finding['clause'])}")
                     continue
 
                 if finding["status"] == "not_addressed":
-                    st.info(f"**{finding['category']}** — not addressed in this document")
+                    st.info(f"**{finding['category']}**: not addressed in this document")
                     continue
 
                 label = finding["label"]
                 icon = {"concerning": "🔴", "neutral": "⚪", "favorable": "🟢"}.get(label, "⚫")
-                with st.expander(f"{icon} {finding['category']} — {label.upper()}"):
-                    st.write(finding["reason"])
-                    if "fee_exposure_10_days_late" in finding:
-                        st.write(f"**Estimated exposure at 10 days late:** ${finding['fee_exposure_10_days_late']}")
-                    st.caption(f"Source: {finding['clause']}")
+                with st.expander(f"{icon} {finding['category']}: {label.upper()}"):
+                    st.write(as_plain_text(finding["reason"]))
+                    # fee_exposure_10_days_late is hidden for now, see streamlit_app.py
+                    st.caption(f"Source: {as_plain_text(finding['clause'])}")
