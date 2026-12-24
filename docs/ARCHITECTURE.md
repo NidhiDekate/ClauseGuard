@@ -1,5 +1,10 @@
 # ClauseGuard Architecture
 
+> **This describes the older pipeline, which the API and `frontend/app.py` still use.**
+> `streamlit_app.py` no longer does. It splits the lease into its own paragraphs
+> (`src/rag/splitter.py`), rates every one (`src/raters.py`), and shows all of them, so its
+> coverage is not bounded by a list of categories.
+
 ClauseGuard is a pipeline, not a single prompt. A document is indexed, then walked through a
 LangGraph state machine that ends in a report.
 

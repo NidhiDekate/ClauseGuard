@@ -1,0 +1,160 @@
+# report_words.py
+# What the report says, once, for the screen and for the PDF.
+#
+# streamlit_app.py and report_pdf.py only decide how it looks. A sentence written
+# in one of them instead of here could be on the screen and not in the PDF.
+
+import re
+from typing import NamedTuple
+
+from lease_topics import TOPICS, is_mentioned
+from raters import concerning_worst_first, topics_not_found
+
+HARM_HEADINGS = {  # worst first, the order of HARMS in raters.py
+    "home": "You could lose your home",
+    "open_cost": "You could owe money with no upper limit",
+    "right": "You give up a right",
+    "landlord_alone": "The landlord decides alone",
+    "fixed_cost": "You could owe a set amount",
+    None: "Other concerns",  # the AI said concerning, but not why
+}
+LABEL_WORDS = {"concerning": "Concerning", "neutral": "Neutral", "favorable": "Favorable", None: "Not checked"}
+
+CONCERNING_MEANS = ("means the paragraph could cost you money, your home, or a right you would want to keep. "
+                    "A common term can still be concerning.")
+MAP_LINE = "One box per paragraph, in lease order"
+FROM_THE_LEASE = "From the lease"
+
+WORST_FIRST = "Worst first"
+NOT_CHECKED = "Not checked"
+NOT_CHECKED_LINE = "The AI gave no rating for these, so we cannot say anything about them. Read them yourself."
+REST = "Everything else we read"
+REST_LINE = "Shorter, because we found nothing concerning here."
+NUMBERS_LINE = " The number is the paragraph in your lease."
+
+
+class Notice(NamedTuple):
+    kind: str  # "error", "warning" or "info"
+    head: str  # shown in bold
+    body: str
+
+
+class Report(NamedTuple):
+    ratings: list      # every paragraph, in lease order
+    headline: str
+    counts: list       # [(label, how many)]
+    worst_first: list  # [(heading, [ratings])]
+    not_checked: list  # the paragraphs with no label
+    rest: list         # neutral and favorable
+    rest_line: str
+    not_found: list    # topics
+    notices: list
+
+
+def _no_numbers(ratings):
+    """True when the splitter found no numbering and made "piece 1", "piece 2"."""
+    return any(r.id.startswith("piece ") for r in ratings)
+
+
+def number_of(rating):
+    """What stands in the box: the lease's own number, a dash for the opening."""
+    return "\u2013" if rating.id == "intro" else rating.id.removeprefix("piece ")
+
+
+def title_of(rating):
+    """The paragraph's own title. Without one, its first words."""
+    if rating.id == "intro":
+        return "Opening of the lease"
+    # 5. or XIV. or (B) or 1.7.D, also twice, as in "C. C. If it appears"
+    body = re.sub(r"^(?:\d+(?:\.(?:\d+|[A-Z]))+[.):]?\s+|\(?(?:\d+|[IVXLC]+|[A-Z])[.):]\s*)+", "",
+                  rating.text.strip())
+    capitals = re.match(r"([A-Z][A-Z0-9 ,;/&'\u2019()\-]{3,70})(?:[:.]|\s*\n|(?=[A-Z][a-z])|$)", body)
+    if capitals:
+        title = capitals[1].strip()
+        rest = set(re.findall(r"\b[A-Z]{2,}\b", body[capitals.end():]))
+        # a word the text also writes in capitals is a name, like BHA
+        words = [w if w.strip("(),;") in rest else w.lower() for w in title.split()]
+        return " ".join(words)[:1].upper() + " ".join(words)[1:]
+    words = body.split()
+    if not words:
+        return f"Paragraph {number_of(rating)}"
+    # "Definition of Smoking. The term means" has a title too, in small letters
+    end = next((n for n, w in enumerate(words[:8], start=1) if w[-1] in ".:;"), None)
+    short = " ".join(words[:end or 7])
+    if end or len(words) <= 7:
+        short = short.rstrip(".:;")
+    else:
+        short = short.rstrip(".,:;") + "..."
+    # one "word" can be a whole line of underscores
+    short = short if len(short) <= 80 else short[:77] + "..."
+    return short[:1].upper() + short[1:]
+
+
+def reason_of(rating):
+    return rating.reason or "The AI gave no reason. Read this paragraph yourself."
+
+
+def _headline(ratings, concerning, read):
+    total = len(ratings)
+    if not read:
+        return f"None of the {total} paragraphs could be checked."
+    if read < total:
+        start = f"We read {read} of {total} paragraphs"
+    else:
+        start = f"We read all {total} paragraphs" if total > 1 else "We read 1 paragraph"
+    if not concerning:
+        return f"{start} and found nothing concerning."
+    return f"{start}. {concerning} {'is' if concerning == 1 else 'are'} concerning."
+
+
+def _notices(ratings, not_checked, not_found, used_backup):
+    out = []
+    if used_backup:
+        out.append(Notice("warning", "One of the AI models was not available, so a backup model did its work.",
+                          "Results may differ from a normal run."))
+    # a paragraph that was not checked could be the one that shows it is a lease
+    if not not_checked and len(topics_not_found(ratings)) == len(TOPICS):
+        out.append(Notice("warning", "This document may not be a lease.",
+                          "We did not find any of the usual lease topics, and ClauseGuard only checks leases."))
+    if len(not_checked) == len(ratings):
+        out.append(Notice("error", "Nothing was checked.",
+                          "The AI models gave no usable answer. That says nothing about your lease."))
+    elif not_checked:
+        out.append(Notice("warning", "Not checked.",
+                          f"Read these yourself: {', '.join(number_of(r) for r in not_checked)}."))
+    if _no_numbers(ratings):
+        out.append(Notice("info", "About the numbers.", "We could not find paragraph numbers in this lease, "
+                                                        "so we numbered its parts ourselves."))
+    if not_found:
+        it, them = ("It", "it") if len(not_found) == 1 else ("They", "them")
+        body = f"{'; '.join(not_found)}. {it} may still be in your lease, so check for {them} yourself."
+        if not_checked:
+            body += " Some paragraphs were not checked, and they could be about this."
+        out.append(Notice("info", "We did not find anything about:", body))
+    out.append(Notice("info", "How to read this.",
+                      f"Concerning {CONCERNING_MEANS} AI can miss things or get them wrong. "
+                      "This is not legal advice, and ClauseGuard only checks leases."))
+    return out
+
+
+def build_report(ratings, lease_text, used_backup=False):
+    """Everything the screen and the PDF show, from the ratings of rate_lease()."""
+    not_checked = [r for r in ratings if r.label is None]
+    concerning = concerning_worst_first(ratings)
+    # which topics a paragraph gets changes between runs, so the lease's own words
+    # must agree before we say that nothing was found.
+    not_found = [t for t in topics_not_found(ratings) if not is_mentioned(t, lease_text)]
+    if len(not_checked) == len(ratings):
+        not_found = []  # nothing was read, so nothing was looked for
+    counts = [(label, sum(r.label == label for r in ratings)) for label in LABEL_WORDS]
+    return Report(
+        ratings=ratings,
+        headline=_headline(ratings, len(concerning), len(ratings) - len(not_checked)),
+        counts=[(label, n) for label, n in counts if n or label],
+        worst_first=[(heading, group) for harm, heading in HARM_HEADINGS.items()
+                     if (group := [r for r in concerning if r.harm == harm])],
+        not_checked=not_checked,
+        rest=[r for r in ratings if r.label not in (None, "concerning")],
+        rest_line=REST_LINE + ("" if _no_numbers(ratings) else NUMBERS_LINE),
+        not_found=not_found,
+        notices=_notices(ratings, not_checked, not_found, used_backup))

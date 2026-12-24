@@ -1,19 +1,16 @@
 # streamlit_app.py
-# entry point for streamlit community cloud specifically. calls the
-# langgraph pipeline directly rather than over http to a separate fastapi
-# service, because streamlit cloud only runs one process - it "handles
-# containerization" itself and doesn't support a second service alongside it.
+# entry point for streamlit community cloud. splits the lease into its own
+# paragraphs, rates every one, and shows all of them.
 #
-# the real fastapi + streamlit split (api/main.py + frontend/app.py) is
-# still the actual architecture, still fully documented, still what you'd
-# run in local dev or any real multi-service deployment. this file exists
-# specifically because free-tier single-process hosting is a real, common
-# constraint - not a downgrade of the design, just a different packaging
-# of the same pipeline for this one hosting target.
+# everything runs in this one process, because streamlit cloud only runs one.
+# api/main.py with frontend/app.py is the other way to host this. those two still
+# use the older pipeline in src/agents/graph.py, which picks one clause for each
+# of a fixed list of topics.
 #
 # to run locally exactly as streamlit cloud will run it:
 #   streamlit run streamlit_app.py
 
+import html
 import re
 import sys
 import time
@@ -42,9 +39,13 @@ except Exception:
 _ROOT = Path(__file__).resolve().parent
 sys.path.append(str(_ROOT / "src"))
 sys.path.append(str(_ROOT / "src" / "agents"))
+sys.path.append(str(_ROOT / "src" / "rag"))
 
 import report_pdf
-from graph import graph
+from raters import TooManyParagraphs, rate_lease
+from report_words import (CONCERNING_MEANS, FROM_THE_LEASE, LABEL_WORDS, MAP_LINE, NOT_CHECKED, NOT_CHECKED_LINE,
+                          REST, WORST_FIRST, build_report, number_of, reason_of, title_of)
+from splitter import split_lease
 
 # The fallback banner is telemetry. It must never be able to stop the app from
 # starting, which is exactly what it did on the first deploy: a bad import here
@@ -54,9 +55,12 @@ try:
 except Exception:
     def fallback_run():
         return nullcontext([])
-from guardrails import (validate_document, start_analysis, DocumentValidationError,
-                        CallBudgetError, UsageLimitError)
+from guardrails import validate_document, start_analysis, DocumentValidationError, UsageLimitError
 from logging_db import log_request
+
+# how the paragraphs are sent to the model, see src/raters.py. five in one call for
+# now. this is the only place the app sets it.
+WAY = "C"
 
 SAMPLE_DOCS = {
     "FTC sample lease": "data/sample_docs/ftc_lease_sample.txt",
@@ -74,14 +78,11 @@ def as_plain_text(text):
 
 st.set_page_config(page_title="ClauseGuard", page_icon="📄")
 st.title("ClauseGuard")
-st.caption("Paste or upload a lease. ClauseGuard checks 8 common topics, flags what could cost you, "
-           "and shows you the clause behind each flag.")
+st.caption("Paste or upload a lease. ClauseGuard reads every paragraph, flags what could cost you, "
+           "and shows you the words behind each flag.")
 st.caption("⚠️ Educational AI engineering project. Not legal advice.")
-st.write("ClauseGuard only checks leases. It looks for 8 topics, not everything in the document: "
-         "late fees, early termination, security deposit, landlord entry, guests, repairs, "
-         "liability, and renewal or rent increases.")
-st.write("**Concerning** means the clause could cost you money, your home, or a right you would "
-         "want to keep. A common clause can still be concerning.")
+st.write("ClauseGuard only checks leases. It uses AI, so it can miss things or get them wrong.")
+st.write(f"**Concerning** {CONCERNING_MEANS}")
 st.warning("The text you analyze is sent to outside AI providers. "
            "Remove names, addresses and other personal details first. "
            "Do not use client documents.")
@@ -146,91 +147,84 @@ if st.button("Analyze", type="primary", disabled=not has_document) and start_run
         start = time.monotonic()
         try:
             with fallback_run() as fallbacks:
-                result = graph.invoke({"document_text": document_text, "document_type": "lease"})
-        except (DocumentValidationError, CallBudgetError) as e:
+                # what went wrong with a rating is printed there, for the server log only:
+                # the raw error can hold account details
+                ratings = rate_lease(split_lease(document_text), WAY).ratings
+        except TooManyParagraphs as e:
             st.error(str(e))
             st.stop()
         elapsed = time.monotonic() - start
-
-    report = result["decision_report"]
 
     # this entry point never logged anything. api/main.py did, but this is
     # the file streamlit community cloud actually runs, so the live app was
     # recording nothing at all. note the db is ephemeral on streamlit cloud
     # (fresh filesystem every restart) - this is useful locally and under
     # docker, where data/ is a volume.
-    log_request("lease", len(document_text), report, elapsed)
+    # it stores counts only. num_categories is now the number of paragraphs.
+    log_request("lease", len(document_text), [{"label": r.label} for r in ratings], elapsed)
 
-    # Say it out loud when a node did not run on the model it was meant to.
-    # The Reviewer is supposed to be a second opinion from a different
-    # vendor; if it quietly ran on the same model as the classifier, the
-    # check is weaker than the documentation claims and the reader deserves
-    # to know before they trust the result.
-    backup_warning = None
+    # the report says so when a backup model did the work. which one is for the log.
     if fallbacks:
         swapped = {f"{f['wanted']} to {f['used']}" for f in fallbacks}
         print(f"  [backup model used: {'; '.join(sorted(swapped))}]", flush=True)
-        backup_warning = (
-            "One of the AI models was not available, so a backup model did its work. "
-            "Results may differ from a normal run, and the second check may be "
-            "weaker than usual."
-        )
 
-    # the raw error can hold account details, so it goes to the server log and
-    # not to the visitor.
-    for finding in report:
-        if finding["status"] in ("error", "found_unclassified"):
-            print(f"  [{finding['category']} {finding['status']}: {finding.get('detail')}]", flush=True)
-
-    not_addressed = [f for f in report if f["status"] == "not_addressed"]
-    unrated = [f for f in report if f["status"] == "found_unclassified"]
-    errors = [f for f in report if f["status"] == "error"]
-    counts = {
-        "Concerning": len([f for f in report if f.get("label") == "concerning"]),
-        "Neutral": len([f for f in report if f.get("label") == "neutral"]),
-        "Favorable": len([f for f in report if f.get("label") == "favorable"]),
-        "Not found": len(not_addressed),
-        "Not rated": len(unrated),
-    }
-
-    # the screen and the PDF both show these, so they are written once.
-    notices = []
-    if len(not_addressed) == len(report):
-        notices.append(("warning", "None of the 8 topics were found. This document may not be a lease, "
-                                   "and ClauseGuard only checks leases."))
-    if unrated:
-        notices.append(("warning", f"{len(unrated)} of {len(report)} topics could not be rated. The clause was "
-                                   f"found, but the AI gave no usable rating. Read those clauses yourself."))
-    if errors:
-        notices.append(("error", f"{len(errors)} of {len(report)} topics could not be checked. "
-                                 f"That says nothing about your lease."))
-
+    # the screen and the PDF both show this, so the words are only written once.
+    report = build_report(ratings, document_text, used_backup=bool(fallbacks))
     now = datetime.now(timezone.utc)
     try:
-        pdf = report_pdf.make_pdf(document_name, f"{now:%B} {now.day}, {now.year} (UTC)", elapsed,
-                                  counts, [text for _, text in notices], report, backup_warning,
-                                  document_text)
+        pdf = report_pdf.make_pdf(document_name, f"{now:%B} {now.day}, {now.year} (UTC)", elapsed, report)
     except Exception as e:
         # a broken PDF must not cost the visitor the report itself.
         print(f"  [PDF failed: {type(e).__name__}: {e}]", flush=True)
         pdf = None
 
     st.session_state.saved = {
-        "document": document, "report": report, "elapsed": elapsed, "counts": counts,
-        "notices": notices, "backup_warning": backup_warning, "pdf": pdf,
+        "document": document, "report": report, "elapsed": elapsed, "pdf": pdf,
     }
+
+
+BOX_COLORS = {"concerning": "#be3028", "neutral": "#687285", "favorable": "#187a4e", None: "#a0680a"}
+
+
+def map_html(report):
+    """One box for each paragraph, in lease order, with the counts below it. The
+    label is also in words, for anyone who cannot see the colours."""
+    style = "color:#fff;border-radius:5px;min-width:2.6em;padding:.3em .4em;text-align:center;font-weight:600"
+    boxes = "".join(
+        f'<span style="background:{BOX_COLORS[r.label]};{style}" '
+        f'title="Paragraph {html.escape(r.id.removeprefix("piece "))}: {LABEL_WORDS[r.label]}">'
+        f"{html.escape(number_of(r))}</span> " for r in report.ratings)
+    legend = "".join(
+        f'<span><span style="background:{BOX_COLORS[label]};border-radius:3px;display:inline-block;'
+        f'width:.8em;height:.8em"></span> {n} {LABEL_WORDS[label].lower()}</span> ' for label, n in report.counts)
+    return (f'<div style="display:flex;flex-wrap:wrap;gap:5px">{boxes}</div>'
+            f'<div style="display:flex;flex-wrap:wrap;gap:1.2em;margin-top:.7em">{legend}</div>')
+
+
+def paragraph_name(rating):
+    return f"**{as_plain_text(number_of(rating))}\u2003{as_plain_text(title_of(rating))}**"
+
+
+def show_in_full(rating):
+    """A paragraph with its own words from the lease."""
+    with st.container(border=True):
+        st.markdown(paragraph_name(rating))
+        if rating.label:
+            st.write(as_plain_text(reason_of(rating)))
+        st.caption(f"**{FROM_THE_LEASE}**  \n{as_plain_text(rating.text)}")
+
 
 if "saved" in st.session_state:
     saved = st.session_state.saved
+    report = saved["report"]
     st.caption(f"Analyzed in {saved['elapsed']:.1f}s")
-    if saved["backup_warning"]:
-        st.warning(saved["backup_warning"])
 
     st.subheader("2. Your report")
-    for column, (label, number) in zip(st.columns(5), saved["counts"].items()):
-        column.metric(label, number)
-    for kind, text in saved["notices"]:
-        (st.error if kind == "error" else st.warning)(text)
+    st.markdown(f"#### {report.headline}")
+    st.markdown(map_html(report), unsafe_allow_html=True)
+    st.caption(MAP_LINE)
+    for kind, head, body in report.notices:
+        {"error": st.error, "warning": st.warning, "info": st.info}[kind](f"**{head}** {body}")
 
     if saved["pdf"]:
         st.download_button("Download report", saved["pdf"], file_name="clauseguard_report.pdf",
@@ -238,28 +232,22 @@ if "saved" in st.session_state:
     else:
         st.warning("The PDF could not be made. Your report is still shown below.")
 
-    for finding in saved["report"]:
-        if finding["status"] == "error":
-            st.warning(
-                f"**{finding['category']}**: analysis failed, so nothing can be said "
-                f"about this either way")
-            continue
+    if report.worst_first:
+        st.subheader(WORST_FIRST)
+    for heading, group in report.worst_first:
+        st.markdown(f"#### {heading}")
+        for rating in group:
+            show_in_full(rating)
 
-        if finding["status"] == "found_unclassified":
-            # there is a clause but no label, because the classifier failed.
-            # reading finding["label"] here used to crash the page.
-            with st.expander(f"⚫ {finding['category']}: found, but could not be rated"):
-                st.caption(f"Source: {as_plain_text(finding['clause'])}")
-            continue
+    if report.not_checked:
+        st.subheader(NOT_CHECKED)
+        st.caption(NOT_CHECKED_LINE)
+        for rating in report.not_checked:
+            show_in_full(rating)
 
-        if finding["status"] == "not_addressed":
-            st.info(f"**{finding['category']}**: not found. It may still be in your lease, so check for it yourself.")
-            continue
-
-        label = finding["label"]
-        icon = {"concerning": "🔴", "neutral": "⚪", "favorable": "🟢"}.get(label, "⚫")
-        with st.expander(f"{icon} {finding['category']}: {label.upper()}"):
-            st.write(as_plain_text(finding["reason"]))
-            # fee_exposure_10_days_late is hidden for now: it ignores the grace
-            # period, and shows on early termination fees where it makes no sense.
-            st.caption(f"Source: {as_plain_text(finding['clause'])}")
+    if report.rest:
+        st.subheader(REST)
+        st.caption(report.rest_line)
+        for rating in report.rest:
+            st.markdown(f"{paragraph_name(rating)} \u00b7 {LABEL_WORDS[rating.label]}  \n"
+                        f"{as_plain_text(reason_of(rating))}")

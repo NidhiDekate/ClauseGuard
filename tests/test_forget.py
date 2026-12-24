@@ -87,9 +87,10 @@ def test_forgotten_after_a_run_and_built_once(stores):
     assert_forgotten(stores)
 
 
-def test_screen_and_pdf_still_work(stores, downloads):  # noqa: F811
+def test_the_app_puts_nothing_in_a_store(stores, downloads):  # noqa: F811
+    """It rates the paragraphs directly, so no copy of the lease goes to Chroma."""
     app = click(open_app(), "Analyze")
-    assert_forgotten(stores)
+    assert_forgotten(stores, builds=0)
     for _ in range(2):  # the second time is the page redrawing, as a download click does
         assert_full_report(app)
         assert "This could cost you money." in page_text(app)

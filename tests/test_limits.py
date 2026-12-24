@@ -12,11 +12,11 @@ import pytest
 from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
 
-from test_failures import ROOT, assert_full_report, click, models, page_text  # noqa: F401
+from test_failures import ROOT, assert_full_report, click, map_of, models  # noqa: F401
 from test_screen import choose, open_app
 
-import graph
 import guardrails
+import raters
 
 sys.path.append(str(ROOT))
 import api.main  # noqa: E402
@@ -136,15 +136,15 @@ def test_over_the_daily_limit_makes_no_model_calls(models):  # noqa: F811
     use_up_the_day()
     app = click(open_app(), "Analyze")
     assert errors(app) == [DAY_MESSAGE]
-    assert not app.exception and not app.metric
+    assert not app.exception and not map_of(app)
     assert models.calls == []
 
 
 def test_a_run_that_fails_still_counts(models, monkeypatch):  # noqa: F811
-    def refuse(categories):
-        raise guardrails.CallBudgetError("too many")
+    def refuse(paragraphs, way):
+        raise raters.TooManyParagraphs("too many")
 
-    monkeypatch.setattr(graph, "check_call_budget", refuse)
+    monkeypatch.setattr(raters, "rate_lease", refuse)
     app = open_app()
     for _ in range(5):
         app = click(app, "Analyze")

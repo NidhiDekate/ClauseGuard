@@ -2,7 +2,7 @@
 
 > Read a lease and get back the clauses that could cost you, each one linked to the exact text it came from.
 
-ClauseGuard reads a lease, finds the clauses that matter across eight risk categories, labels each one, and explains it in a sentence a non-lawyer can act on.
+ClauseGuard reads every paragraph of a lease, labels each one, puts the ones that could cost you the most first, and explains each in a sentence a non-lawyer can act on. It uses AI, so it can miss things or get them wrong, and it is not legal advice.
 
 The app only checks leases. The test set also has clauses from two Terms of Service documents, but the app does not check that kind of document.
 
@@ -84,6 +84,10 @@ That single finding invalidated every number in the project and produced `docs/0
 
 ## Architecture
 
+`streamlit_app.py` splits the lease into its own paragraphs (`src/rag/splitter.py`), rates every one (`src/raters.py`), and shows all of them on the screen and in the PDF. A paragraph with no rating is shown as "not checked".
+
+The API and `frontend/app.py` still use the older pipeline:
+
 ```
 Document → Chunking → Embeddings → Chroma
                                      ↓
@@ -111,7 +115,7 @@ Listed because a project that names its own limits is easier to trust than one t
 
 - **The Reviewer is measured but thin.** 11/12 recall and 3/4 on absent categories, n=16. One false positive on a document with no liability clause. See `docs/11_reviewer_as_judge.md`.
 - **Faithfulness is measured but not fixed.** 88.7% of explanations are grounded. The six that are not have two named patterns and no remedy yet, because fixing it means a prompt change and the held-out set that would validate it is spent.
-- **Coverage is bounded by eight fixed categories.** This is a checklist, not a full document sweep. A clause outside those categories is never examined.
+- **It can miss things.** The app reads every paragraph, but a model rates it, and ratings change between runs. In five runs on the FTC lease, the automatic renewal clause was rated neutral four times and concerning once. The older pipeline behind the API still looks for eight fixed categories only.
 - **The MCP server is not finished.** The app calls it inside its own process. It has never been run as a separate process.
 - **Observability is tracing only.** LangSmith records every call, but no evaluator or alert runs on top of it, and nothing is measured from live traffic.
 - **Sample sizes are small.** 53 clauses, 28 held-out, 12 retrieval cases. One case in the retrieval set is 8 percentage points. Most results here are suggestive.

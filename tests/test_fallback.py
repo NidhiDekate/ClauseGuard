@@ -8,12 +8,12 @@ import threading
 import pytest
 from streamlit.runtime import Runtime
 
-from test_failures import (ROOT, LATE_FEES, analyze, assert_full_report, click, models,  # noqa: F401
+from test_failures import (ROOT, FTC, analyze, asked, assert_full_report, click, models,  # noqa: F401
                            page_text, rate_limit)
-from test_screen import FTC, open_app
+from test_screen import open_app
 
 import classify_clause as cc
-import graph
+import raters
 
 BACKUP = "One of the AI models was not available, so a backup model did its work."
 
@@ -25,25 +25,21 @@ def two_visitors(models, monkeypatch):  # noqa: F811
     """Visitor A analyzes the FTC sample and visitor B the PA sample, on the real
     screen. B's whole run happens while A is stopped in the middle of its own.
 
-    broken is whose Groq calls fail. pause_at(node, provider) picks the call of A
-    during which B runs. calls lists (visitor, node, provider) in order.
+    broken is whose Gemini calls fail. pause_at(provider) picks the call of A
+    during which B runs. calls lists (visitor, provider) in order.
     """
     class Visitors:
         broken, calls, b, paused = None, [], None, threading.Event()
 
         @staticmethod
-        def pause_at(node, provider):
+        def pause_at(provider):
             return True
 
         @staticmethod
         def of(visitor):
-            return [(node, provider) for who, node, provider in Visitors.calls if who == visitor]
+            return [provider for who, provider in Visitors.calls if who == visitor]
 
     Visitors.calls = []
-
-    async def search(document_text, categories, k=3):
-        who = "A" if document_text == FTC else "B"
-        return {c: [f"Visitor {who} clause about {c}."] for c in categories}
 
     def run_b():
         # AppTest clears this global when a session ends. A is still open, so put it back.
@@ -60,62 +56,65 @@ def two_visitors(models, monkeypatch):  # noqa: F811
     lock = threading.Lock()
 
     def reply(node, provider, text):
-        who = "A" if "Visitor A" in text else "B"
-        Visitors.calls.append((who, node, provider))
-        if who == "A" and Visitors.pause_at(node, provider):
+        who = "A" if set(asked(text)) <= FTC_IDS else "B"
+        Visitors.calls.append((who, provider))
+        if who == "A" and Visitors.pause_at(provider):
             with lock:  # A's other worker threads wait here too
                 if not Visitors.paused.is_set():
                     Visitors.paused.set()
                     thread = threading.Thread(target=run_b, daemon=True)
                     thread.start()
                     thread.join(20)
-        if who == Visitors.broken and provider == "groq":
+        if who == Visitors.broken and provider == "openrouter":
             return rate_limit()
 
-    monkeypatch.setattr(graph, "_search_all_categories", search)
+    # one call at a time, so the order of a visitor's calls is known
+    monkeypatch.setattr(raters, "WORKERS", 1)
     models.reply = reply
     return Visitors
 
 
-def finished(app):
+FTC_IDS = {"intro", *(str(n) for n in range(1, 15))}
+PA = (ROOT / "data/sample_docs/pa_lease_sample.txt").read_text(encoding="utf-8")
+
+
+def finished(app, lease=FTC):
     assert not isinstance(app, BaseException), app
     assert app is not None, "visitor B never ran"
-    assert_full_report(app)
+    assert_full_report(app, lease)
     return page_text(app)
 
 
 def test_a_failure_in_one_run_does_not_touch_a_healthy_run(two_visitors):
     two_visitors.broken = "B"
     a = finished(analyze())
-    b = finished(two_visitors.b)
+    b = finished(two_visitors.b, PA)
     assert BACKUP in b
     assert BACKUP not in a, "A was warned about B's failure"
-    assert set(two_visitors.of("A")) == {("reviewer", "groq"), ("calculator", "groq"),
-                                         ("classifier", "openrouter")}, "B's failure changed A's models"
+    assert two_visitors.of("A") == ["openrouter"] * 3, "B's failure changed A's models"
 
 
 def test_a_healthy_run_does_not_erase_the_failure_of_another(two_visitors):
     two_visitors.broken = "A"
-    # stop A after the last step that can fail, so it has no chance to record it again
-    two_visitors.pause_at = lambda node, provider: node == "classifier"
+    # stop A on the backup model, so it has no chance to record the failure again
+    two_visitors.pause_at = lambda provider: provider == "groq"
     a = finished(analyze())
-    b = finished(two_visitors.b)
+    b = finished(two_visitors.b, PA)
     assert BACKUP in a, "B's run erased A's warning"
     assert BACKUP not in b, "B was warned about A's failure"
-    assert ("calculator", "groq") not in two_visitors.of("A"), "A forgot that Groq had failed"
-    assert set(two_visitors.of("B")) == {("reviewer", "groq"), ("calculator", "groq"),
-                                         ("classifier", "openrouter")}
+    assert two_visitors.of("A") == ["openrouter"] + ["groq"] * 3, "A forgot that Gemini had failed"
+    assert set(two_visitors.of("B")) == {"openrouter"}
 
 
 def test_the_next_run_starts_clean(models):  # noqa: F811
-    models.reply = lambda node, provider, text: rate_limit() if provider == "groq" else None
+    models.reply = lambda node, provider, text: rate_limit() if provider == "openrouter" else None
     app = analyze()
     assert BACKUP in page_text(app)
     models.reply = lambda node, provider, text: None
     models.calls.clear()
     app = click(app, "Analyze")
     assert BACKUP not in page_text(app)
-    assert models.calls.count(("reviewer", "groq")) == 8
+    assert models.calls == [("rater", "openrouter")] * 3
 
 
 def test_the_api_forgets_a_failure_after_the_request(models, monkeypatch):  # noqa: F811

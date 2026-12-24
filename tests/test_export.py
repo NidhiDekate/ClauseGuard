@@ -13,22 +13,13 @@ import pytest
 import streamlit as st
 from pypdf import PdfReader
 
-from test_failures import LATE_FEES, analyze, click, models, page_text, rate_limit  # noqa: F401
-from test_screen import FTC, MY_LEASE, NOTHING_FOUND, choose, metrics, open_app, upload
+from test_failures import (FTC, LATE_FEES, analyze, assert_full_report, click, map_of, models, page_text,  # noqa: F401
+                           rate_limit, rows)
+from test_screen import HARM_HEADINGS, MY_LEASE, analyze_text, choose, open_app, ranked, upload
 
-import graph
-from report_pdf import key_numbers, place
-from guardrails import CallBudgetError
+import raters
+from splitter import split_lease
 
-# the screen says these once per topic. the PDF lists the topics under one sentence.
-SAME_MEANING = {
-    "not found. It may still be in your lease, so check for it yourself.":
-        ("Not found", "These may still be in your lease, so check for them yourself."),
-    "analysis failed, so nothing can be said about this either way":
-        ("Not checked", "The analysis failed for these, so nothing can be said about them either way."),
-    "found, but could not be rated": ("Not rated", "Found, but could not be rated."),
-    "CONCERNING": ("Concerning", ""),
-}
 BACKUP = "One of the AI models was not available, so a backup model did its work."
 
 
@@ -55,88 +46,95 @@ def pdf_text(download):
     return squash(" ".join(p.extract_text() for p in PdfReader(io.BytesIO(download["data"])).pages))
 
 
-def use_clause(monkeypatch, clause):
-    async def search(document_text, categories, k=3):
-        return {c: [clause] for c in categories}
-
-    monkeypatch.setattr(graph, "_search_all_categories", search)
+def reader(download):
+    return PdfReader(io.BytesIO(download["data"]))
 
 
-def mixed_reply(node, provider, text):
-    """One topic not found, one failed, one not rated, five concerning."""
-    if node == "reviewer" and "security deposit" in text:
-        return NOTHING_FOUND
-    if node == "reviewer" and "guest" in text:
-        return rate_limit()
-    if node == "classifier" and "liability" in text:
-        return "not json"
+def neutral(node, provider, text):
+    return rows(text, label="neutral", harm=None, reason="A plain reason.")
+
+
+def numbered(*texts):
+    """A lease of these paragraphs, under the numbers 1, 2, 3."""
+    return "\n\n".join(f"{n}. {text}" for n, text in enumerate(texts, start=1))
 
 
 # --- what the PDF says ---
 
 def test_pdf_has_every_section_in_order(models, downloads):  # noqa: F811
-    models.reply = mixed_reply
+    models.reply = lambda node, provider, text: ranked(text)
     analyze()
     assert downloads[-1]["label"] == "Download report"
     assert downloads[-1]["file_name"].endswith(".pdf")
-    text = pdf_text(downloads[-1]).lower()
+    text = pdf_text(downloads[-1])
     now = datetime.now(timezone.utc)
     position = -1
-    for part in ("Not legal advice", "FTC sample lease", f"{now:%B} {now.day}, {now.year} (UTC)",
-                 "5 of the 7 topics we checked are concerning",
-                 "5 concerning", "1 not rated", "0 neutral", "0 favorable", "1 not checked", "1 not found",
-                 "The 8 topics", f"1 {LATE_FEES} Concerning Page 2",
-                 "What this covers.", "It looks for 8 topics, not everything in the document",
-                 "What we found", LATE_FEES, "This could cost you money.",
-                 "From the lease", f"Clause text about {LATE_FEES}.",
-                 "Not found These may still be in your lease, so check for them yourself.", "security deposit terms",
-                 "Could not be checked The analysis failed for these", "guest and occupancy restrictions"):
-        part = part.lower()
+    for part in ("Not legal advice", "FTC sample lease", f"{now:%B} {now.day}, {now.year} (UTC)", "Analyzed in",
+                 "We read 14 of 15 paragraphs. 5 are concerning.",
+                 "\u2013 1 2 3 4 5 6 7 8 9 10 11 12 13 14",
+                 "5 concerning", "8 neutral", "1 favorable", "1 not checked", "One box per paragraph, in lease order",
+                 "Worst first", HARM_HEADINGS[0], "6 Bad-check servicing charge Page 2", HARM_HEADINGS[4], "2 Rent Page",
+                 "Read these yourself: 8.", "We did not find anything about:", "How to read this.",
+                 # the details
+                 HARM_HEADINGS[0], "6 Bad-check servicing charge Reason 6. From the lease 6. BAD-CHECK",
+                 HARM_HEADINGS[1], "Reason 5.", HARM_HEADINGS[2], "Reason 4.", HARM_HEADINGS[3], "Reason 3.",
+                 HARM_HEADINGS[4], "Reason 2.",
+                 "Not checked", "8 Cleaning fee From the lease 8. CLEANING FEE Tenant hereby agrees",
+                 "Everything else we read", "Opening of the lease", "7 Security deposit Favorable Reason 7.",
+                 "14 Full disclosure Neutral A plain reason."):
         found = text.find(part, position + 1)
         assert found > position, f"{part!r} is missing or out of order"
         position = found
 
 
-def test_pdf_says_everything_the_screen_says(models, downloads):  # noqa: F811
-    def reply(node, provider, text):
-        if provider == "groq" and node == "classifier" and "repair" in text:
-            return rate_limit()
-        return mixed_reply(node, provider, text)
-
-    models.reply = reply
+@pytest.mark.parametrize("backup", [True, False])
+def test_pdf_says_everything_the_screen_says(models, downloads, backup):  # noqa: F811
+    models.reply = lambda node, provider, text: (
+        rate_limit() if backup and provider == "openrouter" else ranked(text))
     first_screen = set(page_text(open_app()).split("\n"))
     app = analyze()
     text = pdf_text(downloads[-1])
-    shown = [line.replace("**", "") for line in page_text(app).split("\n") if line not in first_screen]
-    assert len(shown) > 10
+    shown = [line for line in page_text(app).split("\n") if line.strip() and line not in first_screen]
+    assert len(shown) > 40
     for line in shown:
-        line = squash(line.lstrip("🔴⚪🟢⚫ "))
-        line = re.sub("^Source: ", "From the lease ", line)
-        category, _, said = line.partition(": ")
-        # the table on page 1 gives the topic and its result side by side
-        word, sentence = SAME_MEANING.get(said, (None, line))
-        for part in ([f"{category} {word}"] if word else []) + [sentence]:
-            assert part.lower() in text.lower(), f"on screen but not in the PDF: {part!r}"
-    for label, value in metrics(app).items():
-        assert f"{value} {label.lower()}" in text
+        line = squash(line.replace("**", "").replace("#### ", "").lstrip("\U0001f534 "))
+        # the label stands on the right in the PDF, and after a dot on the screen
+        line = line.replace(" \u00b7 ", " ")
+        assert line in text, f"on screen but not in the PDF: {line!r}"
+    for heading in app.subheader[2:]:
+        assert heading.value in text
+
+
+def test_every_paragraph_is_in_the_pdf(models, downloads):  # noqa: F811
+    """Not only on the map: each has its own entry, whatever its label."""
+    models.reply = lambda node, provider, text: ranked(text)
+    analyze()
+    details = " ".join(squash(p.extract_text()) for p in reader(downloads[-1]).pages[1:])
+    for title in ("Opening of the lease", "Fixed-term agreement (lease)", "Rent", "Form of payment",
+                  "Rent payment procedure", "Rent due date", "Bad-check servicing charge", "Security deposit",
+                  "Cleaning fee", "Removal of landlord's property", "Vehicles & garage use", "Utilities",
+                  "Notification of serious building problems", "Pets", "Full disclosure"):
+        assert title in details, title
 
 
 def test_pdf_repeats_the_first_screen_limits(models, downloads):  # noqa: F811
     analyze()
     text = pdf_text(downloads[-1])
-    for part in ("Educational AI engineering project.", "Concerning means the clause could cost you money",
-                 "A common clause can still be concerning.", "late fees, early termination, security deposit"):
+    for part in ("Educational AI engineering project.", "Concerning means the paragraph could cost you money",
+                 "A common term can still be concerning.", "AI can miss things or get them wrong.",
+                 "not legal advice", "only checks leases"):
         assert part in text, part
 
 
 def test_pdf_never_holds_the_raw_error(models, downloads):  # noqa: F811
-    models.reply = mixed_reply
+    models.reply = lambda node, provider, text: rate_limit()
     analyze()
+    assert "None of the 15 paragraphs could be checked." in pdf_text(downloads[-1])
     assert "org_SECRET" not in pdf_text(downloads[-1])
 
 
 def test_pdf_says_when_the_document_may_not_be_a_lease(models, downloads):  # noqa: F811
-    models.reply = lambda node, provider, text: NOTHING_FOUND if node == "reviewer" else None
+    models.reply = lambda node, provider, text: rows(text, topics=["other"])
     analyze()
     assert "may not be a lease" in pdf_text(downloads[-1])
 
@@ -152,41 +150,37 @@ def test_backup_warning_is_in_the_pdf_only_when_on_screen(models, downloads, bro
 
 # --- the text comes through whole ---
 
-def test_pdf_shows_money_and_curly_quotes(models, downloads, monkeypatch):  # noqa: F811
-    clause = "5. RENT: a $25 fee, plus $5 per day.\n\tTenant\u2019s \u201crent\u201d \u2013 see \u00a735 **now** _x_"
-    use_clause(monkeypatch, clause)
-    analyze()
-    assert squash(clause) in pdf_text(downloads[-1])
+def test_pdf_shows_money_and_curly_quotes(models, downloads):  # noqa: F811
+    lease = "5. RENT: a $25 fee, plus $5 per day.\n\tTenant\u2019s \u201crent\u201d \u2013 see \u00a735 **now** _x_"
+    analyze_text(lease)
+    assert squash(lease) in pdf_text(downloads[-1])
 
 
-def test_long_clause_is_not_cut_off(models, downloads, monkeypatch):  # noqa: F811
-    clause = " ".join(f"word{i}" for i in range(3000)) + " " + "x" * 400 + " THE END."
-    use_clause(monkeypatch, clause)
-    models.reply = lambda node, provider, text: (
-        NOTHING_FOUND if node == "reviewer" and LATE_FEES not in text else None)
-    analyze()
+@pytest.mark.parametrize("checked", [True, False])
+def test_long_paragraph_is_not_cut_off(models, downloads, checked):  # noqa: F811
+    lease = numbered("RENT. " + " ".join(f"word{i}" for i in range(3000)) + " " + "x" * 400 + " THE END.",
+                     *["PETS. No pets are allowed here at any time. " * 200] * 2)
+    models.reply = lambda node, provider, text: rows(text, {} if checked else {"1": None})
+    analyze_text(lease)
     text = pdf_text(downloads[-1])
-    words = text.split()
-    assert [w for w in words if w.startswith("word") and w[4:].isdigit()] == clause.split()[:3000]
+    assert [w for w in text.split() if re.fullmatch(r"word\d+", w)] == [f"word{i}" for i in range(3000)]
     assert "x" * 400 in text.replace(" ", "")
     assert "THE END." in text
 
 
-def test_pdf_says_when_a_character_cannot_be_printed(models, downloads, monkeypatch):  # noqa: F811
-    use_clause(monkeypatch, "The rent \u79df\u91d1 is due.")
-    analyze()
+def test_pdf_says_when_a_character_cannot_be_printed(models, downloads):  # noqa: F811
+    analyze_text("The rent \u79df\u91d1 is due. " + "It is $900 every month. " * 3)
     text = pdf_text(downloads[-1])
     assert "Some characters could not be printed and show as empty boxes." in text
     # the lease font prints nothing for a missing character, so the box is ours
     assert "The rent \u25a1\u25a1 is due." in text
 
 
-def test_a_character_only_one_font_has_is_still_printed(models, downloads, monkeypatch):  # noqa: F811
-    clause = "\u25cf \u0410\u0440\u0435\u043d\u0434\u0430 is due in 5 min\u2032."
-    use_clause(monkeypatch, clause)
-    analyze()
+def test_a_character_only_one_font_has_is_still_printed(models, downloads):  # noqa: F811
+    lease = "\u25cf \u0410\u0440\u0435\u043d\u0434\u0430 is due in 5 min\u2032. " + "It is $900 every month. " * 3
+    analyze_text(lease)
     text = pdf_text(downloads[-1])
-    assert clause in text
+    assert squash(lease) in text
     assert "could not be printed" not in text
 
 
@@ -196,78 +190,78 @@ def test_long_document_name_is_not_cut_off(models, downloads):  # noqa: F811
     assert name in pdf_text(downloads[-1]).replace(" ", "")
 
 
-def test_page_numbers_in_the_table_are_right(models, downloads, monkeypatch):  # noqa: F811
-    use_clause(monkeypatch, "word " * 300)
+def test_page_numbers_on_page_1_are_right(models, downloads):  # noqa: F811
     analyze()
-    pages = [squash(p.extract_text()) for p in PdfReader(io.BytesIO(downloads[-1]["data"])).pages]
-    rows = re.findall(r"(\d) ([A-Z][a-z, -]+) Concerning Page (\d+)", pages[0])
-    assert len(rows) == 8 and len({page for _, _, page in rows}) > 1
-    for _, topic, page in rows:
-        assert f"{topic} This could cost you money." in pages[int(page) - 1]
+    pages = [squash(p.extract_text()) for p in reader(downloads[-1]).pages]
+    found = re.findall(r"(\S+) ([A-Z][^.]*?) Page (\d+)(?= )", pages[0].split(HARM_HEADINGS[4])[1])
+    assert len(found) >= 8 and len({page for *_, page in found}) > 1
+    for number, title, page in found:
+        assert f"{number} {title} This could cost you money." in pages[int(page) - 1]
     assert f"Page 1 of {len(pages)}" in pages[0]
 
 
-def test_a_clause_full_of_numbers_does_not_run_off_the_page(models, downloads, monkeypatch):  # noqa: F811
-    use_clause(monkeypatch, " ".join(f"Pay ${n}00 within {n} business days." for n in range(100, 300)))
+def test_a_long_concerning_list_says_how_many_more(models, downloads):  # noqa: F811
+    analyze()  # all 15 are concerning, and 12 fit on page 1
+    first = squash(reader(downloads[-1]).pages[0].extract_text())
+    assert "And 3 more, on the next pages." in first
+
+
+def test_notes_that_run_over_do_not_leave_an_empty_page(models, downloads):  # noqa: F811
+    """A long lease fills page 1. The details carry on below the last note."""
+    lease = numbered(*[f"Rule {n} says that you pay ${n} to me, always on time and in full." for n in range(1, 121)])
     models.reply = lambda node, provider, text: (
-        NOTHING_FOUND if node == "reviewer" and LATE_FEES not in text else None)
-    analyze()
-    assert "Pay $29900 within 299 business days." in pdf_text(downloads[-1])
-    assert len(PdfReader(io.BytesIO(downloads[-1]["data"])).pages) <= 5
+        rate_limit() if provider == "openrouter" else rows(text, {"7": None}, topics=["other"]))
+    analyze_text(lease)
+    second = squash(reader(downloads[-1]).pages[1].extract_text())
+    assert "How to read this." in second and "From the lease" in second
 
 
-# --- the lease map ---
+# --- other shapes of lease ---
 
-def dots(download):
-    found = re.search(r"Where they are in your lease Start End ?([\d ]*?) ?The 8 topics", pdf_text(download))
-    return found and found[1].split()
-
-
-def test_dots_only_for_clauses_located_in_the_lease(models, downloads, monkeypatch):  # noqa: F811
-    deposit = FTC[FTC.index("7. SECURITY DEPOSIT"):][:300]
-    rent = FTC[FTC.index("5. RENT DUE DATE"):][:300]
-
-    async def search(document_text, categories, k=3):
-        return {c: [deposit if c == LATE_FEES else rent if "liability" in c else "Not in the lease."]
-                for c in categories}
-
-    monkeypatch.setattr(graph, "_search_all_categories", search)
-    analyze()
-    # in lease order: rent (topic 7) comes before the deposit (topic 1)
-    assert dots(downloads[-1]) == ["7", "1"]
+def assert_all_in_pdf(download, paragraphs):
+    text = pdf_text(download)
+    for p in paragraphs:
+        assert squash(p.text) in text, p.id
 
 
-def test_no_map_when_no_clause_is_located(models, downloads):  # noqa: F811
-    analyze()
-    assert "Where they are in your lease" not in pdf_text(downloads[-1])
+def test_a_lease_with_hundreds_of_paragraphs(models, downloads):  # noqa: F811
+    lease = numbered(*[f"Rule {n} says that you pay ${n} to me, always on time and in full." for n in range(1, 401)])
+    paragraphs = split_lease(lease)
+    assert len(paragraphs) == 400
+    app = analyze_text(lease)
+    assert_full_report(app, lease)
+    assert_all_in_pdf(downloads[-1], paragraphs)
 
 
-def test_topics_that_share_a_clause_all_get_a_dot(models, downloads, monkeypatch):  # noqa: F811
-    use_clause(monkeypatch, FTC[FTC.index("5. RENT DUE DATE"):][:300])
-    analyze()
-    assert dots(downloads[-1]) == list("12345678")
+def test_a_lease_without_numbers(models, downloads):  # noqa: F811
+    lease = "\n\n".join(f"The tenant agrees to rule {w} and to pay ${n}00 to the landlord for it, always on time."
+                        for n, w in enumerate(("one", "two", "three", "four", "five"), start=1)) * 3
+    paragraphs = split_lease(lease)
+    assert len(paragraphs) > 1 and paragraphs[0].id == "piece 1"
+    app = analyze_text(lease)
+    assert_all_in_pdf(downloads[-1], paragraphs)
+    note = "We could not find paragraph numbers in this lease, so we numbered its parts ourselves."
+    for text in (pdf_text(downloads[-1]), page_text(app).replace("**", "")):
+        assert note in text
+        assert "piece" not in text
+        assert "The number is the paragraph in your lease" not in text
 
 
-def test_place():
-    lease = "1. RENT.\nPay  the rent. 2. ENTRY. Knock first. 3. PETS. No pets. No pets."
-    assert place("1. RENT. Pay the rent.", lease) == 0
-    assert 0.3 < place("2. ENTRY.\nKnock first.", lease) < 0.4
-    # the chunker repeats the clause number on later pieces of a long clause
-    assert place("2. Knock first.", lease) > place("2. ENTRY. Knock first.", lease)
-    assert place("No pets.", lease) is None, "it is there twice, so the spot is a guess"
-    assert place("4. PARKING. None.", lease) is None
-    assert place("", lease) is None
+def test_nothing_concerning(models, downloads):  # noqa: F811
+    models.reply = neutral
+    app = analyze()
+    for text in (pdf_text(downloads[-1]), page_text(app)):
+        assert "We read all 15 paragraphs and found nothing concerning." in text
+        assert "AI can miss things or get them wrong." in text
+    assert "Worst first" not in pdf_text(downloads[-1])
 
 
-@pytest.mark.parametrize("clause, numbers", [
-    ("a $25 late fee, plus $5 per day after a 3 day grace period", ["$25", "$5 per day", "3 days"]),
-    ("$1,500, then thirty (30) working days", ["$1,500", "30 working days"]),
-    ("within 30\ndays, or 30 DAYS, or 1 month", ["30 days", "1 month"]),
-    ("$1.5 million and 2.5 days and 1,000 hours", ["$1.5 million"]),
-    ("Clause 7. Rent is $____ for ___ days", []),
-])
-def test_key_numbers_are_copied_correctly(clause, numbers):
-    assert key_numbers(clause) == numbers
+def test_a_rating_with_parts_missing_is_still_shown(models, downloads):  # noqa: F811
+    models.reply = lambda node, provider, text: rows(text, {"3": {"harm": None}, "4": {"reason": None}})
+    app = analyze()
+    for text in (pdf_text(downloads[-1]), page_text(app)):
+        assert "Other concerns" in text
+        assert "The AI gave no reason. Read this paragraph yourself." in text
 
 
 def test_a_failed_pdf_does_not_lose_the_report(models, monkeypatch):  # noqa: F811
@@ -279,7 +273,7 @@ def test_a_failed_pdf_does_not_lose_the_report(models, monkeypatch):  # noqa: F8
     monkeypatch.setattr(report_pdf, "make_pdf", broken)
     app = analyze()
     assert not app.exception
-    assert metrics(app)["Concerning"] == "8"
+    assert_full_report(app)
     assert "could not be made" in page_text(app)
     assert "SECRET_PATH" not in page_text(app)
 
@@ -299,33 +293,33 @@ def test_report_stays_after_a_download(models, downloads):  # noqa: F811
 
 def test_changing_the_sample_clears_the_report(models):  # noqa: F811
     app = analyze()
-    assert app.metric
+    assert map_of(app)
     app = app.selectbox[0].set_value("PA lease template").run()
-    assert not app.metric and not app.download_button
+    assert not map_of(app) and not app.download_button
     app = app.selectbox[0].set_value("FTC sample lease").run()
-    assert not app.metric and not app.download_button, "an old report came back"
+    assert not map_of(app) and not app.download_button, "an old report came back"
 
 
 def test_changing_the_file_or_text_clears_the_report(models, downloads):  # noqa: F811
     app = click(upload(choose(open_app(), "Upload my own"), MY_LEASE.encode(), "mine.txt"), "Analyze")
     assert "mine.txt" in pdf_text(downloads[-1])
     app = upload(app, (MY_LEASE + " Extra.").encode(), "other.txt")
-    assert not app.metric
+    assert not map_of(app)
     app = choose(app, "Paste text")
     app = click(app.text_area[0].set_value(MY_LEASE).run(), "Analyze")
     assert "Pasted text" in pdf_text(downloads[-1])
     app = app.text_area[0].set_value(MY_LEASE + " Extra.").run()
-    assert not app.metric and not app.download_button
+    assert not map_of(app) and not app.download_button
 
 
 def test_a_failed_second_run_does_not_leave_the_old_report(models, monkeypatch):  # noqa: F811
     app = analyze()
 
-    async def over_budget(document_text, categories, k=3):
-        raise CallBudgetError("Too many calls.")
+    def too_many(paragraphs, way):
+        raise raters.TooManyParagraphs("Too many paragraphs.")
 
-    monkeypatch.setattr(graph, "_search_all_categories", over_budget)
+    monkeypatch.setattr(raters, "rate_lease", too_many)
     app = click(app, "Analyze")
     assert not app.exception
-    assert [e.value for e in app.error] == ["Too many calls."]
-    assert not app.metric and not app.download_button
+    assert [e.value for e in app.error] == ["Too many paragraphs."]
+    assert not map_of(app) and not app.download_button

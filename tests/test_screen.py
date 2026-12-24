@@ -4,16 +4,18 @@
 # Models are faked, see test_failures.py. No network, no cost.
 # Run: python -m pytest tests/test_screen.py
 
+import re
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from test_failures import ROOT, LATE_FEES, analyze, click, models, page_text, rate_limit  # noqa: F401
+from test_failures import (FTC, ROOT, LATE_FEES, analyze, assert_full_report, click, map_of, models,  # noqa: F401
+                           page_text, rate_limit, rows)
 
-import graph
+import raters
+import splitter
 
-FTC = (ROOT / "data/sample_docs/ftc_lease_sample.txt").read_text(encoding="utf-8")
 MY_LEASE = "MY OWN LEASE\n1. RENT. Rent is $900 a month, due on the first day to the Landlord."
-NOTHING_FOUND = '{"best": null, "reason": "none of these"}'
 
 
 def open_app():
@@ -34,16 +36,20 @@ def upload(app, data, name="lease.txt"):
 
 @pytest.fixture
 def sent(models, monkeypatch):  # noqa: F811
-    """Every document that reaches the pipeline."""
+    """Every document that reaches the splitter from the app."""
     seen = []
-    real = graph._search_all_categories
+    real = splitter.split_lease
 
-    async def spy(document_text, categories, k=3):
-        seen.append(document_text)
-        return await real(document_text, categories, k)
+    def spy(text):
+        seen.append(text)
+        return real(text)
 
-    monkeypatch.setattr(graph, "_search_all_categories", spy)
+    monkeypatch.setattr(splitter, "split_lease", spy)
     return seen
+
+
+def plain(app):
+    return page_text(app).replace("**", "")
 
 
 def frontend_report(monkeypatch, report):
@@ -76,15 +82,23 @@ def assert_money_is_escaped(app):
     assert "Estimated exposure" not in page_text(app)
 
 
-def test_money_and_markdown_show_as_plain_text(models, monkeypatch):  # noqa: F811
-    async def one_clause(document_text, categories, k=3):
-        return {c: [CLAUSE] for c in categories}
+def analyze_text(text):
+    app = choose(open_app(), "Paste text")
+    return click(app.text_area[0].set_value(text).run(), "Analyze")
 
-    monkeypatch.setattr(graph, "_search_all_categories", one_clause)
-    models.reply = lambda node, provider, text: (
-        '{"label": "concerning", "reason": "You pay $25 now and $5 later."}'
-        if node == "classifier" else None)
-    assert_money_is_escaped(analyze())
+
+def test_money_and_markdown_show_as_plain_text(models):  # noqa: F811
+    models.reply = lambda node, provider, text: rows(text, reason="You pay $25 now and $5 later.")
+    assert_money_is_escaped(analyze_text(CLAUSE))
+
+
+def test_a_title_and_a_neutral_reason_show_as_plain_text(models):  # noqa: F811
+    models.reply = lambda node, provider, text: rows(
+        text, label="neutral", harm=None, reason="You pay $25 now and $5 later.")
+    app = analyze_text("Pay $5 or $6 <b>now</b> to me. " * 3)
+    shown = "".join(m.value for m in app.markdown if not m.allow_html)
+    assert r"Pay \$5 or \$6 \<b\>now\<\/b\>" in shown
+    assert r"\$25 now and \$5 later" in shown
 
 
 def test_frontend_money_and_markdown_show_as_plain_text(monkeypatch):
@@ -112,7 +126,7 @@ def test_upload_then_back_to_the_sample_analyzes_the_sample(sent):
     app = upload(choose(open_app(), "Upload my own"), MY_LEASE.encode())
     click(app, "Analyze")
     app = choose(app, "Try a sample")
-    assert not app.metric, "the old report is still on screen"
+    assert not map_of(app), "the old report is still on screen"
     click(app, "Analyze")
     assert sent == [MY_LEASE, FTC]
 
@@ -136,10 +150,20 @@ def test_unreadable_file_gets_a_friendly_message(models, data):  # noqa: F811
 
 def test_first_screen_says_what_it_does(models):  # noqa: F811
     text = page_text(open_app())
-    for phrase in ("only checks leases", "8 topics", "The text you analyze is sent to outside AI providers. Remove names, addresses and "
+    for phrase in ("only checks leases", "reads every paragraph", "It uses AI, so it can miss things or get them wrong.",
+                   "The text you analyze is sent to outside AI providers. Remove names, addresses and "
                    "other personal details first. Do not use client documents.",
                    "**Concerning** means", "Not legal advice"):
         assert phrase in text, phrase
+
+
+def test_nothing_says_8_topics_any_more(models):  # noqa: F811
+    """The old frontend still checks 8 topics, so there it is still true."""
+    assert "topics" not in page_text(open_app())
+    assert "8 topics" not in page_text(analyze())
+    for name in ("streamlit_app.py", "src/report_pdf.py", "src/report_words.py"):
+        source = (ROOT / name).read_text(encoding="utf-8")
+        assert not re.search(r"\b(8|eight)( \w+)? topics", source), name
 
 
 def test_frontend_first_screen(monkeypatch):
@@ -153,13 +177,12 @@ def test_frontend_first_screen(monkeypatch):
 # --- 5. probably not a lease ---
 
 def test_says_when_the_document_may_not_be_a_lease(models):  # noqa: F811
-    models.reply = lambda node, provider, text: NOTHING_FOUND if node == "reviewer" else None
+    models.reply = lambda node, provider, text: rows(text, topics=["other"])
     assert "may not be a lease" in page_text(analyze())
 
 
-def test_one_failed_topic_is_not_proof_of_a_wrong_document(models):  # noqa: F811
-    models.reply = lambda node, provider, text: (
-        None if node != "reviewer" else rate_limit() if LATE_FEES in text else NOTHING_FOUND)
+def test_a_paragraph_that_was_not_checked_is_not_proof_of_a_wrong_document(models):  # noqa: F811
+    models.reply = lambda node, provider, text: rows(text, {"5": None}, topics=["other"])
     assert "may not be a lease" not in page_text(analyze())
 
 
@@ -176,24 +199,69 @@ def test_wrong_length_message(models, text, message):  # noqa: F811
     assert [e.value for e in app.error] == [message]
 
 
-def test_report_wording(models):  # noqa: F811
-    def reply(node, provider, text):
-        if node == "reviewer" and "security deposit" in text:
-            return NOTHING_FOUND
-        if node == "reviewer" and "guest" in text:
-            return rate_limit()
-        if node == "classifier" and "liability" in text:
-            return "not json"
+HARM_HEADINGS = ["You could lose your home", "You could owe money with no upper limit", "You give up a right",
+                 "The landlord decides alone", "You could owe a set amount"]
 
-    models.reply = reply
-    text = page_text(analyze()).replace("**", "")
-    for sentence in (f"{LATE_FEES}: CONCERNING",
-                     "security deposit terms: not found. It may still be in your lease, so check for it yourself.",
-                     "guest and occupancy restrictions: analysis failed, so nothing can be said",
-                     "liability and indemnification: found, but could not be rated",
-                     "1 of 8 topics could not be checked. That says nothing about your lease."):
-        assert sentence in text, sentence
-    assert "\u2014" not in text
+
+def ranked(text):
+    """One paragraph for each harm, in the opposite order of the ranking, the rest neutral."""
+    harms = dict(zip(("2", "3", "4", "5", "6"), reversed(raters.HARMS)))
+    special = {i: {"label": "concerning", "harm": harm, "reason": f"Reason {i}."} for i, harm in harms.items()}
+    return rows(text, {**special, "7": {"label": "favorable", "reason": "Reason 7."}, "8": None},
+                label="neutral", harm=None, reason="A plain reason.")
+
+
+def test_the_report_is_worst_first_then_everything_else(models):  # noqa: F811
+    models.reply = lambda node, provider, text: ranked(text)
+    app = analyze()
+    assert_full_report(app)
+    text = "\n".join(m.value.replace("**", "") for m in app.markdown if not m.allow_html)
+    text += "".join(f"\n@{s.value}" for s in app.subheader)
+    position = -1
+    for part in (HARM_HEADINGS[0], "6\u2003Bad\\-check servicing charge", "Reason 6", HARM_HEADINGS[1], "Reason 5",
+                 HARM_HEADINGS[2], "Reason 4", HARM_HEADINGS[3], "Reason 3", HARM_HEADINGS[4], "Reason 2",
+                 "8\u2003Cleaning fee", "\u2013\u2003Opening of the lease", "1\u2003Fixed", "7\u2003Security deposit",
+                 "Favorable", "Reason 7", "14\u2003Full disclosure"):
+        found = text.find(part, position + 1)
+        assert found > position, f"{part!r} is missing or out of order"
+        position = found
+    assert {"Worst first", "Not checked", "Everything else we read"} <= {s.value for s in app.subheader}
+    assert "\u2014" not in page_text(app)
+
+
+def test_the_map_has_every_paragraph_in_lease_order(models):  # noqa: F811
+    models.reply = lambda node, provider, text: ranked(text)
+    app = analyze()
+    boxes = map_of(app)
+    assert [i for i, _ in boxes] == ["intro"] + [str(n) for n in range(1, 15)]
+    assert [label for _, label in boxes][:9] == ["Neutral"] * 2 + ["Concerning"] * 5 + ["Favorable", "Not checked"]
+    text = " ".join(page_text(app).split())
+    assert "5 concerning 8 neutral 1 favorable 1 not checked" in text
+    assert "One box per paragraph, in lease order" in text
+
+
+def test_no_heading_for_a_harm_that_nobody_has(models):  # noqa: F811
+    text = page_text(analyze())
+    assert HARM_HEADINGS[4] in text
+    assert not any(h in text for h in (*HARM_HEADINGS[:4], "Other concerns"))
+    assert "Not checked" not in text and "Everything else we read" not in [s.value for s in analyze().subheader]
+
+
+def test_a_topic_is_only_listed_when_the_words_are_not_there_either(models):  # noqa: F811
+    app = analyze()  # the fake gives every paragraph the topic late fees
+    text = plain(app)
+    assert ("We did not find anything about: landlord right of entry and notice period; "
+            "guest and occupancy restrictions.") in text
+    assert not any("missing" in i.value.lower() for i in app.info)
+
+
+# --- the way to rate is set in one place ---
+
+def test_the_app_rates_five_paragraphs_at_a_time(models, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("CLAUSEGUARD_RATER", "A")  # a leftover setting must not change the live app
+    analyze()
+    assert models.calls == [("rater", "openrouter")] * 3
+    assert (ROOT / "streamlit_app.py").read_text(encoding="utf-8").count('"C"') == 1
 
 
 def test_report_heading(models):  # noqa: F811
@@ -215,20 +283,6 @@ def test_frontend_wording(monkeypatch):
 
 
 # --- findings that could not be rated ---
-
-def test_unrated_findings_are_counted_with_a_notice(models):  # noqa: F811
-    models.reply = lambda node, provider, text: (
-        "not json" if node == "classifier" and LATE_FEES in text else None)
-    app = analyze()
-    assert metrics(app)["Not rated"] == "1"
-    assert "1 of 8 topics could not be rated" in page_text(app)
-
-
-def test_no_unrated_notice_on_a_normal_run(models):  # noqa: F811
-    app = analyze()
-    assert metrics(app)["Not rated"] == "0"
-    assert "could not be rated" not in page_text(app)
-
 
 def test_frontend_counts_unrated_findings(monkeypatch):
     app = frontend_report(monkeypatch, [
