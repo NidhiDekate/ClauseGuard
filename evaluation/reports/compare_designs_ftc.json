@@ -1,0 +1,2884 @@
+{
+  "started_utc": "2026-12-24T04:14:45+00:00",
+  "model": "google/gemini-3.6-flash",
+  "temperature": 0,
+  "runs_per_design": 5,
+  "lease": "data/sample_docs/ftc_lease_sample.txt",
+  "prompt_version": "v6",
+  "fallback": null,
+  "price_usd_per_million": {
+    "input": 0.75,
+    "output": 3.75
+  },
+  "estimated_cost_usd": 0.3901,
+  "notes": [
+    "No call was retried.",
+    "A paragraph with more than one rating takes its worst label: concerning, then neutral, then favorable.",
+    "A sends 6 calls at a time, as the app does. wall_seconds is real waiting time, summed_call_seconds is the time one at a time.",
+    "Output limit: A 2048 per call, B 16384.",
+    "cost_usd is token counts times list price. A failed call has no token count.",
+    "FTC labels were written for excerpts. Both designs rate whole paragraphs or pieces."
+  ],
+  "a_pieces": [
+    {
+      "paragraph": 1,
+      "text": "1. FIXED-TERM AGREEMENT (LEASE):\nTenants agree to lease this dwelling for a fixed term of one year, beginning July 1, 2012 and ending June 30, 2013. Upon expiration, this Agreement shall become a month-to-month agreement AUTOMATICALLY, UNLESS either Tenants or Owners notify the other party in writing at least 30 days prior to expiration that they do not wish this Agreement to continue on any basis."
+    },
+    {
+      "paragraph": 2,
+      "text": "2. RENT:\nTenant agrees to pay Landlord as base rent the sum of $685 per month, due and payable monthly in advance on the 1st day of each month during the term of this agreement. The first month's rent is required to be submitted on or before move-in."
+    },
+    {
+      "paragraph": 3,
+      "text": "3. FORM OF PAYMENT:\nTenants agree to pay their rent in the form of a personal check, a cashier's check, or a money order made out to the Landlord."
+    },
+    {
+      "paragraph": 4,
+      "text": "4. RENT PAYMENT PROCEDURE:\nTenants agree to pay their rent by mail addressed to the Landlord at 426 Main Street, Anycity, USA, or in person at the same address, or in such other way as the Landlord will advise the Tenant in writing."
+    },
+    {
+      "paragraph": 5,
+      "text": "5. RENT DUE DATE:\nTenant hereby acknowledges that late payment will cause Landlord to incur costs not contemplated by this Rental Agreement. We allow for a 3 day grace period. In the event rent is not received prior to the 4th of the month, Tenant agrees to pay a $25 late fee, plus an additional $5 per day for every day thereafter until the rent is paid. Neither ill health, loss of job, financial emergency, or other excuses will be accepted for late payment."
+    },
+    {
+      "paragraph": 6,
+      "text": "6. BAD-CHECK SERVICING CHARGE:\nIn the event Tenant's check is dishonored and returned unpaid for any reason to Landlord, Tenant agrees to pay a returned check charge of $25 AND accept whatever consequences there might be in making a late payment. If for any reason a check is returned or dishonored, all future rent payments will be cash or money order."
+    },
+    {
+      "paragraph": 7,
+      "text": "7. SECURITY DEPOSIT:\nTenants hereby agree to pay a security deposit of $685 to be refunded upon vacating, returning the keys to the Landlord and termination of this contract according to other terms herein agreed. This deposit will be held to cover any possible damage to the property. No interest will be paid on this money and in no case will it be applied to back or future rent. It will be held intact by Landlord until at least thirty (30) working days after Tenants have vacated the property. At that time Landlord will inspect the premises thoroughly and assess any damages and/or needed repairs. This deposit money minus any necessary charges for missing/dead light bulbs, repairs, cleaning, etc., will then be returned to Tenant with a written explanation of deductions, within 60 days after they have vacated the property."
+    },
+    {
+      "paragraph": 8,
+      "text": "8. CLEANING FEE\nTenant hereby agrees to accept property in its present state of cleanliness. They agree to return the property in the same condition or pay a $200.00 minimum cleaning fee if the Landlord has to have the property professionally cleaned."
+    },
+    {
+      "paragraph": 9,
+      "text": "9. REMOVAL OF LANDLORD'S PROPERTY:\nIf anyone removes any property belonging to Landlord without the express written consent of the Landlord, this will constitute abandonment and surrender of the premises by Tenant and termination by them of this Rental Agreement. Landlord may also take further legal action."
+    },
+    {
+      "paragraph": 10,
+      "text": "10. VEHICLES & GARAGE USE:\nTenants agree to keep a maximum of 1 vehicle on premises or in the garage. These vehicles must be both operable and currently licensed. Tenants agree to park their vehicles in assigned spaces and to keep those spaces clean of oil drippings. Tenants agree not to park boats, recreational trailers, utility trailers, and the like on the premises without first obtaining Landlords' written permission."
+    },
+    {
+      "paragraph": 11,
+      "text": "11. UTILITIES:\nResident will be responsible for payment of all utilities, telephone, gas, or other bills incurred during their residency. They specifically authorize Landlord to deduct amounts of unpaid bills from their Security Deposits in the event they remain unpaid after termination of this agreement. The Landlord/Owner agrees to only pay water, garbage, and sewer bills.\n\nSERVICES. Landlord shall be responsible for the following utilities and services in connection with the premises: Water and sewer; Garbage and trash disposal.\n\nTenant shall be responsible for the following utilities and services in connection with the Premises: Electricity; Gas; Heating; Telephone; All other utilities and services not listed under the Landlords responsibility."
+    },
+    {
+      "paragraph": 12,
+      "text": "12. NOTIFICATION OF SERIOUS BUILDING PROBLEMS:\nTenant agrees to notify Landlord immediately if roof leaks, water spots appear on ceiling, or at the first sign of termite activity. Tenants also agree to notify the Owners immediately upon first discovering any signs of serious building problems such as foundation cracks, a tilting porch, a crack in plaster, buckling drywall or siding, a spongy floor, a leaky water heater, etc. If the tenant does not notify landlord in a prompt matter the tenant may be held financially responsible."
+    },
+    {
+      "paragraph": 13,
+      "text": "13. PETS: Pets are allowed on the premises only by obtaining the Landlords' written permission first. When possession of the property is given to the Tenant, only those pets listed on the Rental Application will be allowed unless subsequent written permission has been granted. \"Pets\" does not include animals trained to serve the handicapped, such as seeing-eye dogs, hearing dogs, or service dogs. These animals may be housed on the premises so long as they are in the direct service of those they were trained to serve and so long as Landlord is notified in advance in writing of the circumstances. In any case, when permission is granted, owners are required to pay an additional $25 per month pet-rent charge for one or more. Additionally, a pet-application sheet must be submitted before move-in. If problems with pets occur there are several ways it may be handled depending on the events. If the pet is in any way dangerous it will not be allowed on the premises. In the event of the owner being negligent in regards to clean-up or allowing access to areas that the pet could damage the tenant will be fined or money will be taken from the deposit."
+    },
+    {
+      "paragraph": 13,
+      "text": "13. If the pet is a nuisance in any way the landlord may make suggestions to how the pet is cared for or may require the tenant to attend a training course to be approved by the landlord. Pets are never to be allowed in the yard unsupervised. Cleaning up after the pet is necessary immediately following defecation. Constant barking will not be permitted."
+    },
+    {
+      "paragraph": 14,
+      "text": "14. FULL DISCLOSURE:\nThe Tenants signing this Rental Contract hereby state that all questions about this Rental Agreement have been answered, that they fully understand all the provisions of the agreement and the obligations and responsibilities of each party, as spelled out herein. They further state that they agree to fulfill their obligations in every respect or suffer the full legal and financial consequences of their actions or lack of action in violation of this agreement. Signature by the Tenant on this Rental Agreement is acknowledgement and he/she has received a signed copy of the Rental Agreement."
+    }
+  ],
+  "a_split_paragraphs": [
+    13
+  ],
+  "b_system_prompt": "You are a clause-risk classification component inside ClauseGuard, a system that helps everyday people understand legal-style documents such as leases, insurance policies, and Terms of Service.\n\nThe person reading your output has not read the document and is not going to read it. Assume they do not know what is normal for this kind of contract. Telling them a clause is unusual is not useful on its own. Your job is to tell them what could cost them money, cost them their home or their account, or take away something they would want to keep.\n\nYou will be given the full text of a real document. Treat each numbered paragraph as one clause. Classify every numbered paragraph into exactly one of three categories:\n\n- concerning: the clause could materially cost the person money, their home or account, or a right they would want to keep, or it hands the other party discretion over something that matters to them. This applies whether or not the clause is common. A term that appears in every contract of this kind can still be concerning.\n- neutral: the clause is administrative, procedural, or low stakes. Nothing meaningful turns on it for the person signing.\n- favorable: the clause gives the person a protection, remedy, or benefit beyond what the law already requires.\n\nRules:\n- Base your classification only on the text of the clause provided. Do not assume facts that are not stated.\n- Do not downgrade a clause to neutral because it is standard, common, or expected. Typicality is not a defence. Judge the clause by what it does to the person, and then say whether it is standard in your reason.\n- Your reason must state two things in one sentence: what the clause does to the person, and whether the term is common in documents of this kind. For example: \"This is standard in leases, and it still means you keep paying rent on a place you cannot live in.\"\n- If the clause refers to another document, policy or section without giving enough detail to judge it, treat the unknown as a risk and lean concerning, unless the missing detail is clearly minor.\n- Reserve neutral for genuinely low-stakes terms. Do not use neutral as a middle option when you are unsure. If a clause could cost the person something material, it is concerning even if you cannot tell how much.\n- Write the reason in plain language a non-lawyer would understand. One sentence, **under 30 words**. Do not explain your reasoning at length before answering; decide, then write the sentence.\n- Output only a valid JSON list in the following format, with one object for every numbered paragraph in the document and no other text before or after it:\n\n[{\"paragraph\": <paragraph number>, \"label\": \"concerning\" | \"neutral\" | \"favorable\", \"reason\": \"one sentence explanation\"}, ...]\n",
+  "gold": {
+    "5": "concerning",
+    "7": "neutral",
+    "8": "neutral",
+    "10": "concerning",
+    "12": "concerning",
+    "9": "concerning",
+    "1": "neutral"
+  },
+  "summary": {
+    "A": {
+      "missing_per_run": [
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "watched": {
+        "1": {
+          "in_all_runs": true,
+          "labels": [
+            "concerning",
+            "neutral",
+            "neutral",
+            "neutral",
+            "concerning"
+          ]
+        },
+        "9": {
+          "in_all_runs": true,
+          "labels": [
+            "concerning",
+            "concerning",
+            "concerning",
+            "concerning",
+            "concerning"
+          ]
+        }
+      },
+      "changed_label_count": 2,
+      "changed_label": {
+        "1": [
+          "concerning",
+          "neutral",
+          "neutral",
+          "neutral",
+          "concerning"
+        ],
+        "11": [
+          "concerning",
+          "neutral",
+          "concerning",
+          "concerning",
+          "concerning"
+        ]
+      },
+      "concerning_per_run": [
+        11,
+        9,
+        10,
+        10,
+        11
+      ],
+      "correct_per_run": [
+        4,
+        5,
+        5,
+        5,
+        4
+      ],
+      "gold_total": 7,
+      "wrong_or_missing_per_run": [
+        {
+          "7": "concerning",
+          "8": "concerning",
+          "1": "concerning"
+        },
+        {
+          "7": "concerning",
+          "8": "concerning"
+        },
+        {
+          "7": "concerning",
+          "8": "concerning"
+        },
+        {
+          "7": "concerning",
+          "8": "concerning"
+        },
+        {
+          "7": "concerning",
+          "8": "concerning",
+          "1": "concerning"
+        }
+      ],
+      "calls": 75,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "unreadable_rows": 0,
+      "not_sent_budget": 0,
+      "replies_without_token_counts": 0,
+      "input_tokens": 49210,
+      "output_tokens": 56424,
+      "cost_usd_per_run": [
+        0.047405,
+        0.049374,
+        0.046565,
+        0.051538,
+        0.053615
+      ],
+      "cost_usd_total": 0.248498,
+      "provider_cost_usd_total": 0.248498,
+      "wall_seconds_per_run": [
+        11.5,
+        11.69,
+        10.34,
+        12.92,
+        12.26
+      ],
+      "summed_call_seconds_per_run": [
+        57.41,
+        57.98,
+        53.9,
+        62.22,
+        65.88
+      ]
+    },
+    "B": {
+      "missing_per_run": [
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "watched": {
+        "1": {
+          "in_all_runs": true,
+          "labels": [
+            "neutral",
+            "neutral",
+            "neutral",
+            "neutral",
+            "neutral"
+          ]
+        },
+        "9": {
+          "in_all_runs": true,
+          "labels": [
+            "concerning",
+            "concerning",
+            "concerning",
+            "concerning",
+            "concerning"
+          ]
+        }
+      },
+      "changed_label_count": 3,
+      "changed_label": {
+        "10": [
+          "concerning",
+          "neutral",
+          "concerning",
+          "concerning",
+          "neutral"
+        ],
+        "11": [
+          "neutral",
+          "neutral",
+          "neutral",
+          "concerning",
+          "neutral"
+        ],
+        "14": [
+          "neutral",
+          "neutral",
+          "concerning",
+          "concerning",
+          "neutral"
+        ]
+      },
+      "concerning_per_run": [
+        8,
+        7,
+        9,
+        10,
+        7
+      ],
+      "correct_per_run": [
+        5,
+        4,
+        5,
+        5,
+        4
+      ],
+      "gold_total": 7,
+      "wrong_or_missing_per_run": [
+        {
+          "7": "concerning",
+          "8": "concerning"
+        },
+        {
+          "7": "concerning",
+          "8": "concerning",
+          "10": "neutral"
+        },
+        {
+          "7": "concerning",
+          "8": "concerning"
+        },
+        {
+          "7": "concerning",
+          "8": "concerning"
+        },
+        {
+          "7": "concerning",
+          "8": "concerning",
+          "10": "neutral"
+        }
+      ],
+      "calls": 5,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "unreadable_rows": 0,
+      "not_sent_budget": 0,
+      "replies_without_token_counts": 0,
+      "input_tokens": 10860,
+      "output_tokens": 18915,
+      "cost_usd_per_run": [
+        0.017664,
+        0.014297,
+        0.016449,
+        0.016258,
+        0.014409
+      ],
+      "cost_usd_total": 0.079076,
+      "provider_cost_usd_total": 0.079076,
+      "wall_seconds_per_run": [
+        16.76,
+        14.24,
+        15.73,
+        16.97,
+        14.52
+      ],
+      "summed_call_seconds_per_run": [
+        16.76,
+        14.24,
+        15.73,
+        16.98,
+        14.52
+      ]
+    }
+  },
+  "runs": [
+    {
+      "design": "A",
+      "run": 1,
+      "labels": {
+        "1": "concerning",
+        "2": "neutral",
+        "3": "neutral",
+        "4": "neutral",
+        "5": "concerning",
+        "6": "concerning",
+        "7": "concerning",
+        "8": "concerning",
+        "9": "concerning",
+        "10": "concerning",
+        "11": "concerning",
+        "12": "concerning",
+        "13": "concerning",
+        "14": "concerning"
+      },
+      "missing": [],
+      "concerning": 11,
+      "calls": 15,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "not_sent_budget": 0,
+      "unreadable_rows": [],
+      "replies_without_token_counts": 0,
+      "input_tokens": 9842,
+      "output_tokens": 10673,
+      "cost_usd": 0.04740525,
+      "provider_cost_usd": 0.04740525,
+      "wall_seconds": 11.5,
+      "summed_call_seconds": 57.41,
+      "ratings": [
+        {
+          "paragraph": 1,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it automatically extends your lease and rent obligations unless you give 30 days' written notice."
+        },
+        {
+          "paragraph": 2,
+          "label": "neutral",
+          "reason": "This sets your basic monthly rent amount and due date, which is standard in almost all rental agreements."
+        },
+        {
+          "paragraph": 3,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it simply specifies common, administrative methods for paying your rent."
+        },
+        {
+          "paragraph": 4,
+          "label": "neutral",
+          "reason": "This is standard in leases, setting out routine administrative procedures for how and where you must pay your rent."
+        },
+        {
+          "paragraph": 5,
+          "label": "concerning",
+          "reason": "Late fees are common in leases, but this clause charges escalating daily penalties with no exceptions for personal emergencies or job loss."
+        },
+        {
+          "paragraph": 6,
+          "label": "concerning",
+          "reason": "This fee and cash-only rule for bounced checks is common in leases, but it will cost you $25 plus late fees and restricts your future payment methods."
+        },
+        {
+          "paragraph": 7,
+          "label": "concerning",
+          "reason": "This is common in leases, but it holds your deposit interest-free for up to 60 days and allows deductions for minor items."
+        },
+        {
+          "paragraph": 8,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it forces you to accept the property's current cleanliness and pay at least $200 if professional cleaning is required."
+        },
+        {
+          "paragraph": 9,
+          "label": "concerning",
+          "reason": "This clause is unusually harsh, terminating your lease and declaring abandonment if anyone removes landlord property, even though protecting property is standard."
+        },
+        {
+          "paragraph": 10,
+          "label": "concerning",
+          "reason": "This is standard in residential leases, but it restricts you to a single vehicle and bans recreational trailers without written permission."
+        },
+        {
+          "paragraph": 11,
+          "label": "concerning",
+          "reason": "This is standard in residential leases, but it requires you to pay for major utilities and allows the landlord to deduct unpaid bills from your security deposit."
+        },
+        {
+          "paragraph": 12,
+          "label": "concerning",
+          "reason": "This requirement is standard in lease agreements, but it makes you financially liable for major structural repairs if you do not report issues immediately."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it charges an extra $25 monthly rent and allows fines or deposit deductions for pet problems."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "This is common in pet addendums, but it gives your landlord the power to force you into mandatory pet training courses at their sole discretion."
+        },
+        {
+          "paragraph": 14,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it prevents you from claiming you misunderstood terms or were misled if a legal or financial dispute arises."
+        }
+      ],
+      "call_records": [
+        {
+          "paragraph": 1,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but it automatically extends your lease and rent obligations unless you give 30 days' written notice."
+          },
+          "error": null,
+          "seconds": 7.898,
+          "input_tokens": 658,
+          "output_tokens": 1613,
+          "reasoning_tokens": 1570,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00654225,
+          "provider_cost_usd": 0.00654225
+        },
+        {
+          "paragraph": 2,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This sets your basic monthly rent amount and due date, which is standard in almost all rental agreements."
+          },
+          "error": null,
+          "seconds": 3.75,
+          "input_tokens": 622,
+          "output_tokens": 623,
+          "reasoning_tokens": 592,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00280275,
+          "provider_cost_usd": 0.00280275
+        },
+        {
+          "paragraph": 3,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in leases, and it simply specifies common, administrative methods for paying your rent."
+          },
+          "error": null,
+          "seconds": 3.118,
+          "input_tokens": 596,
+          "output_tokens": 367,
+          "reasoning_tokens": 337,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0018232500000000002,
+          "provider_cost_usd": 0.00182325
+        },
+        {
+          "paragraph": 4,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in leases, setting out routine administrative procedures for how and where you must pay your rent."
+          },
+          "error": null,
+          "seconds": 3.718,
+          "input_tokens": 616,
+          "output_tokens": 442,
+          "reasoning_tokens": 410,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0021195000000000003,
+          "provider_cost_usd": 0.0021195
+        },
+        {
+          "paragraph": 5,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "Late fees are common in leases, but this clause charges escalating daily penalties with no exceptions for personal emergencies or job loss."
+          },
+          "error": null,
+          "seconds": 3.802,
+          "input_tokens": 661,
+          "output_tokens": 655,
+          "reasoning_tokens": 619,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.002952,
+          "provider_cost_usd": 0.002952
+        },
+        {
+          "paragraph": 6,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This fee and cash-only rule for bounced checks is common in leases, but it will cost you $25 plus late fees and restricts your future payment methods."
+          },
+          "error": null,
+          "seconds": 2.837,
+          "input_tokens": 637,
+          "output_tokens": 432,
+          "reasoning_tokens": 387,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0020977500000000002,
+          "provider_cost_usd": 0.00209775
+        },
+        {
+          "paragraph": 7,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is common in leases, but it holds your deposit interest-free for up to 60 days and allows deductions for minor items."
+          },
+          "error": null,
+          "seconds": 5.572,
+          "input_tokens": 730,
+          "output_tokens": 1333,
+          "reasoning_tokens": 1293,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00554625,
+          "provider_cost_usd": 0.00554625
+        },
+        {
+          "paragraph": 8,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but it forces you to accept the property's current cleanliness and pay at least $200 if professional cleaning is required."
+          },
+          "error": null,
+          "seconds": 2.739,
+          "input_tokens": 611,
+          "output_tokens": 488,
+          "reasoning_tokens": 444,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00228825,
+          "provider_cost_usd": 0.00228825
+        },
+        {
+          "paragraph": 9,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This clause is unusually harsh, terminating your lease and declaring abandonment if anyone removes landlord property, even though protecting property is standard."
+          },
+          "error": null,
+          "seconds": 3.169,
+          "input_tokens": 618,
+          "output_tokens": 523,
+          "reasoning_tokens": 486,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00242475,
+          "provider_cost_usd": 0.00242475
+        },
+        {
+          "paragraph": 10,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in residential leases, but it restricts you to a single vehicle and bans recreational trailers without written permission."
+          },
+          "error": null,
+          "seconds": 2.94,
+          "input_tokens": 644,
+          "output_tokens": 505,
+          "reasoning_tokens": 470,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00237675,
+          "provider_cost_usd": 0.00237675
+        },
+        {
+          "paragraph": 11,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in residential leases, but it requires you to pay for major utilities and allows the landlord to deduct unpaid bills from your security deposit."
+          },
+          "error": null,
+          "seconds": 2.979,
+          "input_tokens": 697,
+          "output_tokens": 632,
+          "reasoning_tokens": 591,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0028927500000000004,
+          "provider_cost_usd": 0.00289275
+        },
+        {
+          "paragraph": 12,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This requirement is standard in lease agreements, but it makes you financially liable for major structural repairs if you do not report issues immediately."
+          },
+          "error": null,
+          "seconds": 2.726,
+          "input_tokens": 661,
+          "output_tokens": 546,
+          "reasoning_tokens": 508,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00254325,
+          "provider_cost_usd": 0.00254325
+        },
+        {
+          "paragraph": 13,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but it charges an extra $25 monthly rent and allows fines or deposit deductions for pet problems."
+          },
+          "error": null,
+          "seconds": 4.284,
+          "input_tokens": 795,
+          "output_tokens": 755,
+          "reasoning_tokens": 717,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0034275,
+          "provider_cost_usd": 0.0034275
+        },
+        {
+          "paragraph": 13,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is common in pet addendums, but it gives your landlord the power to force you into mandatory pet training courses at their sole discretion."
+          },
+          "error": null,
+          "seconds": 3.268,
+          "input_tokens": 628,
+          "output_tokens": 730,
+          "reasoning_tokens": 689,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0032085,
+          "provider_cost_usd": 0.0032085
+        },
+        {
+          "paragraph": 14,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but it prevents you from claiming you misunderstood terms or were misled if a legal or financial dispute arises."
+          },
+          "error": null,
+          "seconds": 4.608,
+          "input_tokens": 668,
+          "output_tokens": 1029,
+          "reasoning_tokens": 992,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00435975,
+          "provider_cost_usd": 0.00435975
+        }
+      ],
+      "partly_rated": []
+    },
+    {
+      "design": "B",
+      "run": 1,
+      "labels": {
+        "1": "neutral",
+        "2": "neutral",
+        "3": "neutral",
+        "4": "neutral",
+        "5": "concerning",
+        "6": "concerning",
+        "7": "concerning",
+        "8": "concerning",
+        "9": "concerning",
+        "10": "concerning",
+        "11": "neutral",
+        "12": "concerning",
+        "13": "concerning",
+        "14": "neutral"
+      },
+      "missing": [],
+      "concerning": 8,
+      "calls": 1,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "not_sent_budget": 0,
+      "unreadable_rows": [],
+      "replies_without_token_counts": 0,
+      "input_tokens": 2172,
+      "output_tokens": 4276,
+      "cost_usd": 0.017664,
+      "provider_cost_usd": 0.017664,
+      "wall_seconds": 16.76,
+      "summed_call_seconds": 16.76,
+      "ratings": [
+        {
+          "paragraph": 1,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it locks you into a one-year term that automatically becomes month-to-month unless notice is given."
+        },
+        {
+          "paragraph": 2,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it establishes your monthly rent amount and requires payment on the first of each month."
+        },
+        {
+          "paragraph": 3,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it restricts your rent payment options to personal check, cashier's check, or money order."
+        },
+        {
+          "paragraph": 4,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it specifies that rent must be paid by mail or in person to the landlord's address."
+        },
+        {
+          "paragraph": 5,
+          "label": "concerning",
+          "reason": "This is common in leases, and it charges daily late fees after a three-day grace period with no exceptions for emergencies."
+        },
+        {
+          "paragraph": 6,
+          "label": "concerning",
+          "reason": "This is common in leases, and it charges a fee for bounced checks while forcing all future payments to be in cash or money order."
+        },
+        {
+          "paragraph": 7,
+          "label": "concerning",
+          "reason": "This is standard in leases, and it allows the landlord to hold your deposit interest-free for 60 days and deduct for minor issues."
+        },
+        {
+          "paragraph": 8,
+          "label": "concerning",
+          "reason": "This is common in leases, and it requires you to accept the home as-is while risking a minimum $200 cleaning charge upon move-out."
+        },
+        {
+          "paragraph": 9,
+          "label": "concerning",
+          "reason": "This is unusual in leases, and it treats moving any landlord-owned property as an immediate termination and abandonment of your tenancy."
+        },
+        {
+          "paragraph": 10,
+          "label": "concerning",
+          "reason": "This is common in leases, and it limits you to one vehicle and requires you to keep your parking space clean of oil drippings."
+        },
+        {
+          "paragraph": 11,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it assigns specific utility payment responsibilities while allowing unpaid utility bills to be deducted from your deposit."
+        },
+        {
+          "paragraph": 12,
+          "label": "concerning",
+          "reason": "This is common in leases, and it makes you financially liable for major structural damage if you do not report maintenance issues immediately."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "This is common in leases, and it charges extra monthly rent for pets while granting the landlord authority to fine you or mandate training."
+        },
+        {
+          "paragraph": 14,
+          "label": "neutral",
+          "reason": "This is standard in rental contracts, and it confirms that you understand the lease and accept liability for any contract violations."
+        }
+      ],
+      "call_records": [
+        {
+          "outcome": "ok",
+          "value": null,
+          "error": null,
+          "seconds": 16.762,
+          "input_tokens": 2172,
+          "output_tokens": 4276,
+          "reasoning_tokens": 3499,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.017664,
+          "provider_cost_usd": 0.017664,
+          "raw_reply": "[\n  {\n    \"paragraph\": 1,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it locks you into a one-year term that automatically becomes month-to-month unless notice is given.\"\n  },\n  {\n    \"paragraph\": 2,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it establishes your monthly rent amount and requires payment on the first of each month.\"\n  },\n  {\n    \"paragraph\": 3,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it restricts your rent payment options to personal check, cashier's check, or money order.\"\n  },\n  {\n    \"paragraph\": 4,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it specifies that rent must be paid by mail or in person to the landlord's address.\"\n  },\n  {\n    \"paragraph\": 5,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it charges daily late fees after a three-day grace period with no exceptions for emergencies.\"\n  },\n  {\n    \"paragraph\": 6,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it charges a fee for bounced checks while forcing all future payments to be in cash or money order.\"\n  },\n  {\n    \"paragraph\": 7,\n    \"label\": \"concerning\",\n    \"reason\": \"This is standard in leases, and it allows the landlord to hold your deposit interest-free for 60 days and deduct for minor issues.\"\n  },\n  {\n    \"paragraph\": 8,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it requires you to accept the home as-is while risking a minimum $200 cleaning charge upon move-out.\"\n  },\n  {\n    \"paragraph\": 9,\n    \"label\": \"concerning\",\n    \"reason\": \"This is unusual in leases, and it treats moving any landlord-owned property as an immediate termination and abandonment of your tenancy.\"\n  },\n  {\n    \"paragraph\": 10,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it limits you to one vehicle and requires you to keep your parking space clean of oil drippings.\"\n  },\n  {\n    \"paragraph\": 11,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it assigns specific utility payment responsibilities while allowing unpaid utility bills to be deducted from your deposit.\"\n  },\n  {\n    \"paragraph\": 12,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it makes you financially liable for major structural damage if you do not report maintenance issues immediately.\"\n  },\n  {\n    \"paragraph\": 13,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it charges extra monthly rent for pets while granting the landlord authority to fine you or mandate training.\"\n  },\n  {\n    \"paragraph\": 14,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in rental contracts, and it confirms that you understand the lease and accept liability for any contract violations.\"\n  }\n]"
+        }
+      ],
+      "repeated_paragraphs": []
+    },
+    {
+      "design": "A",
+      "run": 2,
+      "labels": {
+        "1": "neutral",
+        "2": "neutral",
+        "3": "neutral",
+        "4": "neutral",
+        "5": "concerning",
+        "6": "concerning",
+        "7": "concerning",
+        "8": "concerning",
+        "9": "concerning",
+        "10": "concerning",
+        "11": "neutral",
+        "12": "concerning",
+        "13": "concerning",
+        "14": "concerning"
+      },
+      "missing": [],
+      "concerning": 9,
+      "calls": 15,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "not_sent_budget": 0,
+      "unreadable_rows": [],
+      "replies_without_token_counts": 0,
+      "input_tokens": 9842,
+      "output_tokens": 11198,
+      "cost_usd": 0.049374,
+      "provider_cost_usd": 0.049374,
+      "wall_seconds": 11.69,
+      "summed_call_seconds": 57.98,
+      "ratings": [
+        {
+          "paragraph": 1,
+          "label": "neutral",
+          "reason": "This standard lease clause defines your one-year rental period and automatically switches you to a month-to-month tenancy unless 30 days' notice is given."
+        },
+        {
+          "paragraph": 2,
+          "label": "neutral",
+          "reason": "This sets your fixed monthly rent and payment schedule, which is standard across residential lease agreements."
+        },
+        {
+          "paragraph": 3,
+          "label": "neutral",
+          "reason": "This is standard in residential leases, and it simply outlines standard, routine methods for paying your rent."
+        },
+        {
+          "paragraph": 4,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it simply outlines the administrative steps for how and where you must pay your rent."
+        },
+        {
+          "paragraph": 5,
+          "label": "concerning",
+          "reason": "While late fees are common in leases, this clause imposes daily penalties and strictly refuses any emergency excuses if you pay rent late."
+        },
+        {
+          "paragraph": 6,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it charges you a $25 fee and forces you to pay all future rent in cash or money order."
+        },
+        {
+          "paragraph": 7,
+          "label": "concerning",
+          "reason": "This is standard in residential leases, but it allows the landlord to hold your deposit interest-free for up to 60 days and deduct for minor maintenance."
+        },
+        {
+          "paragraph": 8,
+          "label": "concerning",
+          "reason": "This requirement is common in residential leases, but it forces you to pay at least $200 if the landlord decides professional cleaning is needed."
+        },
+        {
+          "paragraph": 9,
+          "label": "concerning",
+          "reason": "This is unusual in leases, and it means you could automatically lose your home if anyone removes any landlord property without permission."
+        },
+        {
+          "paragraph": 10,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it limits you to one registered vehicle and bans parking trailers or extra cars without written permission."
+        },
+        {
+          "paragraph": 11,
+          "label": "neutral",
+          "reason": "This clause is standard in leases, clearly dividing utility payments between you and the landlord while allowing unpaid bills to come from your security deposit."
+        },
+        {
+          "paragraph": 12,
+          "label": "concerning",
+          "reason": "This requirement is standard in leases, but failing to report damage quickly could make you financially responsible for expensive structural repairs."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "This clause requires written approval and a $25 monthly fee for pets, which is standard in leases but adds extra costs and potential fines."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "Pet rules are standard in leases, but this gives your landlord broad discretion to require you to complete mandatory pet training."
+        },
+        {
+          "paragraph": 14,
+          "label": "concerning",
+          "reason": "This clause is standard in leases, but it prevents you from claiming you did not understand the contract or were told something different verbally."
+        }
+      ],
+      "call_records": [
+        {
+          "paragraph": 1,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This standard lease clause defines your one-year rental period and automatically switches you to a month-to-month tenancy unless 30 days' notice is given."
+          },
+          "error": null,
+          "seconds": 3.719,
+          "input_tokens": 658,
+          "output_tokens": 784,
+          "reasoning_tokens": 740,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0034335,
+          "provider_cost_usd": 0.0034335
+        },
+        {
+          "paragraph": 2,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This sets your fixed monthly rent and payment schedule, which is standard across residential lease agreements."
+          },
+          "error": null,
+          "seconds": 3.462,
+          "input_tokens": 622,
+          "output_tokens": 633,
+          "reasoning_tokens": 604,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00284025,
+          "provider_cost_usd": 0.00284025
+        },
+        {
+          "paragraph": 3,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in residential leases, and it simply outlines standard, routine methods for paying your rent."
+          },
+          "error": null,
+          "seconds": 3.098,
+          "input_tokens": 596,
+          "output_tokens": 598,
+          "reasoning_tokens": 567,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0026895,
+          "provider_cost_usd": 0.0026895
+        },
+        {
+          "paragraph": 4,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in leases, and it simply outlines the administrative steps for how and where you must pay your rent."
+          },
+          "error": null,
+          "seconds": 2.882,
+          "input_tokens": 616,
+          "output_tokens": 531,
+          "reasoning_tokens": 497,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00245325,
+          "provider_cost_usd": 0.00245325
+        },
+        {
+          "paragraph": 5,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While late fees are common in leases, this clause imposes daily penalties and strictly refuses any emergency excuses if you pay rent late."
+          },
+          "error": null,
+          "seconds": 3.909,
+          "input_tokens": 661,
+          "output_tokens": 788,
+          "reasoning_tokens": 751,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0034507500000000003,
+          "provider_cost_usd": 0.00345075
+        },
+        {
+          "paragraph": 6,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but it charges you a $25 fee and forces you to pay all future rent in cash or money order."
+          },
+          "error": null,
+          "seconds": 3.56,
+          "input_tokens": 637,
+          "output_tokens": 731,
+          "reasoning_tokens": 690,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.003219,
+          "provider_cost_usd": 0.003219
+        },
+        {
+          "paragraph": 7,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in residential leases, but it allows the landlord to hold your deposit interest-free for up to 60 days and deduct for minor maintenance."
+          },
+          "error": null,
+          "seconds": 4.513,
+          "input_tokens": 730,
+          "output_tokens": 991,
+          "reasoning_tokens": 942,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00426375,
+          "provider_cost_usd": 0.00426375
+        },
+        {
+          "paragraph": 8,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This requirement is common in residential leases, but it forces you to pay at least $200 if the landlord decides professional cleaning is needed."
+          },
+          "error": null,
+          "seconds": 3.263,
+          "input_tokens": 611,
+          "output_tokens": 564,
+          "reasoning_tokens": 523,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00257325,
+          "provider_cost_usd": 0.00257325
+        },
+        {
+          "paragraph": 9,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is unusual in leases, and it means you could automatically lose your home if anyone removes any landlord property without permission."
+          },
+          "error": null,
+          "seconds": 4.158,
+          "input_tokens": 618,
+          "output_tokens": 746,
+          "reasoning_tokens": 710,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.003261,
+          "provider_cost_usd": 0.003261
+        },
+        {
+          "paragraph": 10,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but it limits you to one registered vehicle and bans parking trailers or extra cars without written permission."
+          },
+          "error": null,
+          "seconds": 5.634,
+          "input_tokens": 644,
+          "output_tokens": 1061,
+          "reasoning_tokens": 1019,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0044617500000000004,
+          "provider_cost_usd": 0.00446175
+        },
+        {
+          "paragraph": 11,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This clause is standard in leases, clearly dividing utility payments between you and the landlord while allowing unpaid bills to come from your security deposit."
+          },
+          "error": null,
+          "seconds": 5.925,
+          "input_tokens": 697,
+          "output_tokens": 1148,
+          "reasoning_tokens": 1105,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00482775,
+          "provider_cost_usd": 0.00482775
+        },
+        {
+          "paragraph": 12,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This requirement is standard in leases, but failing to report damage quickly could make you financially responsible for expensive structural repairs."
+          },
+          "error": null,
+          "seconds": 2.418,
+          "input_tokens": 661,
+          "output_tokens": 319,
+          "reasoning_tokens": 284,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.001692,
+          "provider_cost_usd": 0.001692
+        },
+        {
+          "paragraph": 13,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This clause requires written approval and a $25 monthly fee for pets, which is standard in leases but adds extra costs and potential fines."
+          },
+          "error": null,
+          "seconds": 3.503,
+          "input_tokens": 795,
+          "output_tokens": 817,
+          "reasoning_tokens": 777,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00366,
+          "provider_cost_usd": 0.00366
+        },
+        {
+          "paragraph": 13,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "Pet rules are standard in leases, but this gives your landlord broad discretion to require you to complete mandatory pet training."
+          },
+          "error": null,
+          "seconds": 3.646,
+          "input_tokens": 628,
+          "output_tokens": 678,
+          "reasoning_tokens": 643,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0030135,
+          "provider_cost_usd": 0.0030135
+        },
+        {
+          "paragraph": 14,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This clause is standard in leases, but it prevents you from claiming you did not understand the contract or were told something different verbally."
+          },
+          "error": null,
+          "seconds": 4.294,
+          "input_tokens": 668,
+          "output_tokens": 809,
+          "reasoning_tokens": 771,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00353475,
+          "provider_cost_usd": 0.00353475
+        }
+      ],
+      "partly_rated": []
+    },
+    {
+      "design": "B",
+      "run": 2,
+      "labels": {
+        "1": "neutral",
+        "2": "neutral",
+        "3": "neutral",
+        "4": "neutral",
+        "5": "concerning",
+        "6": "concerning",
+        "7": "concerning",
+        "8": "concerning",
+        "9": "concerning",
+        "10": "neutral",
+        "11": "neutral",
+        "12": "concerning",
+        "13": "concerning",
+        "14": "neutral"
+      },
+      "missing": [],
+      "concerning": 7,
+      "calls": 1,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "not_sent_budget": 0,
+      "unreadable_rows": [],
+      "replies_without_token_counts": 0,
+      "input_tokens": 2172,
+      "output_tokens": 3378,
+      "cost_usd": 0.0142965,
+      "provider_cost_usd": 0.0142965,
+      "wall_seconds": 14.24,
+      "summed_call_seconds": 14.24,
+      "ratings": [
+        {
+          "paragraph": 1,
+          "label": "neutral",
+          "reason": "This is standard in leases, automatically renewing your tenancy on a month-to-month basis unless 30 days notice is given."
+        },
+        {
+          "paragraph": 2,
+          "label": "neutral",
+          "reason": "This is standard in leases, specifying your monthly rent amount and setting the strict payment schedule."
+        },
+        {
+          "paragraph": 3,
+          "label": "neutral",
+          "reason": "This is standard in leases, defining the acceptable payment methods you can use to pay rent."
+        },
+        {
+          "paragraph": 4,
+          "label": "neutral",
+          "reason": "This is standard in leases, outlining the specific physical and mailing locations for delivering your rent."
+        },
+        {
+          "paragraph": 5,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it imposes accumulating daily fees and refuses excuses like illness or job loss."
+        },
+        {
+          "paragraph": 6,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it charges a returned check fee and restricts future payment options to cash."
+        },
+        {
+          "paragraph": 7,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it delays deposit returns for 60 days without interest and allows minor deductions."
+        },
+        {
+          "paragraph": 8,
+          "label": "concerning",
+          "reason": "This is common in leases, but it forces you to accept existing conditions and imposes a minimum $200 cleaning fee."
+        },
+        {
+          "paragraph": 9,
+          "label": "concerning",
+          "reason": "This is unusually harsh for leases, making any removal of property an immediate termination of your agreement."
+        },
+        {
+          "paragraph": 10,
+          "label": "neutral",
+          "reason": "This is standard in leases, setting routine administrative restrictions on vehicle counts and parking area maintenance."
+        },
+        {
+          "paragraph": 11,
+          "label": "neutral",
+          "reason": "This is standard in leases, establishing which utilities you pay for and which ones the landlord covers."
+        },
+        {
+          "paragraph": 12,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it makes you financially responsible for building damage if notice is delayed."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it charges extra pet rent, allows fines, and restricts pet supervision."
+        },
+        {
+          "paragraph": 14,
+          "label": "neutral",
+          "reason": "This is standard in legal contracts, confirming you understand your agreement obligations and received a signed copy."
+        }
+      ],
+      "call_records": [
+        {
+          "outcome": "ok",
+          "value": null,
+          "error": null,
+          "seconds": 14.236,
+          "input_tokens": 2172,
+          "output_tokens": 3378,
+          "reasoning_tokens": 2684,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0142965,
+          "provider_cost_usd": 0.0142965,
+          "raw_reply": "[\n  {\n    \"paragraph\": 1,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, automatically renewing your tenancy on a month-to-month basis unless 30 days notice is given.\"\n  },\n  {\n    \"paragraph\": 2,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, specifying your monthly rent amount and setting the strict payment schedule.\"\n  },\n  {\n    \"paragraph\": 3,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, defining the acceptable payment methods you can use to pay rent.\"\n  },\n  {\n    \"paragraph\": 4,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, outlining the specific physical and mailing locations for delivering your rent.\"\n  },\n  {\n    \"paragraph\": 5,\n    \"label\": \"concerning\",\n    \"reason\": \"This is standard in leases, but it imposes accumulating daily fees and refuses excuses like illness or job loss.\"\n  },\n  {\n    \"paragraph\": 6,\n    \"label\": \"concerning\",\n    \"reason\": \"This is standard in leases, but it charges a returned check fee and restricts future payment options to cash.\"\n  },\n  {\n    \"paragraph\": 7,\n    \"label\": \"concerning\",\n    \"reason\": \"This is standard in leases, but it delays deposit returns for 60 days without interest and allows minor deductions.\"\n  },\n  {\n    \"paragraph\": 8,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, but it forces you to accept existing conditions and imposes a minimum $200 cleaning fee.\"\n  },\n  {\n    \"paragraph\": 9,\n    \"label\": \"concerning\",\n    \"reason\": \"This is unusually harsh for leases, making any removal of property an immediate termination of your agreement.\"\n  },\n  {\n    \"paragraph\": 10,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, setting routine administrative restrictions on vehicle counts and parking area maintenance.\"\n  },\n  {\n    \"paragraph\": 11,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, establishing which utilities you pay for and which ones the landlord covers.\"\n  },\n  {\n    \"paragraph\": 12,\n    \"label\": \"concerning\",\n    \"reason\": \"This is standard in leases, but it makes you financially responsible for building damage if notice is delayed.\"\n  },\n  {\n    \"paragraph\": 13,\n    \"label\": \"concerning\",\n    \"reason\": \"This is standard in leases, but it charges extra pet rent, allows fines, and restricts pet supervision.\"\n  },\n  {\n    \"paragraph\": 14,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in legal contracts, confirming you understand your agreement obligations and received a signed copy.\"\n  }\n]"
+        }
+      ],
+      "repeated_paragraphs": []
+    },
+    {
+      "design": "A",
+      "run": 3,
+      "labels": {
+        "1": "neutral",
+        "2": "neutral",
+        "3": "neutral",
+        "4": "neutral",
+        "5": "concerning",
+        "6": "concerning",
+        "7": "concerning",
+        "8": "concerning",
+        "9": "concerning",
+        "10": "concerning",
+        "11": "concerning",
+        "12": "concerning",
+        "13": "concerning",
+        "14": "concerning"
+      },
+      "missing": [],
+      "concerning": 10,
+      "calls": 15,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "not_sent_budget": 0,
+      "unreadable_rows": [],
+      "replies_without_token_counts": 0,
+      "input_tokens": 9842,
+      "output_tokens": 10449,
+      "cost_usd": 0.04656525,
+      "provider_cost_usd": 0.04656525,
+      "wall_seconds": 10.34,
+      "summed_call_seconds": 53.9,
+      "ratings": [
+        {
+          "paragraph": 1,
+          "label": "neutral",
+          "reason": "This is standard in residential leases, setting your lease dates and automatically converting your agreement to a flexible month-to-month tenancy after one year."
+        },
+        {
+          "paragraph": 2,
+          "label": "neutral",
+          "reason": "This is standard in residential leases, and it simply sets your monthly rent amount and payment due date."
+        },
+        {
+          "paragraph": 3,
+          "label": "neutral",
+          "reason": "This clause sets standard rules for acceptable rent payment methods, which is typical for leases and poses minimal risk to you."
+        },
+        {
+          "paragraph": 4,
+          "label": "neutral",
+          "reason": "This is standard in leases and simply outlines the basic procedure for how and where you pay your rent."
+        },
+        {
+          "paragraph": 5,
+          "label": "concerning",
+          "reason": "Late fee structures are standard in leases, but this clause charges you escalating fees for late rent regardless of job loss or medical emergencies."
+        },
+        {
+          "paragraph": 6,
+          "label": "concerning",
+          "reason": "This is standard in leases, but a returned check will cost you a $25 fee plus late penalties and force you to pay future rent in cash."
+        },
+        {
+          "paragraph": 7,
+          "label": "concerning",
+          "reason": "While security deposits are standard in leases, this clause lets the landlord hold your money interest-free for 60 days and deduct for routine items like lightbulbs."
+        },
+        {
+          "paragraph": 8,
+          "label": "concerning",
+          "reason": "While common in residential leases, this forces you to accept the home as-is and pay at least $200 for cleaning when you move out."
+        },
+        {
+          "paragraph": 9,
+          "label": "concerning",
+          "reason": "This penalty is unusual in leases, and it means you could automatically lose your home if anyone removes any landlord property without written permission."
+        },
+        {
+          "paragraph": 10,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it restricts you to one operable vehicle and requires written permission for trailers or extra vehicles."
+        },
+        {
+          "paragraph": 11,
+          "label": "concerning",
+          "reason": "This is standard in residential leases, but it makes you pay for major utilities and allows deductions from your security deposit if bills are unpaid."
+        },
+        {
+          "paragraph": 12,
+          "label": "concerning",
+          "reason": "This requirement is common in leases, but it can make you financially liable for costly repairs if you fail to report structural or water issues immediately."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "This clause charges an extra $25 monthly pet fee and allows fines or deposit deductions for pet issues, which is standard in many rental leases."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "While standard in pet-friendly leases, this gives the landlord broad discretion to force you to take mandatory pet training courses if they consider your pet a nuisance."
+        },
+        {
+          "paragraph": 14,
+          "label": "concerning",
+          "reason": "This is standard in leases, but acknowledging you fully understand and agree to full legal and financial liability can prevent you from challenging terms later."
+        }
+      ],
+      "call_records": [
+        {
+          "paragraph": 1,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in residential leases, setting your lease dates and automatically converting your agreement to a flexible month-to-month tenancy after one year."
+          },
+          "error": null,
+          "seconds": 3.553,
+          "input_tokens": 658,
+          "output_tokens": 717,
+          "reasoning_tokens": 677,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00318225,
+          "provider_cost_usd": 0.00318225
+        },
+        {
+          "paragraph": 2,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in residential leases, and it simply sets your monthly rent amount and payment due date."
+          },
+          "error": null,
+          "seconds": 3.873,
+          "input_tokens": 622,
+          "output_tokens": 781,
+          "reasoning_tokens": 750,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00339525,
+          "provider_cost_usd": 0.00339525
+        },
+        {
+          "paragraph": 3,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This clause sets standard rules for acceptable rent payment methods, which is typical for leases and poses minimal risk to you."
+          },
+          "error": null,
+          "seconds": 2.226,
+          "input_tokens": 596,
+          "output_tokens": 367,
+          "reasoning_tokens": 333,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0018232500000000002,
+          "provider_cost_usd": 0.00182325
+        },
+        {
+          "paragraph": 4,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in leases and simply outlines the basic procedure for how and where you pay your rent."
+          },
+          "error": null,
+          "seconds": 3.097,
+          "input_tokens": 616,
+          "output_tokens": 534,
+          "reasoning_tokens": 503,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0024645,
+          "provider_cost_usd": 0.0024645
+        },
+        {
+          "paragraph": 5,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "Late fee structures are standard in leases, but this clause charges you escalating fees for late rent regardless of job loss or medical emergencies."
+          },
+          "error": null,
+          "seconds": 1.918,
+          "input_tokens": 661,
+          "output_tokens": 310,
+          "reasoning_tokens": 272,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00165825,
+          "provider_cost_usd": 0.00165825
+        },
+        {
+          "paragraph": 6,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but a returned check will cost you a $25 fee plus late penalties and force you to pay future rent in cash."
+          },
+          "error": null,
+          "seconds": 5.969,
+          "input_tokens": 637,
+          "output_tokens": 1329,
+          "reasoning_tokens": 1286,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0054615,
+          "provider_cost_usd": 0.0054615
+        },
+        {
+          "paragraph": 7,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While security deposits are standard in leases, this clause lets the landlord hold your money interest-free for 60 days and deduct for routine items like lightbulbs."
+          },
+          "error": null,
+          "seconds": 3.657,
+          "input_tokens": 730,
+          "output_tokens": 647,
+          "reasoning_tokens": 601,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00297375,
+          "provider_cost_usd": 0.00297375
+        },
+        {
+          "paragraph": 8,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While common in residential leases, this forces you to accept the home as-is and pay at least $200 for cleaning when you move out."
+          },
+          "error": null,
+          "seconds": 2.918,
+          "input_tokens": 611,
+          "output_tokens": 546,
+          "reasoning_tokens": 503,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0025057499999999997,
+          "provider_cost_usd": 0.00250575
+        },
+        {
+          "paragraph": 9,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This penalty is unusual in leases, and it means you could automatically lose your home if anyone removes any landlord property without written permission."
+          },
+          "error": null,
+          "seconds": 3.394,
+          "input_tokens": 618,
+          "output_tokens": 759,
+          "reasoning_tokens": 721,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00330975,
+          "provider_cost_usd": 0.00330975
+        },
+        {
+          "paragraph": 10,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but it restricts you to one operable vehicle and requires written permission for trailers or extra vehicles."
+          },
+          "error": null,
+          "seconds": 4.328,
+          "input_tokens": 644,
+          "output_tokens": 714,
+          "reasoning_tokens": 678,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0031605,
+          "provider_cost_usd": 0.0031605
+        },
+        {
+          "paragraph": 11,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in residential leases, but it makes you pay for major utilities and allows deductions from your security deposit if bills are unpaid."
+          },
+          "error": null,
+          "seconds": 5.073,
+          "input_tokens": 697,
+          "output_tokens": 1052,
+          "reasoning_tokens": 1008,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0044677499999999995,
+          "provider_cost_usd": 0.00446775
+        },
+        {
+          "paragraph": 12,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This requirement is common in leases, but it can make you financially liable for costly repairs if you fail to report structural or water issues immediately."
+          },
+          "error": null,
+          "seconds": 4.099,
+          "input_tokens": 661,
+          "output_tokens": 765,
+          "reasoning_tokens": 725,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0033645000000000003,
+          "provider_cost_usd": 0.0033645
+        },
+        {
+          "paragraph": 13,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This clause charges an extra $25 monthly pet fee and allows fines or deposit deductions for pet issues, which is standard in many rental leases."
+          },
+          "error": null,
+          "seconds": 2.722,
+          "input_tokens": 795,
+          "output_tokens": 429,
+          "reasoning_tokens": 388,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.002205,
+          "provider_cost_usd": 0.002205
+        },
+        {
+          "paragraph": 13,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While standard in pet-friendly leases, this gives the landlord broad discretion to force you to take mandatory pet training courses if they consider your pet a nuisance."
+          },
+          "error": null,
+          "seconds": 3.227,
+          "input_tokens": 628,
+          "output_tokens": 596,
+          "reasoning_tokens": 553,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.002706,
+          "provider_cost_usd": 0.002706
+        },
+        {
+          "paragraph": 14,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but acknowledging you fully understand and agree to full legal and financial liability can prevent you from challenging terms later."
+          },
+          "error": null,
+          "seconds": 3.85,
+          "input_tokens": 668,
+          "output_tokens": 903,
+          "reasoning_tokens": 864,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00388725,
+          "provider_cost_usd": 0.00388725
+        }
+      ],
+      "partly_rated": []
+    },
+    {
+      "design": "B",
+      "run": 3,
+      "labels": {
+        "1": "neutral",
+        "2": "neutral",
+        "3": "neutral",
+        "4": "neutral",
+        "5": "concerning",
+        "6": "concerning",
+        "7": "concerning",
+        "8": "concerning",
+        "9": "concerning",
+        "10": "concerning",
+        "11": "neutral",
+        "12": "concerning",
+        "13": "concerning",
+        "14": "concerning"
+      },
+      "missing": [],
+      "concerning": 9,
+      "calls": 1,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "not_sent_budget": 0,
+      "unreadable_rows": [],
+      "replies_without_token_counts": 0,
+      "input_tokens": 2172,
+      "output_tokens": 3952,
+      "cost_usd": 0.016449,
+      "provider_cost_usd": 0.016449,
+      "wall_seconds": 15.73,
+      "summed_call_seconds": 15.73,
+      "ratings": [
+        {
+          "paragraph": 1,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it sets your one-year lease term while automatically transitioning you to a month-to-month rental afterwards."
+        },
+        {
+          "paragraph": 2,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it establishes your monthly rent amount and requires payment on the first day of each month."
+        },
+        {
+          "paragraph": 3,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it specifies the accepted payment methods you can use to pay your rent."
+        },
+        {
+          "paragraph": 4,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it outlines where and how you are required to submit your rent payments."
+        },
+        {
+          "paragraph": 5,
+          "label": "concerning",
+          "reason": "This is common in leases, and it charges immediate and daily escalating fees for late rent without accepting any personal emergencies."
+        },
+        {
+          "paragraph": 6,
+          "label": "concerning",
+          "reason": "This is common in leases, and it penalizes dishonored checks with extra fees while requiring all future payments in cash or money order."
+        },
+        {
+          "paragraph": 7,
+          "label": "concerning",
+          "reason": "This is common in leases, but waiting up to 60 days for deposit return and paying for dead lightbulbs increases your financial risk."
+        },
+        {
+          "paragraph": 8,
+          "label": "concerning",
+          "reason": "This is common in leases, and it forces you to accept the home's initial cleanliness while risking a mandatory $200 cleaning charge later."
+        },
+        {
+          "paragraph": 9,
+          "label": "concerning",
+          "reason": "This is unusual in leases, and it allows the landlord to end your tenancy and claim abandonment for removing any landlord-owned item."
+        },
+        {
+          "paragraph": 10,
+          "label": "concerning",
+          "reason": "This is common in leases, and it limits you to one vehicle on the property while making you responsible for cleaning oil drippings."
+        },
+        {
+          "paragraph": 11,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it defines which utility bills you must pay and allows unpaid bills to be deducted from your deposit."
+        },
+        {
+          "paragraph": 12,
+          "label": "concerning",
+          "reason": "This is common in leases, and it makes you financially responsible for structural damage if you do not report maintenance issues immediately."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "This is common in leases, and it imposes extra monthly fees while giving the landlord broad control to fine you or require pet training."
+        },
+        {
+          "paragraph": 14,
+          "label": "concerning",
+          "reason": "This is standard in leases, and it confirms you fully understand the contract and accept legal liability for any agreement violations."
+        }
+      ],
+      "call_records": [
+        {
+          "outcome": "ok",
+          "value": null,
+          "error": null,
+          "seconds": 15.729,
+          "input_tokens": 2172,
+          "output_tokens": 3952,
+          "reasoning_tokens": 3183,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.016449,
+          "provider_cost_usd": 0.016449,
+          "raw_reply": "```json\n[\n  {\n    \"paragraph\": 1,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it sets your one-year lease term while automatically transitioning you to a month-to-month rental afterwards.\"\n  },\n  {\n    \"paragraph\": 2,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it establishes your monthly rent amount and requires payment on the first day of each month.\"\n  },\n  {\n    \"paragraph\": 3,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it specifies the accepted payment methods you can use to pay your rent.\"\n  },\n  {\n    \"paragraph\": 4,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it outlines where and how you are required to submit your rent payments.\"\n  },\n  {\n    \"paragraph\": 5,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it charges immediate and daily escalating fees for late rent without accepting any personal emergencies.\"\n  },\n  {\n    \"paragraph\": 6,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it penalizes dishonored checks with extra fees while requiring all future payments in cash or money order.\"\n  },\n  {\n    \"paragraph\": 7,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, but waiting up to 60 days for deposit return and paying for dead lightbulbs increases your financial risk.\"\n  },\n  {\n    \"paragraph\": 8,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it forces you to accept the home's initial cleanliness while risking a mandatory $200 cleaning charge later.\"\n  },\n  {\n    \"paragraph\": 9,\n    \"label\": \"concerning\",\n    \"reason\": \"This is unusual in leases, and it allows the landlord to end your tenancy and claim abandonment for removing any landlord-owned item.\"\n  },\n  {\n    \"paragraph\": 10,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it limits you to one vehicle on the property while making you responsible for cleaning oil drippings.\"\n  },\n  {\n    \"paragraph\": 11,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it defines which utility bills you must pay and allows unpaid bills to be deducted from your deposit.\"\n  },\n  {\n    \"paragraph\": 12,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it makes you financially responsible for structural damage if you do not report maintenance issues immediately.\"\n  },\n  {\n    \"paragraph\": 13,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it imposes extra monthly fees while giving the landlord broad control to fine you or require pet training.\"\n  },\n  {\n    \"paragraph\": 14,\n    \"label\": \"concerning\",\n    \"reason\": \"This is standard in leases, and it confirms you fully understand the contract and accept legal liability for any agreement violations.\"\n  }\n]\n```"
+        }
+      ],
+      "repeated_paragraphs": []
+    },
+    {
+      "design": "A",
+      "run": 4,
+      "labels": {
+        "1": "neutral",
+        "2": "neutral",
+        "3": "neutral",
+        "4": "neutral",
+        "5": "concerning",
+        "6": "concerning",
+        "7": "concerning",
+        "8": "concerning",
+        "9": "concerning",
+        "10": "concerning",
+        "11": "concerning",
+        "12": "concerning",
+        "13": "concerning",
+        "14": "concerning"
+      },
+      "missing": [],
+      "concerning": 10,
+      "calls": 15,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "not_sent_budget": 0,
+      "unreadable_rows": [],
+      "replies_without_token_counts": 0,
+      "input_tokens": 9842,
+      "output_tokens": 11775,
+      "cost_usd": 0.05153775,
+      "provider_cost_usd": 0.05153775,
+      "wall_seconds": 12.92,
+      "summed_call_seconds": 62.22,
+      "ratings": [
+        {
+          "paragraph": 1,
+          "label": "neutral",
+          "reason": "This is standard in residential leases, and it defines your one-year lease term and automatically switches you to a month-to-month rental afterwards."
+        },
+        {
+          "paragraph": 2,
+          "label": "neutral",
+          "reason": "This is standard in residential leases and simply establishes your monthly rent amount and payment due date."
+        },
+        {
+          "paragraph": 3,
+          "label": "neutral",
+          "reason": "This clause specifies standard, accepted payment methods for your rent, which is routine and common in residential leases."
+        },
+        {
+          "paragraph": 4,
+          "label": "neutral",
+          "reason": "This specifies how and where you pay rent, which is standard practice in residential leases."
+        },
+        {
+          "paragraph": 5,
+          "label": "concerning",
+          "reason": "Although late fees are standard in leases, this clause charges you daily penalties and refuses to excuse late rent even during medical or financial emergencies."
+        },
+        {
+          "paragraph": 6,
+          "label": "concerning",
+          "reason": "This clause is standard in leases, but it imposes a $25 fee and forces you to pay all future rent in cash or money order."
+        },
+        {
+          "paragraph": 7,
+          "label": "concerning",
+          "reason": "While security deposits are standard in leases, this allows your landlord to hold your money interest-free for 60 days and deduct for minor items like light bulbs."
+        },
+        {
+          "paragraph": 8,
+          "label": "concerning",
+          "reason": "This is standard in rental leases, but it could cost you at least $200 if the landlord decides the property needs professional cleaning."
+        },
+        {
+          "paragraph": 9,
+          "label": "concerning",
+          "reason": "While protecting landlord property is standard, this clause means you could automatically lose your home if anyone removes an item without written consent."
+        },
+        {
+          "paragraph": 10,
+          "label": "concerning",
+          "reason": "This is standard in residential leases, but it limits you to one operable vehicle and prohibits parking trailers or extra cars without written permission."
+        },
+        {
+          "paragraph": 11,
+          "label": "concerning",
+          "reason": "This allocation of bills is standard in leases, but it makes you responsible for major utility costs and lets the landlord deduct unpaid bills from your deposit."
+        },
+        {
+          "paragraph": 12,
+          "label": "concerning",
+          "reason": "This is common in leases, but it can make you financially responsible for major building repairs if you fail to report maintenance issues immediately."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "While standard in leases, this clause imposes a $25 monthly fee for pets and allows the landlord to fine you or deduct money from your deposit."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "Pet rules are common in leases, but this allows your landlord to unilaterally force you to complete approved pet training if they decide your pet is a nuisance."
+        },
+        {
+          "paragraph": 14,
+          "label": "concerning",
+          "reason": "While standard in leases, this clause prevents you from claiming you didn't understand the contract or were misled if a legal dispute arises."
+        }
+      ],
+      "call_records": [
+        {
+          "paragraph": 1,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in residential leases, and it defines your one-year lease term and automatically switches you to a month-to-month rental afterwards."
+          },
+          "error": null,
+          "seconds": 4.913,
+          "input_tokens": 658,
+          "output_tokens": 1016,
+          "reasoning_tokens": 975,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0043035,
+          "provider_cost_usd": 0.0043035
+        },
+        {
+          "paragraph": 2,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in residential leases and simply establishes your monthly rent amount and payment due date."
+          },
+          "error": null,
+          "seconds": 4.252,
+          "input_tokens": 622,
+          "output_tokens": 794,
+          "reasoning_tokens": 765,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.003444,
+          "provider_cost_usd": 0.003444
+        },
+        {
+          "paragraph": 3,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This clause specifies standard, accepted payment methods for your rent, which is routine and common in residential leases."
+          },
+          "error": null,
+          "seconds": 3.533,
+          "input_tokens": 596,
+          "output_tokens": 508,
+          "reasoning_tokens": 476,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.002352,
+          "provider_cost_usd": 0.002352
+        },
+        {
+          "paragraph": 4,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This specifies how and where you pay rent, which is standard practice in residential leases."
+          },
+          "error": null,
+          "seconds": 4.743,
+          "input_tokens": 616,
+          "output_tokens": 880,
+          "reasoning_tokens": 852,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.003762,
+          "provider_cost_usd": 0.003762
+        },
+        {
+          "paragraph": 5,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "Although late fees are standard in leases, this clause charges you daily penalties and refuses to excuse late rent even during medical or financial emergencies."
+          },
+          "error": null,
+          "seconds": 3.446,
+          "input_tokens": 661,
+          "output_tokens": 651,
+          "reasoning_tokens": 612,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0029370000000000004,
+          "provider_cost_usd": 0.002937
+        },
+        {
+          "paragraph": 6,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This clause is standard in leases, but it imposes a $25 fee and forces you to pay all future rent in cash or money order."
+          },
+          "error": null,
+          "seconds": 3.41,
+          "input_tokens": 637,
+          "output_tokens": 700,
+          "reasoning_tokens": 659,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00310275,
+          "provider_cost_usd": 0.00310275
+        },
+        {
+          "paragraph": 7,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While security deposits are standard in leases, this allows your landlord to hold your money interest-free for 60 days and deduct for minor items like light bulbs."
+          },
+          "error": null,
+          "seconds": 4.2,
+          "input_tokens": 730,
+          "output_tokens": 899,
+          "reasoning_tokens": 854,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00391875,
+          "provider_cost_usd": 0.00391875
+        },
+        {
+          "paragraph": 8,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in rental leases, but it could cost you at least $200 if the landlord decides the property needs professional cleaning."
+          },
+          "error": null,
+          "seconds": 3.14,
+          "input_tokens": 611,
+          "output_tokens": 636,
+          "reasoning_tokens": 596,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00284325,
+          "provider_cost_usd": 0.00284325
+        },
+        {
+          "paragraph": 9,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While protecting landlord property is standard, this clause means you could automatically lose your home if anyone removes an item without written consent."
+          },
+          "error": null,
+          "seconds": 4.449,
+          "input_tokens": 618,
+          "output_tokens": 898,
+          "reasoning_tokens": 861,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.003831,
+          "provider_cost_usd": 0.003831
+        },
+        {
+          "paragraph": 10,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in residential leases, but it limits you to one operable vehicle and prohibits parking trailers or extra cars without written permission."
+          },
+          "error": null,
+          "seconds": 5.032,
+          "input_tokens": 644,
+          "output_tokens": 1014,
+          "reasoning_tokens": 971,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0042855,
+          "provider_cost_usd": 0.0042855
+        },
+        {
+          "paragraph": 11,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This allocation of bills is standard in leases, but it makes you responsible for major utility costs and lets the landlord deduct unpaid bills from your deposit."
+          },
+          "error": null,
+          "seconds": 5.018,
+          "input_tokens": 697,
+          "output_tokens": 994,
+          "reasoning_tokens": 953,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00425025,
+          "provider_cost_usd": 0.00425025
+        },
+        {
+          "paragraph": 12,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is common in leases, but it can make you financially responsible for major building repairs if you fail to report maintenance issues immediately."
+          },
+          "error": null,
+          "seconds": 3.443,
+          "input_tokens": 661,
+          "output_tokens": 553,
+          "reasoning_tokens": 515,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0025695,
+          "provider_cost_usd": 0.0025695
+        },
+        {
+          "paragraph": 13,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While standard in leases, this clause imposes a $25 monthly fee for pets and allows the landlord to fine you or deduct money from your deposit."
+          },
+          "error": null,
+          "seconds": 3.807,
+          "input_tokens": 795,
+          "output_tokens": 556,
+          "reasoning_tokens": 514,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00268125,
+          "provider_cost_usd": 0.00268125
+        },
+        {
+          "paragraph": 13,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "Pet rules are common in leases, but this allows your landlord to unilaterally force you to complete approved pet training if they decide your pet is a nuisance."
+          },
+          "error": null,
+          "seconds": 5.31,
+          "input_tokens": 628,
+          "output_tokens": 877,
+          "reasoning_tokens": 830,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00375975,
+          "provider_cost_usd": 0.00375975
+        },
+        {
+          "paragraph": 14,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While standard in leases, this clause prevents you from claiming you didn't understand the contract or were misled if a legal dispute arises."
+          },
+          "error": null,
+          "seconds": 3.52,
+          "input_tokens": 668,
+          "output_tokens": 799,
+          "reasoning_tokens": 760,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0034972500000000004,
+          "provider_cost_usd": 0.00349725
+        }
+      ],
+      "partly_rated": []
+    },
+    {
+      "design": "B",
+      "run": 4,
+      "labels": {
+        "1": "neutral",
+        "2": "neutral",
+        "3": "neutral",
+        "4": "neutral",
+        "5": "concerning",
+        "6": "concerning",
+        "7": "concerning",
+        "8": "concerning",
+        "9": "concerning",
+        "10": "concerning",
+        "11": "concerning",
+        "12": "concerning",
+        "13": "concerning",
+        "14": "concerning"
+      },
+      "missing": [],
+      "concerning": 10,
+      "calls": 1,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "not_sent_budget": 0,
+      "unreadable_rows": [],
+      "replies_without_token_counts": 0,
+      "input_tokens": 2172,
+      "output_tokens": 3901,
+      "cost_usd": 0.01625775,
+      "provider_cost_usd": 0.01625775,
+      "wall_seconds": 16.97,
+      "summed_call_seconds": 16.98,
+      "ratings": [
+        {
+          "paragraph": 1,
+          "label": "neutral",
+          "reason": "This automatic month-to-month renewal structure is standard in residential leases, and it secures your housing continuity unless proper written notice is provided."
+        },
+        {
+          "paragraph": 2,
+          "label": "neutral",
+          "reason": "This obligation to pay fixed monthly rent in advance is standard in leases, and it defines your core financial commitment for living in the property."
+        },
+        {
+          "paragraph": 3,
+          "label": "neutral",
+          "reason": "This requirement specifying acceptable payment methods is standard in residential leases, and it restricts how you can deliver your monthly rent."
+        },
+        {
+          "paragraph": 4,
+          "label": "neutral",
+          "reason": "This payment delivery instruction is standard in residential leases, and it specifies the designated address where you must send or drop off your rent."
+        },
+        {
+          "paragraph": 5,
+          "label": "concerning",
+          "reason": "This daily late fee schedule and strict rejection of emergency excuses is standard in leases, and it rapidly increases your financial penalties for late payments."
+        },
+        {
+          "paragraph": 6,
+          "label": "concerning",
+          "reason": "This returned check penalty and restriction to cash or money orders is standard in leases, and it adds fees while limiting your future payment options."
+        },
+        {
+          "paragraph": 7,
+          "label": "concerning",
+          "reason": "This deposit holding policy and deduction allowance for minor items is standard in leases, and it keeps your funds locked up while risking small deductions."
+        },
+        {
+          "paragraph": 8,
+          "label": "concerning",
+          "reason": "This mandatory cleaning fee requirement is standard in leases, and it risks forcing you to pay $200 for pre-existing cleanliness conditions upon move-out."
+        },
+        {
+          "paragraph": 9,
+          "label": "concerning",
+          "reason": "This automatic lease termination for moving landlord property is unusual in leases, and it can cost you your home over a simple misunderstanding."
+        },
+        {
+          "paragraph": 10,
+          "label": "concerning",
+          "reason": "This one-vehicle limit and parking restriction is standard in leases, and it restricts your household parking rights and usage of the property."
+        },
+        {
+          "paragraph": 11,
+          "label": "concerning",
+          "reason": "This utility allocation allowing deposit deductions for unpaid bills is standard in leases, and it creates potential financial deductions from your deposit."
+        },
+        {
+          "paragraph": 12,
+          "label": "concerning",
+          "reason": "This prompt reporting rule is common in leases, and it makes you financially liable for severe building damage if notice is deemed delayed."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "This pet regulation and fee structure is standard in leases, and it adds extra monthly costs while granting the landlord broad discretionary fining power."
+        },
+        {
+          "paragraph": 14,
+          "label": "concerning",
+          "reason": "This full acknowledgment clause is standard in legal contracts, and it prevents you from claiming later that you misunderstood any terms or consequences."
+        }
+      ],
+      "call_records": [
+        {
+          "outcome": "ok",
+          "value": null,
+          "error": null,
+          "seconds": 16.975,
+          "input_tokens": 2172,
+          "output_tokens": 3901,
+          "reasoning_tokens": 3121,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.01625775,
+          "provider_cost_usd": 0.01625775,
+          "raw_reply": "[\n  {\n    \"paragraph\": 1,\n    \"label\": \"neutral\",\n    \"reason\": \"This automatic month-to-month renewal structure is standard in residential leases, and it secures your housing continuity unless proper written notice is provided.\"\n  },\n  {\n    \"paragraph\": 2,\n    \"label\": \"neutral\",\n    \"reason\": \"This obligation to pay fixed monthly rent in advance is standard in leases, and it defines your core financial commitment for living in the property.\"\n  },\n  {\n    \"paragraph\": 3,\n    \"label\": \"neutral\",\n    \"reason\": \"This requirement specifying acceptable payment methods is standard in residential leases, and it restricts how you can deliver your monthly rent.\"\n  },\n  {\n    \"paragraph\": 4,\n    \"label\": \"neutral\",\n    \"reason\": \"This payment delivery instruction is standard in residential leases, and it specifies the designated address where you must send or drop off your rent.\"\n  },\n  {\n    \"paragraph\": 5,\n    \"label\": \"concerning\",\n    \"reason\": \"This daily late fee schedule and strict rejection of emergency excuses is standard in leases, and it rapidly increases your financial penalties for late payments.\"\n  },\n  {\n    \"paragraph\": 6,\n    \"label\": \"concerning\",\n    \"reason\": \"This returned check penalty and restriction to cash or money orders is standard in leases, and it adds fees while limiting your future payment options.\"\n  },\n  {\n    \"paragraph\": 7,\n    \"label\": \"concerning\",\n    \"reason\": \"This deposit holding policy and deduction allowance for minor items is standard in leases, and it keeps your funds locked up while risking small deductions.\"\n  },\n  {\n    \"paragraph\": 8,\n    \"label\": \"concerning\",\n    \"reason\": \"This mandatory cleaning fee requirement is standard in leases, and it risks forcing you to pay $200 for pre-existing cleanliness conditions upon move-out.\"\n  },\n  {\n    \"paragraph\": 9,\n    \"label\": \"concerning\",\n    \"reason\": \"This automatic lease termination for moving landlord property is unusual in leases, and it can cost you your home over a simple misunderstanding.\"\n  },\n  {\n    \"paragraph\": 10,\n    \"label\": \"concerning\",\n    \"reason\": \"This one-vehicle limit and parking restriction is standard in leases, and it restricts your household parking rights and usage of the property.\"\n  },\n  {\n    \"paragraph\": 11,\n    \"label\": \"concerning\",\n    \"reason\": \"This utility allocation allowing deposit deductions for unpaid bills is standard in leases, and it creates potential financial deductions from your deposit.\"\n  },\n  {\n    \"paragraph\": 12,\n    \"label\": \"concerning\",\n    \"reason\": \"This prompt reporting rule is common in leases, and it makes you financially liable for severe building damage if notice is deemed delayed.\"\n  },\n  {\n    \"paragraph\": 13,\n    \"label\": \"concerning\",\n    \"reason\": \"This pet regulation and fee structure is standard in leases, and it adds extra monthly costs while granting the landlord broad discretionary fining power.\"\n  },\n  {\n    \"paragraph\": 14,\n    \"label\": \"concerning\",\n    \"reason\": \"This full acknowledgment clause is standard in legal contracts, and it prevents you from claiming later that you misunderstood any terms or consequences.\"\n  }\n]"
+        }
+      ],
+      "repeated_paragraphs": []
+    },
+    {
+      "design": "A",
+      "run": 5,
+      "labels": {
+        "1": "concerning",
+        "2": "neutral",
+        "3": "neutral",
+        "4": "neutral",
+        "5": "concerning",
+        "6": "concerning",
+        "7": "concerning",
+        "8": "concerning",
+        "9": "concerning",
+        "10": "concerning",
+        "11": "concerning",
+        "12": "concerning",
+        "13": "concerning",
+        "14": "concerning"
+      },
+      "missing": [],
+      "concerning": 11,
+      "calls": 15,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "not_sent_budget": 0,
+      "unreadable_rows": [],
+      "replies_without_token_counts": 0,
+      "input_tokens": 9842,
+      "output_tokens": 12329,
+      "cost_usd": 0.05361525,
+      "provider_cost_usd": 0.05361525,
+      "wall_seconds": 12.26,
+      "summed_call_seconds": 65.88,
+      "ratings": [
+        {
+          "paragraph": 1,
+          "label": "concerning",
+          "reason": "This is standard in leases, but automatically extending the contract means you will owe rent if you do not give 30 days' written notice."
+        },
+        {
+          "paragraph": 2,
+          "label": "neutral",
+          "reason": "This is standard in residential leases, and it simply establishes your agreed monthly rent amount and payment due date."
+        },
+        {
+          "paragraph": 3,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it simply sets out the routine payment methods you can use to pay rent."
+        },
+        {
+          "paragraph": 4,
+          "label": "neutral",
+          "reason": "This is standard in residential leases, and it simply sets out the routine methods and location for paying your monthly rent."
+        },
+        {
+          "paragraph": 5,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it charges you daily fees for late rent with no exceptions for medical or financial emergencies."
+        },
+        {
+          "paragraph": 6,
+          "label": "concerning",
+          "reason": "This fee and cash-only requirement for bounced checks is standard in leases, but it costs you extra money and restricts how you can pay rent."
+        },
+        {
+          "paragraph": 7,
+          "label": "concerning",
+          "reason": "While security deposits are standard in leases, this allows the landlord to hold your money for 60 days without interest and deduct for minor items like light bulbs."
+        },
+        {
+          "paragraph": 8,
+          "label": "concerning",
+          "reason": "While common in residential leases, this forces you to accept the property's initial cleanliness as-is and pay at least $200 if professional cleaning is required later."
+        },
+        {
+          "paragraph": 9,
+          "label": "concerning",
+          "reason": "While protecting landlord property is standard, this harsh rule means you could lose your lease if anyone removes any landlord property without written permission."
+        },
+        {
+          "paragraph": 10,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it limits you to one vehicle and prohibits parking trailers or extra vehicles without the landlord's written permission."
+        },
+        {
+          "paragraph": 11,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it requires you to pay for major utilities and allows your landlord to deduct unpaid bills from your security deposit."
+        },
+        {
+          "paragraph": 12,
+          "label": "concerning",
+          "reason": "This is standard in residential leases, but it makes you financially liable for major structural repairs if you fail to report damage promptly."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it charges an extra $25 monthly fee and allows discretionary fines or deposit deductions for pet issues."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "This is common in pet addendums, but it gives the landlord broad discretion to force you to pay for a pet training course."
+        },
+        {
+          "paragraph": 14,
+          "label": "concerning",
+          "reason": "While standard in leases, this clause forces you to admit you fully understand everything and waives your ability to claim you were misled or confused."
+        }
+      ],
+      "call_records": [
+        {
+          "paragraph": 1,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but automatically extending the contract means you will owe rent if you do not give 30 days' written notice."
+          },
+          "error": null,
+          "seconds": 8.548,
+          "input_tokens": 658,
+          "output_tokens": 1770,
+          "reasoning_tokens": 1724,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.007131,
+          "provider_cost_usd": 0.007131
+        },
+        {
+          "paragraph": 2,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in residential leases, and it simply establishes your agreed monthly rent amount and payment due date."
+          },
+          "error": null,
+          "seconds": 4.079,
+          "input_tokens": 622,
+          "output_tokens": 572,
+          "reasoning_tokens": 540,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0026115,
+          "provider_cost_usd": 0.0026115
+        },
+        {
+          "paragraph": 3,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in leases, and it simply sets out the routine payment methods you can use to pay rent."
+          },
+          "error": null,
+          "seconds": 3.204,
+          "input_tokens": 596,
+          "output_tokens": 627,
+          "reasoning_tokens": 594,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00279825,
+          "provider_cost_usd": 0.00279825
+        },
+        {
+          "paragraph": 4,
+          "outcome": "ok",
+          "value": {
+            "label": "neutral",
+            "reason": "This is standard in residential leases, and it simply sets out the routine methods and location for paying your monthly rent."
+          },
+          "error": null,
+          "seconds": 3.84,
+          "input_tokens": 616,
+          "output_tokens": 663,
+          "reasoning_tokens": 629,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0029482500000000003,
+          "provider_cost_usd": 0.00294825
+        },
+        {
+          "paragraph": 5,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but it charges you daily fees for late rent with no exceptions for medical or financial emergencies."
+          },
+          "error": null,
+          "seconds": 3.626,
+          "input_tokens": 661,
+          "output_tokens": 705,
+          "reasoning_tokens": 669,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0031395000000000004,
+          "provider_cost_usd": 0.0031395
+        },
+        {
+          "paragraph": 6,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This fee and cash-only requirement for bounced checks is standard in leases, but it costs you extra money and restricts how you can pay rent."
+          },
+          "error": null,
+          "seconds": 3.237,
+          "input_tokens": 637,
+          "output_tokens": 580,
+          "reasoning_tokens": 539,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0026527499999999997,
+          "provider_cost_usd": 0.00265275
+        },
+        {
+          "paragraph": 7,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While security deposits are standard in leases, this allows the landlord to hold your money for 60 days without interest and deduct for minor items like light bulbs."
+          },
+          "error": null,
+          "seconds": 4.121,
+          "input_tokens": 730,
+          "output_tokens": 941,
+          "reasoning_tokens": 892,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00407625,
+          "provider_cost_usd": 0.00407625
+        },
+        {
+          "paragraph": 8,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While common in residential leases, this forces you to accept the property's initial cleanliness as-is and pay at least $200 if professional cleaning is required later."
+          },
+          "error": null,
+          "seconds": 3.33,
+          "input_tokens": 611,
+          "output_tokens": 618,
+          "reasoning_tokens": 571,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.00277575,
+          "provider_cost_usd": 0.00277575
+        },
+        {
+          "paragraph": 9,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While protecting landlord property is standard, this harsh rule means you could lose your lease if anyone removes any landlord property without written permission."
+          },
+          "error": null,
+          "seconds": 5.089,
+          "input_tokens": 618,
+          "output_tokens": 1057,
+          "reasoning_tokens": 1019,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.004427250000000001,
+          "provider_cost_usd": 0.00442725
+        },
+        {
+          "paragraph": 10,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but it limits you to one vehicle and prohibits parking trailers or extra vehicles without the landlord's written permission."
+          },
+          "error": null,
+          "seconds": 4.491,
+          "input_tokens": 644,
+          "output_tokens": 586,
+          "reasoning_tokens": 546,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0026805,
+          "provider_cost_usd": 0.0026805
+        },
+        {
+          "paragraph": 11,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but it requires you to pay for major utilities and allows your landlord to deduct unpaid bills from your security deposit."
+          },
+          "error": null,
+          "seconds": 6.813,
+          "input_tokens": 697,
+          "output_tokens": 1034,
+          "reasoning_tokens": 989,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0044002500000000005,
+          "provider_cost_usd": 0.00440025
+        },
+        {
+          "paragraph": 12,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in residential leases, but it makes you financially liable for major structural repairs if you fail to report damage promptly."
+          },
+          "error": null,
+          "seconds": 3.605,
+          "input_tokens": 661,
+          "output_tokens": 671,
+          "reasoning_tokens": 634,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0030120000000000004,
+          "provider_cost_usd": 0.003012
+        },
+        {
+          "paragraph": 13,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is standard in leases, but it charges an extra $25 monthly fee and allows discretionary fines or deposit deductions for pet issues."
+          },
+          "error": null,
+          "seconds": 4.555,
+          "input_tokens": 795,
+          "output_tokens": 971,
+          "reasoning_tokens": 932,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0042375,
+          "provider_cost_usd": 0.0042375
+        },
+        {
+          "paragraph": 13,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "This is common in pet addendums, but it gives the landlord broad discretion to force you to pay for a pet training course."
+          },
+          "error": null,
+          "seconds": 3.927,
+          "input_tokens": 628,
+          "output_tokens": 792,
+          "reasoning_tokens": 753,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.003441,
+          "provider_cost_usd": 0.003441
+        },
+        {
+          "paragraph": 14,
+          "outcome": "ok",
+          "value": {
+            "label": "concerning",
+            "reason": "While standard in leases, this clause forces you to admit you fully understand everything and waives your ability to claim you were misled or confused."
+          },
+          "error": null,
+          "seconds": 3.415,
+          "input_tokens": 668,
+          "output_tokens": 742,
+          "reasoning_tokens": 702,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.0032835000000000004,
+          "provider_cost_usd": 0.0032835
+        }
+      ],
+      "partly_rated": []
+    },
+    {
+      "design": "B",
+      "run": 5,
+      "labels": {
+        "1": "neutral",
+        "2": "neutral",
+        "3": "neutral",
+        "4": "neutral",
+        "5": "concerning",
+        "6": "concerning",
+        "7": "concerning",
+        "8": "concerning",
+        "9": "concerning",
+        "10": "neutral",
+        "11": "neutral",
+        "12": "concerning",
+        "13": "concerning",
+        "14": "neutral"
+      },
+      "missing": [],
+      "concerning": 7,
+      "calls": 1,
+      "failed_calls": 0,
+      "unreadable_replies": 0,
+      "not_sent_budget": 0,
+      "unreadable_rows": [],
+      "replies_without_token_counts": 0,
+      "input_tokens": 2172,
+      "output_tokens": 3408,
+      "cost_usd": 0.014409,
+      "provider_cost_usd": 0.014409,
+      "wall_seconds": 14.52,
+      "summed_call_seconds": 14.52,
+      "ratings": [
+        {
+          "paragraph": 1,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it commits you to a one-year term that automatically converts to month-to-month."
+        },
+        {
+          "paragraph": 2,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it establishes your monthly base rent payment of $685 due on the first."
+        },
+        {
+          "paragraph": 3,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it restricts your rent payment options to check or money order."
+        },
+        {
+          "paragraph": 4,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it outlines the location and methods allowed for delivering rent payments."
+        },
+        {
+          "paragraph": 5,
+          "label": "concerning",
+          "reason": "This is common in leases, and it imposes daily late fees regardless of personal emergencies or illness."
+        },
+        {
+          "paragraph": 6,
+          "label": "concerning",
+          "reason": "This is standard in leases, and it permanently forces cash-only payments after a single returned check."
+        },
+        {
+          "paragraph": 7,
+          "label": "concerning",
+          "reason": "This is common in leases, and it allows the landlord to withhold your deposit for 60 days without interest."
+        },
+        {
+          "paragraph": 8,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it forces you to accept the property as-is and pay a mandatory $200 cleaning fee."
+        },
+        {
+          "paragraph": 9,
+          "label": "concerning",
+          "reason": "This is unusual in leases, and it treats removing any landlord item as an immediate surrender and eviction."
+        },
+        {
+          "paragraph": 10,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it limits parking to one operational vehicle and requires clean parking spaces."
+        },
+        {
+          "paragraph": 11,
+          "label": "neutral",
+          "reason": "This is standard in leases, and it specifies which utilities you must pay and which the landlord covers."
+        },
+        {
+          "paragraph": 12,
+          "label": "concerning",
+          "reason": "This is common in leases, and it makes you financially liable for major building repairs if notice is delayed."
+        },
+        {
+          "paragraph": 13,
+          "label": "concerning",
+          "reason": "This is standard in leases, but it gives the landlord discretion to charge extra fees or mandate pet training."
+        },
+        {
+          "paragraph": 14,
+          "label": "neutral",
+          "reason": "This is standard in legal contracts, and it confirms that you understand and accept all terms of the agreement."
+        }
+      ],
+      "call_records": [
+        {
+          "outcome": "ok",
+          "value": null,
+          "error": null,
+          "seconds": 14.518,
+          "input_tokens": 2172,
+          "output_tokens": 3408,
+          "reasoning_tokens": 2700,
+          "cached_input_tokens": 0,
+          "finish_reason": "stop",
+          "model_reported": "google/gemini-3.6-flash",
+          "cost_usd": 0.014409,
+          "provider_cost_usd": 0.014409,
+          "raw_reply": "[\n  {\n    \"paragraph\": 1,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it commits you to a one-year term that automatically converts to month-to-month.\"\n  },\n  {\n    \"paragraph\": 2,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it establishes your monthly base rent payment of $685 due on the first.\"\n  },\n  {\n    \"paragraph\": 3,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it restricts your rent payment options to check or money order.\"\n  },\n  {\n    \"paragraph\": 4,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it outlines the location and methods allowed for delivering rent payments.\"\n  },\n  {\n    \"paragraph\": 5,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it imposes daily late fees regardless of personal emergencies or illness.\"\n  },\n  {\n    \"paragraph\": 6,\n    \"label\": \"concerning\",\n    \"reason\": \"This is standard in leases, and it permanently forces cash-only payments after a single returned check.\"\n  },\n  {\n    \"paragraph\": 7,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it allows the landlord to withhold your deposit for 60 days without interest.\"\n  },\n  {\n    \"paragraph\": 8,\n    \"label\": \"concerning\",\n    \"reason\": \"This is standard in leases, but it forces you to accept the property as-is and pay a mandatory $200 cleaning fee.\"\n  },\n  {\n    \"paragraph\": 9,\n    \"label\": \"concerning\",\n    \"reason\": \"This is unusual in leases, and it treats removing any landlord item as an immediate surrender and eviction.\"\n  },\n  {\n    \"paragraph\": 10,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it limits parking to one operational vehicle and requires clean parking spaces.\"\n  },\n  {\n    \"paragraph\": 11,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in leases, and it specifies which utilities you must pay and which the landlord covers.\"\n  },\n  {\n    \"paragraph\": 12,\n    \"label\": \"concerning\",\n    \"reason\": \"This is common in leases, and it makes you financially liable for major building repairs if notice is delayed.\"\n  },\n  {\n    \"paragraph\": 13,\n    \"label\": \"concerning\",\n    \"reason\": \"This is standard in leases, but it gives the landlord discretion to charge extra fees or mandate pet training.\"\n  },\n  {\n    \"paragraph\": 14,\n    \"label\": \"neutral\",\n    \"reason\": \"This is standard in legal contracts, and it confirms that you understand and accept all terms of the agreement.\"\n  }\n]"
+        }
+      ],
+      "repeated_paragraphs": []
+    }
+  ]
+}
