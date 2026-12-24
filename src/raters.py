@@ -1,0 +1,225 @@
+# raters.py
+# Rates every paragraph of a lease, and accounts for every one.
+#
+# Two ways, chosen by CLAUSEGUARD_RATER. Neither is the default, because they tied
+# on the FTC lease and nobody has picked a winner:
+#   A  one call for each paragraph
+#   B  one call with the whole lease
+#
+# The only difference is how many paragraphs go into one call. The prompt, the
+# model, the reading of the reply and the second try are the same code.
+#
+# The answer is built from the paragraphs, not from what the model returned. So
+# whatever a model skips, repeats, invents or cuts off, the paragraph is there:
+# rated, or with no label, which means "not checked".
+
+import json
+import os
+import re
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import NamedTuple
+
+from langchain_core.messages import SystemMessage
+from langchain_core.prompts import ChatPromptTemplate
+
+from lease_topics import OTHER, TOPICS
+from llm import MAX_OUTPUT_TOKENS, in_this_run, invoke_with_fallback
+
+RULES_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "clause_classifier_v7.txt"
+
+# worst first. the order is a product decision, and the prompt states the same one.
+HARMS = ("home", "open_cost", "right", "landlord_alone", "fixed_cost")
+LABELS = ("concerning", "neutral", "favorable")  # worst first too
+
+WORKERS = 6  # same as MAX_CONCURRENT_CALLS in src/agents/graph.py
+
+# room for the answer, thinking included. on the FTC lease one call for 14
+# paragraphs used up to 4,276 tokens, about 305 each. this is double that. it only
+# stops a runaway: tokens that are not used cost nothing.
+TOKENS_PER_PARAGRAPH = 600
+MOST_OUTPUT_TOKENS = 60_000
+
+
+class Rating(NamedTuple):
+    id: str
+    text: str
+    label: str | None = None   # None means not checked
+    harm: str | None = None    # only when concerning
+    topic: str | None = None
+    reason: str | None = None
+
+    @property
+    def complete(self):
+        return bool(self.label and self.reason and self.topic and (self.harm or self.label != "concerning"))
+
+
+class Result(NamedTuple):
+    ratings: list   # one Rating for every paragraph, in lease order
+    problems: list  # {"kind", "ids", "detail"}. detail can hold account details: log only
+
+
+def load_rules():
+    topics = "\n".join(f"- {topic}" for topic in (*TOPICS, OTHER))
+    return RULES_PATH.read_text(encoding="utf-8").replace("{topics}", topics)
+
+
+# ---------- what is sent ----------
+
+def _parent_id(paragraph_id):
+    """8 for 8(C), 4 for 4.2, 1.7 for 1.7.D. None for a main number."""
+    parent = re.sub(r"(\([A-Z]\)|\.\w+)$", "", paragraph_id)
+    return None if parent == paragraph_id else parent
+
+
+def _lead_in(parent):
+    """The sentence that leads into the paragraphs under this one, with its title.
+    For a long section that is the first and the last block, not all of it."""
+    blocks = [b.strip() for b in re.split(r"\n\s*\n", parent.text) if b.strip()]
+    return "\n\n".join(blocks if len(blocks) <= 2 else [blocks[0], blocks[-1]])
+
+
+def _as_input(group, by_id):
+    asked = {p.id for p in group}
+    parts = []
+    for p in group:
+        parent = _parent_id(p.id)
+        # not every lease has one, and no need to repeat it when it is in this call too
+        if parent in by_id and parent not in asked:
+            parts.append(f"<context>{_lead_in(by_id[parent])}</context>")
+        parts.append(f'<paragraph id="{p.id}">\n{p.text}\n</paragraph>')
+    return "\n\n".join(parts)
+
+
+def _ask(group, by_id):
+    """One call. Returns (reply text, None) or (None, error)."""
+    prompt = ChatPromptTemplate.from_messages([SystemMessage(load_rules()), ("human", "{paragraphs}")])
+    room = min(MAX_OUTPUT_TOKENS + TOKENS_PER_PARAGRAPH * len(group), MOST_OUTPUT_TOKENS)
+    try:
+        reply = invoke_with_fallback(
+            lambda model: prompt | model.model_copy(update={"max_tokens": room}),
+            {"paragraphs": _as_input(group, by_id)}, label="rater")
+        return str(reply.text), None
+    except Exception as e:
+        # any failure costs this call, never the paragraphs in it.
+        return None, f"{type(e).__name__}: {e}"
+
+
+# ---------- what comes back ----------
+
+def _read_rows(reply):
+    """Every complete JSON object with an id, wherever it is in the reply.
+
+    Not json.loads on the whole reply, because one cut-off at the end would then
+    lose the paragraphs that did arrive.
+    """
+    # a draft inside the thinking is not an answer, also when the thinking was cut off
+    text = re.sub(r"<think>.*?(</think>|$)", "", reply, flags=re.DOTALL)
+    decoder, rows, i = json.JSONDecoder(), [], text.find("{")
+    while i != -1:
+        end = i + 1
+        try:
+            value, stop = decoder.raw_decode(text, i)
+            if "id" in value:
+                rows.append(value)
+                end = stop
+        except (json.JSONDecodeError, RecursionError):
+            pass
+        i = text.find("{", end)
+    return rows
+
+
+def _plain_id(value):
+    """9 (b), "Section 9(B)" and 9(B). are all the same id."""
+    return re.sub(r"^(section|paragraph)|\.$", "", "".join(str(value).split()).casefold())
+
+
+def _word(row, name, allowed):
+    value = row.get(name)
+    value = value.strip().lower() if isinstance(value, str) else None
+    return value if value in allowed else None
+
+
+def _as_rating(paragraph, row):
+    """None when the row has no usable label. Other gaps stay visible as None."""
+    label = _word(row, "label", LABELS)
+    if label is None:
+        return None
+    reason = row.get("reason")
+    return Rating(
+        paragraph.id, paragraph.text, label,
+        harm=_word(row, "harm", HARMS) if label == "concerning" else None,
+        topic=_word(row, "topic", (*TOPICS, OTHER)),
+        reason=reason.strip() or None if isinstance(reason, str) else None)
+
+
+def _worst(ratings):
+    """The one to keep when a paragraph has more than one rating. The label decides
+    first, so a second answer can never talk a concern away."""
+    return min(ratings, key=lambda r: (
+        LABELS.index(r.label), not r.complete, HARMS.index(r.harm) if r.harm else len(HARMS)))
+
+
+# ---------- all of it ----------
+
+def rate_lease(paragraphs, way=None):
+    """Rate every paragraph from split_lease(). Returns a Result.
+
+    Paragraphs with no complete rating are asked once more. After that, one with no
+    label at all is "not checked", and one with only a part keeps that part.
+    """
+    way = way or os.environ.get("CLAUSEGUARD_RATER")
+    if way not in ("A", "B"):
+        raise ValueError(f"CLAUSEGUARD_RATER must be A or B, not {way!r}")
+
+    by_id = {p.id: p for p in paragraphs}
+    found = {p.id: [] for p in paragraphs}
+    problems = []
+
+    def problem(kind, ids, detail=None):
+        problems.append({"kind": kind, "ids": ids, "detail": detail})
+
+    waiting = list(paragraphs)
+    for _ in range(2):
+        if not waiting:
+            break
+        groups = [[p] for p in waiting] if way == "A" else [waiting]
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            replies = list(pool.map(in_this_run(lambda group: _ask(group, by_id)), groups))
+
+        for group, (reply, error) in zip(groups, replies):
+            ids = [p.id for p in group]
+            if error:
+                problem("failed_call", ids, error)
+                continue
+            asked = {_plain_id(p.id): p for p in group}
+            got = {}
+            unknown = []
+            for row in _read_rows(reply):
+                paragraph = asked.get(_plain_id(row["id"]))
+                if paragraph is None:
+                    unknown.append(str(row["id"])[:40])
+                    continue
+                rating = _as_rating(paragraph, row)
+                if rating:
+                    got.setdefault(paragraph.id, []).append(rating)
+            if unknown:
+                problem("unknown_id", unknown)
+            if not got:
+                problem("unreadable_reply", ids)
+            repeated = [i for i, ratings in got.items() if len(ratings) > 1]
+            if repeated:
+                problem("repeated", repeated)
+            for i, ratings in got.items():
+                found[i] += ratings
+
+        waiting = [p for p in paragraphs if not any(r.complete for r in found[p.id])]
+
+    ratings = [_worst(found[p.id]) if found[p.id] else Rating(p.id, p.text) for p in paragraphs]
+    if not_checked := [r.id for r in ratings if r.label is None]:
+        problem("not_checked", not_checked)
+    if incomplete := [r.id for r in ratings if r.label and not r.complete]:
+        problem("incomplete", incomplete)
+    for p in problems:
+        print(f"  [rating {p['kind']}: {', '.join(p['ids'])} {p['detail'] or ''}]", flush=True)
+    return Result(ratings, problems)
