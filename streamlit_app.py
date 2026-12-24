@@ -150,8 +150,17 @@ if "document_text" in st.session_state:
                 st.warning(
                     f"**{finding['category']}** — analysis failed, so nothing can be said "
                     f"about this either way")
-                with st.expander("What went wrong"):
-                    st.code(finding.get("detail", "unknown"))
+                # the raw error can hold account details, so it goes to the
+                # server log and not to the visitor.
+                print(f"  [{finding['category']} failed: {finding.get('detail')}]", flush=True)
+                continue
+
+            if finding["status"] == "found_unclassified":
+                # there is a clause but no label, because the classifier failed.
+                # reading finding["label"] here used to crash the page.
+                print(f"  [{finding['category']} could not be rated: {finding.get('detail')}]", flush=True)
+                with st.expander(f"⚫ {finding['category']} — found, but could not be rated"):
+                    st.caption(f"Source: {finding['clause']}")
                 continue
 
             if finding["status"] == "not_addressed":

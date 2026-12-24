@@ -66,6 +66,23 @@ if "document_text" in st.session_state:
             col4.metric("Not addressed", len(not_addressed))
 
             for finding in report:
+                if finding["status"] == "error":
+                    # the raw error can hold account details, so it goes to the
+                    # server log and not to the visitor.
+                    print(f"  [{finding['category']} failed: {finding.get('detail')}]", flush=True)
+                    st.warning(
+                        f"**{finding['category']}** — analysis failed, so nothing can be said "
+                        f"about this either way")
+                    continue
+
+                if finding["status"] == "found_unclassified":
+                    # there is a clause but no label, because the classifier failed.
+                    # reading finding["label"] here used to crash the page.
+                    print(f"  [{finding['category']} could not be rated: {finding.get('detail')}]", flush=True)
+                    with st.expander(f"⚫ {finding['category']} — found, but could not be rated"):
+                        st.caption(f"Source: {finding['clause']}")
+                    continue
+
                 if finding["status"] == "not_addressed":
                     st.info(f"**{finding['category']}** — not addressed in this document")
                     continue

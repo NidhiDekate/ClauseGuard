@@ -12,10 +12,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_groq import ChatGroq
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from parsing import extract_json  # noqa: E402
+from llm import DEFAULT_MODEL, DEFAULT_PROVIDER, invoke_with_fallback  # noqa: E402
 
 load_dotenv()
 
@@ -37,10 +37,17 @@ Clause: {clause}"""
 
 def extract_fee_terms(clause_text):
     prompt = ChatPromptTemplate.from_messages([("human", EXTRACTION_PROMPT)])
-    model = ChatGroq(model=MODEL_NAME, temperature=0)
-    chain = prompt | model
-
-    response = chain.invoke({"clause": clause_text})
+    # gemini is the backup, same as the Reviewer. this used to call groq
+    # directly, so one groq rate limit crashed the whole report.
+    response = invoke_with_fallback(
+        lambda model: prompt | model,
+        {"clause": clause_text},
+        model_name=MODEL_NAME,
+        provider="groq",
+        fallback_model=DEFAULT_MODEL,
+        fallback_provider=DEFAULT_PROVIDER,
+        label="calculator",
+    )
     result = extract_json(response.content)
 
     # these numbers go straight into arithmetic and then into a dollar figure the

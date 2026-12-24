@@ -158,7 +158,9 @@ def calculator_node(state: ClauseGuardState) -> dict:
 
         try:
             terms = extract_fee_terms(finding["clause"])
-        except ValueError:
+        except Exception as e:
+            # any failure here costs the dollar figure, never the report.
+            print(f"  [no fee figure for {category}: {type(e).__name__}: {e}]", flush=True)
             continue
 
         if terms.get("daily_fee") or terms.get("flat_fee"):

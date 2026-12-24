@@ -15,6 +15,7 @@ from langchain_groq import ChatGroq
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from parsing import extract_json  # noqa: E402
+from llm import FALLBACKS  # noqa: E402
 
 load_dotenv()
 
@@ -170,6 +171,9 @@ def classify_clause(clause_text, model_name=MODEL_NAME, with_usage=False, use_fe
             raise
         print(f"\n  [{model_name} failed ({type(e).__name__}), "
               f"falling back to {FALLBACK_MODEL}]", end=" ", flush=True)
+        # record it, so the app can warn that a backup model was used.
+        FALLBACKS.append({"label": "classifier", "wanted": model_name,
+                          "used": FALLBACK_MODEL, "error": type(e).__name__})
         chain = build_classifier_chain(FALLBACK_MODEL, use_few_shot=use_few_shot,
                                        provider=FALLBACK_PROVIDER)
         response = chain.invoke({"clause": clause_text})
