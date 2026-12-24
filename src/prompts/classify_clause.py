@@ -5,17 +5,15 @@ import json
 import os
 import re
 import sys
-import time
 from pathlib import Path
 
 from dotenv import load_dotenv
-from groq import RateLimitError
 from langchain_core.prompts import ChatPromptTemplate, FewShotChatMessagePromptTemplate
 from langchain_groq import ChatGroq
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from parsing import extract_json  # noqa: E402
-from llm import FALLBACKS  # noqa: E402
+from llm import invoke_with_fallback  # noqa: E402
 
 load_dotenv()
 
@@ -37,13 +35,11 @@ FEW_SHOT_PATH = Path("src/prompts/few_shot_examples/clause_classification_exampl
 MODEL_NAME = os.environ.get("CLAUSEGUARD_MODEL", "google/gemini-3.6-flash")
 MODEL_PROVIDER = os.environ.get("CLAUSEGUARD_PROVIDER", "openrouter")
 
-# When the primary provider fails, fall back rather than failing the request.
-# gemini-3.6-flash scored best on the held-out set (docs/07) but runs on paid
-# credit with auto top-up deliberately off, so the balance can run out. Groq's
-# free tier then keeps the demo alive on the second-best model instead of
+# When the primary provider fails, src/llm.py falls back rather than failing the
+# request. gemini-3.6-flash scored best on the held-out set (docs/07) but runs on
+# paid credit with auto top-up deliberately off, so the balance can run out.
+# Groq's free tier then keeps the demo alive on the second-best model instead of
 # returning an error. Set CLAUSEGUARD_FALLBACK="" to disable.
-FALLBACK_MODEL = os.environ.get("CLAUSEGUARD_FALLBACK", "openai/gpt-oss-120b")
-FALLBACK_PROVIDER = "groq"
 
 # E8: few-shot examples were assumed from the start and never tested against
 # zero-shot. They are not free. Nine examples ride on every single call, which
@@ -106,8 +102,8 @@ def _build_model(model_name, provider=None):
         CLAUSEGUARD_MODEL=anthropic/claude-opus-5 python src/prompts/test_classifier.py
 
     max_retries=0 on both because the default clients retry rate limit errors
-    silently with a sleep, which just looks like the script froze. Handled
-    explicitly in classify_clause instead so there is a message.
+    silently with a sleep, which just looks like the script froze. Any failure
+    goes to the backup model in src/llm.py instead, with a message.
     """
     provider = provider or MODEL_PROVIDER
 
@@ -135,7 +131,7 @@ def _build_model(model_name, provider=None):
                     max_tokens=MAX_OUTPUT_TOKENS)
 
 
-def build_classifier_chain(model_name, use_few_shot=None, provider=None):
+def build_classifier_prompt(use_few_shot=None):
     system_prompt = _load_system_prompt()
     if use_few_shot is None:
         use_few_shot = USE_FEW_SHOT
@@ -154,37 +150,20 @@ def build_classifier_chain(model_name, use_few_shot=None, provider=None):
 
     messages.append(("human", "Clause: {clause}"))
 
-    return ChatPromptTemplate.from_messages(messages) | _build_model(model_name, provider)
+    return ChatPromptTemplate.from_messages(messages)
 
 
 def classify_clause(clause_text, model_name=MODEL_NAME, with_usage=False, use_few_shot=None):
-    chain = build_classifier_chain(model_name, use_few_shot=use_few_shot)
-
-    try:
-        response = chain.invoke({"clause": clause_text})
-    except Exception as e:
-        # Provider-level failure: out of credit, provider outage, auth. Fall back
-        # to the free model rather than failing the user's request. Deliberately
-        # broad, because the point is that ANY provider failure degrades instead
-        # of breaking, and the exception types differ by SDK.
-        if not FALLBACK_MODEL or model_name == FALLBACK_MODEL:
-            raise
-        print(f"\n  [{model_name} failed ({type(e).__name__}), "
-              f"falling back to {FALLBACK_MODEL}]", end=" ", flush=True)
-        # record it, so the app can warn that a backup model was used.
-        FALLBACKS.append({"label": "classifier", "wanted": model_name,
-                          "used": FALLBACK_MODEL, "error": type(e).__name__})
-        chain = build_classifier_chain(FALLBACK_MODEL, use_few_shot=use_few_shot,
-                                       provider=FALLBACK_PROVIDER)
-        response = chain.invoke({"clause": clause_text})
-    except RateLimitError as e:
-        if "tokens per day" in str(e) or "TPD" in str(e):
-            # daily quota, not per-minute - a 20s retry won't help, groq's own
-            # message says to wait 10-25+ minutes. just fail this one.
-            raise ValueError(f"hit daily token limit, skipping: {e}") from e
-        print("\n  [rate limited, waiting 20s before retrying this one]", end=" ", flush=True)
-        time.sleep(20)
-        response = chain.invoke({"clause": clause_text})  # only retrying once, not looping forever
+    prompt = build_classifier_prompt(use_few_shot)
+    response = invoke_with_fallback(
+        lambda model: prompt | model,
+        {"clause": clause_text},
+        model_name=model_name,
+        # built here on purpose. a missing key or a wrong provider name must stop
+        # with an error, not quietly score the backup model in an evaluation.
+        primary=_build_model(model_name),
+        label="classifier",
+    )
 
     # every model decorates its output differently: gpt-oss wraps a <think>
     # block, gemini fences in ```json, deepseek narrates first. see src/parsing.py

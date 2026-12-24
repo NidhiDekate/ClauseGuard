@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from graph import graph
 from guardrails import (validate_document, start_analysis, DocumentValidationError,
                         CallBudgetError, UsageLimitError)
+from llm import fallback_run
 from logging_db import log_request
 
 app = FastAPI(title="ClauseGuard API")
@@ -43,9 +44,10 @@ def analyze(request: AnalyzeRequest):
 
     start = time.monotonic()
     try:
-        result = graph.invoke(
-            {"document_text": request.document_text, "document_type": request.document_type}
-        )
+        with fallback_run():
+            result = graph.invoke(
+                {"document_text": request.document_text, "document_type": request.document_type}
+            )
     except (DocumentValidationError, CallBudgetError) as e:
         log_request(request.document_type, len(request.document_text), [], time.monotonic() - start, error=str(e))
         raise HTTPException(status_code=400, detail=str(e))

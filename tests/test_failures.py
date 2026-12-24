@@ -30,7 +30,6 @@ sys.path.append(str(ROOT / "src" / "agents"))
 
 import graph  # noqa: E402
 import guardrails  # noqa: E402
-import llm  # noqa: E402
 import logging_db  # noqa: E402
 
 GOOD_REPLIES = {
@@ -89,9 +88,7 @@ def models(monkeypatch):
     monkeypatch.setattr(logging_db, "log_request", lambda *args, **kwargs: None)
     monkeypatch.setattr(guardrails, "_runs", {"day": None, "started": 0})  # a new day for every test
     monkeypatch.chdir(ROOT)
-    llm.reset_circuit_breaker()
-    yield fake
-    llm.reset_circuit_breaker()
+    return fake
 
 
 def click(app, label):
@@ -200,8 +197,8 @@ def test_classifier_fallback_shows_the_warning(models, capsys):
     # the model names are for the log, not the visitor
     assert "gpt-oss" not in page_text(app) and "gemini" not in page_text(app)
     assert "backup model used: google/gemini-3.6-flash to openai/gpt-oss-120b" in capsys.readouterr().out
-    # only recorded: every clause still tries gemini first, then gpt-oss
-    assert models.calls.count(("classifier", "openrouter")) == 8
+    # calls already under way still try gemini, the rest go straight to gpt-oss
+    assert 1 <= models.calls.count(("classifier", "openrouter")) <= 8
     assert models.calls.count(("classifier", "groq")) == 8
 
 

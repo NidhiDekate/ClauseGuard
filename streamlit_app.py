@@ -17,6 +17,7 @@
 import re
 import sys
 import time
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -49,11 +50,10 @@ from graph import graph
 # starting, which is exactly what it did on the first deploy: a bad import here
 # took down a working analyzer over a status message. Degrade to silence.
 try:
-    from llm import reset_circuit_breaker, FALLBACKS
+    from llm import fallback_run
 except Exception:
-    def reset_circuit_breaker():
-        pass
-    FALLBACKS = []
+    def fallback_run():
+        return nullcontext([])
 from guardrails import (validate_document, start_analysis, DocumentValidationError,
                         CallBudgetError, UsageLimitError)
 from logging_db import log_request
@@ -144,9 +144,9 @@ if st.button("Analyze", type="primary", disabled=not has_document) and start_run
     st.session_state.pop("saved", None)
     with st.spinner("Checking your lease. This can take about a minute."):
         start = time.monotonic()
-        reset_circuit_breaker()
         try:
-            result = graph.invoke({"document_text": document_text, "document_type": "lease"})
+            with fallback_run() as fallbacks:
+                result = graph.invoke({"document_text": document_text, "document_type": "lease"})
         except (DocumentValidationError, CallBudgetError) as e:
             st.error(str(e))
             st.stop()
@@ -167,8 +167,8 @@ if st.button("Analyze", type="primary", disabled=not has_document) and start_run
     # check is weaker than the documentation claims and the reader deserves
     # to know before they trust the result.
     backup_warning = None
-    if FALLBACKS:
-        swapped = {f"{f['wanted']} to {f['used']}" for f in FALLBACKS}
+    if fallbacks:
+        swapped = {f"{f['wanted']} to {f['used']}" for f in fallbacks}
         print(f"  [backup model used: {'; '.join(sorted(swapped))}]", flush=True)
         backup_warning = (
             "One of the AI models was not available, so a backup model did its work. "

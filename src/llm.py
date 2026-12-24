@@ -9,6 +9,14 @@
 # A fallback that only covers some of the calls in a request is not a fallback.
 
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
+
+from dotenv import load_dotenv
+
+# before anything below reads a setting. every file that imports this one loads
+# .env too, but only after the import, which is too late for FALLBACK_MODEL.
+load_dotenv()
 
 DEFAULT_MODEL = "google/gemini-3.6-flash"
 DEFAULT_PROVIDER = "openrouter"
@@ -20,31 +28,57 @@ FALLBACK_PROVIDER = "groq"
 
 MAX_OUTPUT_TOKENS = 2048
 
-# Circuit breaker. Without it, a provider that is down is rediscovered on every
-# single call: eight concern categories meant eight failed calls before eight
-# fallback calls. The failure is fast, but it is pure waste and it scales with
-# the number of categories. Once a model has failed, stop trying it.
-_DEAD = set()
 
-# What fell back during the current run, so the UI can say so. A silent fallback
-# is how the deployed app ended up running the Reviewer and the classifier on the
-# SAME model, which is the exact thing docs/11 argues against, with nothing on
-# screen to say it had happened. One line in a log nobody reads is not telling
-# anyone.
-FALLBACKS = []
+class _Run:
+    """What one run has learned about its models. Never shared between runs."""
+
+    def __init__(self):
+        # Circuit breaker. Without it, a provider that is down is rediscovered on
+        # every single call: eight concern categories meant eight failed calls
+        # before eight fallback calls. Once a model has failed, stop trying it.
+        self.dead = set()
+
+        # What fell back, so the UI can say so. A silent fallback is how the
+        # deployed app ended up running the Reviewer and the classifier on the
+        # SAME model, which is the exact thing docs/11 argues against, with
+        # nothing on screen to say it had happened.
+        self.fallbacks = []
 
 
-def reset_circuit_breaker():
-    """Forget which models have failed. Call at the START of every document.
+# Both used to be module level, so every visitor shared them: one person's Groq
+# failure changed another person's models, and starting a run erased the warning
+# of a run still going.
+_current_run = ContextVar("clauseguard_run", default=None)
 
-    This used to be defined and never called. The set is module level, and
-    Streamlit Cloud keeps one process alive for days, so a single Groq failure
-    routed every later run for every visitor to the fallback until someone
-    rebooted the app. The breaker is meant to save nine timeouts inside one
-    document, not to make a permanent decision on the basis of one bad minute.
+
+@contextmanager
+def fallback_run():
+    """One document's analysis. Gives the list of fallbacks, filled in as they happen.
+
+    Outside of this, every call stands alone and nothing is remembered. The
+    evaluation scripts depend on that: remembering one failed call would send the
+    rest of the clauses to another model and score it under the wrong name.
     """
-    _DEAD.clear()
-    FALLBACKS.clear()
+    run = _Run()
+    token = _current_run.set(run)
+    try:
+        yield run.fallbacks
+    finally:
+        _current_run.reset(token)
+
+
+def in_this_run(fn):
+    """Wrap fn for a thread pool. A new thread does not know which run it works for,
+    so take the run of the thread calling this and set it around every call."""
+    run = _current_run.get()
+
+    def wrapped(*args):
+        token = _current_run.set(run)
+        try:
+            return fn(*args)
+        finally:
+            _current_run.reset(token)
+    return wrapped
 
 
 def _require_key(name, provider):
@@ -93,7 +127,7 @@ def build_model(model_name=None, provider=None, temperature=0):
 
 
 def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
-                         fallback_model=None, fallback_provider=None, label=""):
+                         fallback_model=None, fallback_provider=None, label="", primary=None):
     """Run a chain, and on ANY provider-level failure rebuild it on the fallback
     model and run it once more.
 
@@ -101,7 +135,11 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
     raise different exception types across three SDKs, and the point is that any
     provider failure degrades instead of breaking. The print is what stops that
     being silent, and a fallback shows in LangSmith as two calls rather than one.
+
+    primary: the first model, already built, for a caller that must not fall back
+    when building it fails. Otherwise it is built here.
     """
+    run = _current_run.get() or _Run()  # outside a run, nothing outlives this call
     model_name = model_name or os.environ.get("CLAUSEGUARD_MODEL", DEFAULT_MODEL)
     # the caller can name its own fallback. the Reviewer runs gpt-oss-120b, which
     # is the global fallback, so without this it would have no fallback at all
@@ -109,19 +147,20 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
     fb_model = fallback_model or FALLBACK_MODEL
     fb_provider = fallback_provider or FALLBACK_PROVIDER
 
-    if model_name in _DEAD and fb_model and model_name != fb_model:
+    if model_name in run.dead and fb_model and model_name != fb_model:
         # already known to be down in this run. skip straight to the fallback
         # rather than paying for the failure again.
         return build_chain(build_model(fb_model, fb_provider)).invoke(payload)
 
     try:
-        return build_chain(build_model(model_name, provider)).invoke(payload)
+        model = build_model(model_name, provider) if primary is None else primary
+        return build_chain(model).invoke(payload)
     except Exception as e:
         if not fb_model or model_name == fb_model:
             raise
-        _DEAD.add(model_name)
-        FALLBACKS.append({"label": label or "call", "wanted": model_name,
-                          "used": fb_model, "error": type(e).__name__})
+        run.dead.add(model_name)
+        run.fallbacks.append({"label": label or "call", "wanted": model_name,
+                              "used": fb_model, "error": type(e).__name__})
         print(f"  [{label or model_name} failed ({type(e).__name__}), "
-              f"falling back to {fb_model} for the rest of this run]", flush=True)
+              f"falling back to {fb_model}]", flush=True)
         return build_chain(build_model(fb_model, fb_provider)).invoke(payload)

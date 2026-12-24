@@ -290,9 +290,6 @@ def test_report_stays_after_a_download(models, downloads):  # noqa: F811
     models.reply = lambda node, provider, text: rate_limit() if provider == "openrouter" else None
     app = analyze()
     before, calls = page_text(app), len(models.calls)
-    # another visitor starting a run clears this shared list
-    import llm
-    llm.reset_circuit_breaker()
     app = app.download_button[0].click().run()
     assert page_text(app) == before
     assert BACKUP in page_text(app)

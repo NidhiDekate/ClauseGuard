@@ -19,6 +19,7 @@ from reviewer import select_best_clause
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "prompts"))
 from classify_clause import classify_clause  # noqa: E402
+from llm import fallback_run, in_this_run  # noqa: E402
 from guardrails import validate_document, check_call_budget
 
 
@@ -146,7 +147,7 @@ def reviewer_node(state: ClauseGuardState) -> dict:
     # picks the best one, or none. still one model call per category.
     items = list(state["retrieved_clauses"].items())
     with ThreadPoolExecutor(max_workers=MAX_CONCURRENT_CALLS) as pool:
-        outcomes = list(pool.map(lambda kv: _review_one(kv[0], kv[1]), items))
+        outcomes = list(pool.map(in_this_run(lambda kv: _review_one(kv[0], kv[1])), items))
     return {"reviewed_findings": dict(zip((c for c, _ in items), outcomes))}
 
 
@@ -233,7 +234,7 @@ def report_node(state: ClauseGuardState) -> dict:
     items = list(state["reviewed_findings"].items())
     fees = state["fee_computations"]
     with ThreadPoolExecutor(max_workers=MAX_CONCURRENT_CALLS) as pool:
-        findings = list(pool.map(lambda kv: _classify_one(kv[0], kv[1], fees), items))
+        findings = list(pool.map(in_this_run(lambda kv: _classify_one(kv[0], kv[1], fees)), items))
     return {"decision_report": findings}
 
 
@@ -256,7 +257,8 @@ if __name__ == "__main__":
     with open("data/sample_docs/ftc_lease_sample.txt", encoding="utf-8") as f:
         doc = f.read()
 
-    result = graph.invoke({"document_text": doc, "document_type": "lease"})
+    with fallback_run():
+        result = graph.invoke({"document_text": doc, "document_type": "lease"})
 
     concerning = [f for f in result["decision_report"] if f.get("label") == "concerning"]
     neutral = [f for f in result["decision_report"] if f.get("label") == "neutral"]
