@@ -17,6 +17,7 @@
 import re
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import os
@@ -41,6 +42,7 @@ _ROOT = Path(__file__).resolve().parent
 sys.path.append(str(_ROOT / "src"))
 sys.path.append(str(_ROOT / "src" / "agents"))
 
+import report_pdf
 from graph import graph
 
 # The fallback banner is telemetry. It must never be able to stop the app from
@@ -90,12 +92,15 @@ choice = st.radio("Source", ["Try a sample", "Upload my own", "Paste text"])
 # from an earlier choice. keeping it meant Analyze could run a document the
 # visitor was no longer looking at.
 document_text = ""
+document_name = ""
 if choice == "Try a sample":
     sample_name = st.selectbox("Pick a sample", list(SAMPLE_DOCS.keys()))
     document_text = Path(SAMPLE_DOCS[sample_name]).read_text(encoding="utf-8")
+    document_name = sample_name
 elif choice == "Upload my own":
     uploaded = st.file_uploader("Upload a .txt lease document", type=["txt"])
     if uploaded is not None:
+        document_name = uploaded.name
         try:
             document_text = uploaded.read().decode("utf-8")
         except UnicodeDecodeError:
@@ -105,6 +110,7 @@ elif choice == "Upload my own":
                      "Open it, copy the text, choose \"Paste text\" above, and paste the text there.")
 else:
     document_text = st.text_area("Paste your lease here", height=250)
+    document_name = "Pasted text"
     st.caption("After you paste, click outside the box to turn on the Analyze button.")
 
 has_document = bool(document_text.strip())
@@ -112,7 +118,14 @@ if has_document:
     with st.expander("Preview document"):
         st.text(document_text[:1000] + "...")
 
+# clicking any button, including the download, runs this file again. the report is
+# kept in session state so it stays on screen, and dropped when the document changes.
+document = (document_name, document_text)
+if "saved" in st.session_state and st.session_state.saved["document"] != document:
+    del st.session_state.saved
+
 if st.button("Analyze", type="primary", disabled=not has_document):
+    st.session_state.pop("saved", None)
     try:
         validate_document(document_text)
     except DocumentValidationError as e:
@@ -138,60 +151,93 @@ if st.button("Analyze", type="primary", disabled=not has_document):
     # docker, where data/ is a volume.
     log_request("lease", len(document_text), report, elapsed)
 
-    st.caption(f"Analyzed in {elapsed:.1f}s")
-
     # Say it out loud when a node did not run on the model it was meant to.
     # The Reviewer is supposed to be a second opinion from a different
     # vendor; if it quietly ran on the same model as the classifier, the
     # check is weaker than the documentation claims and the reader deserves
     # to know before they trust the result.
+    backup_warning = None
     if FALLBACKS:
         swapped = {f"{f['wanted']} to {f['used']}" for f in FALLBACKS}
         print(f"  [backup model used: {'; '.join(sorted(swapped))}]", flush=True)
-        st.warning(
+        backup_warning = (
             "One of the AI models was not available, so a backup model did its work. "
             "Results may differ from a normal run, and the second check may be "
             "weaker than usual."
         )
 
-    concerning = [f for f in report if f.get("label") == "concerning"]
-    neutral = [f for f in report if f.get("label") == "neutral"]
-    favorable = [f for f in report if f.get("label") == "favorable"]
+    # the raw error can hold account details, so it goes to the server log and
+    # not to the visitor.
+    for finding in report:
+        if finding["status"] in ("error", "found_unclassified"):
+            print(f"  [{finding['category']} {finding['status']}: {finding.get('detail')}]", flush=True)
+
     not_addressed = [f for f in report if f["status"] == "not_addressed"]
     unrated = [f for f in report if f["status"] == "found_unclassified"]
+    errors = [f for f in report if f["status"] == "error"]
+    counts = {
+        "Concerning": len([f for f in report if f.get("label") == "concerning"]),
+        "Neutral": len([f for f in report if f.get("label") == "neutral"]),
+        "Favorable": len([f for f in report if f.get("label") == "favorable"]),
+        "Not found": len(not_addressed),
+        "Not rated": len(unrated),
+    }
+
+    # the screen and the PDF both show these, so they are written once.
+    notices = []
+    if len(not_addressed) == len(report):
+        notices.append(("warning", "None of the 8 topics were found. This document may not be a lease, "
+                                   "and ClauseGuard only checks leases."))
+    if unrated:
+        notices.append(("warning", f"{len(unrated)} of {len(report)} topics could not be rated. The clause was "
+                                   f"found, but the AI gave no usable rating. Read those clauses yourself."))
+    if errors:
+        notices.append(("error", f"{len(errors)} of {len(report)} topics could not be checked. "
+                                 f"That says nothing about your lease."))
+
+    now = datetime.now(timezone.utc)
+    try:
+        pdf = report_pdf.make_pdf(document_name, f"{now:%B} {now.day}, {now.year} (UTC)", elapsed,
+                                  counts, [text for _, text in notices], report, backup_warning,
+                                  document_text)
+    except Exception as e:
+        # a broken PDF must not cost the visitor the report itself.
+        print(f"  [PDF failed: {type(e).__name__}: {e}]", flush=True)
+        pdf = None
+
+    st.session_state.saved = {
+        "document": document, "report": report, "elapsed": elapsed, "counts": counts,
+        "notices": notices, "backup_warning": backup_warning, "pdf": pdf,
+    }
+
+if "saved" in st.session_state:
+    saved = st.session_state.saved
+    st.caption(f"Analyzed in {saved['elapsed']:.1f}s")
+    if saved["backup_warning"]:
+        st.warning(saved["backup_warning"])
 
     st.subheader("2. Your report")
-    col1, col2, col3, col4, col5 = st.columns(5)
-    col1.metric("Concerning", len(concerning))
-    col2.metric("Neutral", len(neutral))
-    col3.metric("Favorable", len(favorable))
-    col4.metric("Not found", len(not_addressed))
-    col5.metric("Not rated", len(unrated))
-    if len(not_addressed) == len(report):
-        st.warning("None of the 8 topics were found. This document may not be a lease, "
-                   "and ClauseGuard only checks leases.")
-    if unrated:
-        st.warning(f"{len(unrated)} of {len(report)} topics could not be rated. The clause was found, "
-                   f"but the AI gave no usable rating. Read those clauses yourself.")
-    errors = [f for f in report if f["status"] == "error"]
-    if errors:
-        st.error(f"{len(errors)} of {len(report)} topics could not be checked. "
-                 f"That says nothing about your lease.")
+    for column, (label, number) in zip(st.columns(5), saved["counts"].items()):
+        column.metric(label, number)
+    for kind, text in saved["notices"]:
+        (st.error if kind == "error" else st.warning)(text)
 
-    for finding in report:
+    if saved["pdf"]:
+        st.download_button("Download report", saved["pdf"], file_name="clauseguard_report.pdf",
+                           mime="application/pdf")
+    else:
+        st.warning("The PDF could not be made. Your report is still shown below.")
+
+    for finding in saved["report"]:
         if finding["status"] == "error":
             st.warning(
                 f"**{finding['category']}**: analysis failed, so nothing can be said "
                 f"about this either way")
-            # the raw error can hold account details, so it goes to the
-            # server log and not to the visitor.
-            print(f"  [{finding['category']} failed: {finding.get('detail')}]", flush=True)
             continue
 
         if finding["status"] == "found_unclassified":
             # there is a clause but no label, because the classifier failed.
             # reading finding["label"] here used to crash the page.
-            print(f"  [{finding['category']} could not be rated: {finding.get('detail')}]", flush=True)
             with st.expander(f"⚫ {finding['category']}: found, but could not be rated"):
                 st.caption(f"Source: {as_plain_text(finding['clause'])}")
             continue
