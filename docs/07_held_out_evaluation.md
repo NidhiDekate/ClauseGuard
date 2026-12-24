@@ -7,7 +7,8 @@
 > must not be restated as v6 results.
 
 Written Aug 25, 2026. This is the first measurement in ClauseGuard taken on a document that
-had no part in building the prompt, scored against labels two people wrote independently.
+had no part in building the prompt, scored against answers settled between my
+labels and the labels of Claude, an AI model.
 
 ## Why it was needed
 
@@ -24,14 +25,18 @@ neither the 53-clause classification set nor the 16-case retrieval set.
 were excluded because each bundles several distinct terms into one block and a single label
 would be meaningless.
 
-Two annotators labelled all 28 independently. The second committed before seeing the first.
+There were two annotators. Annotator 1 is me. Annotator 2 is Claude, an AI model. We labelled all 28
+separately, and Claude committed its labels before seeing mine. No second person has labelled this set.
 
 ## The result that came before the model score
 
 **Round 1 agreement: 15 of 28, 53.6%. Cohen's kappa 0.32.**
 
-Ten of the thirteen disagreements ran in one direction. One annotator was labelling on harm, the
-prompt was classifying on typicality, and nobody had written down which one the project meant.
+Ten of the thirteen disagreements ran in one direction. I was labelling on harm. Claude
+was given the definitions from prompt v2, which classified on typicality. So part of the gap came
+from the instructions, and it does not show that two people would disagree. What it did show is that
+the prompt and my own judgement were asking different questions, and nobody had written down which
+one the project meant.
 That single finding invalidated every score in the project and produced
 `docs/06_annotation_guidelines.md`, the annotation rubric that should have existed from Phase 2.
 
@@ -43,14 +48,15 @@ round 1. Two annotators who remember their previous answers agree more than two 
 The number is recorded, not claimed.
 
 Remaining disagreements were adjudicated in writing, clause by clause, with the winner and the
-reasoning recorded in `evaluation/datasets/held_out_gold.json`. Five went to the first
-annotator, four to the second, one to a label neither had chosen.
+reasoning recorded in `evaluation/datasets/held_out_gold.json`. Five went to me, four
+to Claude, one to a label neither had chosen.
 
 Final gold set: 8 concerning, 14 neutral, 6 favorable. Majority-class baseline 50%.
 
 ## The model scores
 
-Prompt v5. One run each.
+Prompt v5. One run each. The correct answers were settled between my labels and Claude's, as described
+above.
 
 | model | accuracy | coverage | recall (conc) | macro-F1 | missed | alarms | latency | cost |
 |---|---|---|---|---|---|---|---|---|
@@ -68,7 +74,7 @@ different definition. This is the first honest measurement, not a decline from a
 
 | clause | both models | gold | history |
 |---|---|---|---|
-| 7(D) | favorable | neutral | annotator 1 said favorable, adjudication overruled her |
+| 7(D) | favorable | neutral | annotator 1 said favorable, adjudication overruled me |
 | 14(A) | neutral | favorable | annotator 2 said neutral, then conceded |
 | 15 | concerning | neutral | flagged during labelling as a rule 1 / rule 3 conflict |
 | 16 | concerning | neutral | annotator 2 said concerning, then conceded |

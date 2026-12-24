@@ -1,8 +1,10 @@
 # ClauseGuard
 
-> Read a lease, insurance policy, or Terms of Service and get back the clauses that could cost you, each one linked to the exact text it came from.
+> Read a lease and get back the clauses that could cost you, each one linked to the exact text it came from.
 
-ClauseGuard reads legal-style documents, finds the clauses that matter across eight risk categories, labels each one, and explains it in a sentence a non-lawyer can act on.
+ClauseGuard reads a lease, finds the clauses that matter across eight risk categories, labels each one, and explains it in a sentence a non-lawyer can act on.
+
+The app only checks leases. The test set also has clauses from two Terms of Service documents, but the app does not check that kind of document.
 
 ## Live demo
 
@@ -18,7 +20,7 @@ In August 2026 the whole project was re-audited from scratch. That audit found 6
 
 ## Results
 
-All figures are scored on 53 hand-labelled clauses from 5 real documents. The test set also holds 10 clauses from 3 synthetic documents; those are used only to check the pipeline runs end to end and are never scored.
+All figures are scored on 53 labelled clauses from 5 real documents: 3 leases and 2 Terms of Service. I labelled them by hand first. In August 2026, Claude, an AI model, applied the written rubric to all 53, and I reviewed the result. Five labels changed. The test set also holds 10 clauses from 3 synthetic documents; those are used only to check the pipeline runs end to end and are never scored.
 
 **Always state the baseline.** The label distribution is 36 concerning, 11 neutral, 6 favorable, so a classifier that answers "concerning" every time scores 67.9%. Any number near that line has learned nothing.
 
@@ -50,7 +52,7 @@ temperature 0 has scored 41, 43, 44, 45 and 46 across the project's history. Eve
 is reported as a range for that reason, and `evaluation/eval_models.py --repeat N` is how they
 were produced.
 
-**Held-out evaluation.** 28 clauses from a Boston Housing Authority lease used in no other part of this project, labelled independently by two annotators and adjudicated in writing. `gemini-3.6-flash` scored 21/28, 75%, against a 50% baseline, with **zero missed concerning clauses**. Full write-up in `docs/07_held_out_evaluation.md`. Those figures were measured under prompt v5 and were not re-measured under v6, because a held-out set only works once.
+**Held-out evaluation.** 28 clauses from a Boston Housing Authority lease used in no other part of this project, labelled separately by me and by Claude, an AI model. `gemini-3.6-flash` scored 21/28, 75%, against a 50% baseline, with **zero missed concerning clauses**. The correct answers were settled between my labels and Claude's, with the reasons written down. No second person has labelled this set. Full write-up in `docs/07_held_out_evaluation.md`. Those figures were measured under prompt v5 and were not re-measured under v6, because a held-out set only works once.
 
 **Latency is not a stable number.** LangSmith traces show per-call latency ranging from 0.6s to 21.6s on clauses of near-identical length and token count. The averages reported in the experiment write-ups hide a distribution with a 30x spread, most of it provider variance rather than model behaviour. Treat every latency comparison in this repository as weak.
 
@@ -72,9 +74,11 @@ Write-ups: `docs/05_model_selection.md`, `docs/06_annotation_guidelines.md`, `do
 
 ## The finding this project is actually about
 
-Two annotators labelled a held-out set independently and agreed on 15 of 28 clauses. Cohen's kappa 0.32.
+I labelled 28 clauses from a lease used nowhere else in this project. Claude, an AI model, labelled the same 28 separately. We agreed on 15 of 28. Cohen's kappa 0.32.
 
-The disagreement was not carelessness. One annotator was labelling on **harm**, meaning what could cost this person money. The prompt was classifying on **typicality**, meaning what is unusual for a document of this kind. Nobody had written down which one the project meant, and the conflict was invisible in aggregate accuracy for months because both rubrics agree on most clauses.
+I was labelling on harm, meaning what could cost this person money. Claude was given the definitions from my old prompt, and those asked what is unusual for this kind of document. So part of the gap came from the instructions. It does not show that two people would disagree, because no second person has labelled this set.
+
+What it did show is that my prompt and my own judgement were asking different questions. I had never written down which one the project meant.
 
 That single finding invalidated every number in the project and produced `docs/06_annotation_guidelines.md`, the annotation rubric that should have existed from the start.
 
@@ -108,7 +112,7 @@ Listed because a project that names its own limits is easier to trust than one t
 - **The Reviewer is measured but thin.** 11/12 recall and 3/4 on absent categories, n=16. One false positive on a document with no liability clause. See `docs/11_reviewer_as_judge.md`.
 - **Faithfulness is measured but not fixed.** 88.7% of explanations are grounded. The six that are not have two named patterns and no remedy yet, because fixing it means a prompt change and the held-out set that would validate it is spent.
 - **Coverage is bounded by eight fixed categories.** This is a checklist, not a full document sweep. A clause outside those categories is never examined.
-- **The MCP server is not finished.** It exists and has never been run as a real process end to end.
+- **The MCP server is not finished.** The app calls it inside its own process. It has never been run as a separate process.
 - **Observability is tracing only.** LangSmith records every call, but no evaluator or alert runs on top of it, and nothing is measured from live traffic.
 - **Sample sizes are small.** 53 clauses, 28 held-out, 12 retrieval cases. One case in the retrieval set is 8 percentage points. Most results here are suggestive.
 - **The Groq free tier is a single point of failure for the Reviewer.** The deployed app runs `gemini-3.6-flash` on the classifier and `gpt-oss-120b` on the Reviewer, each falling back to the other's model. When Groq's daily limit is reached the Reviewer falls back to gemini, so both nodes run the same model and the Reviewer stops being an independent check. The report says so on screen when it happens. This was found in production, not in testing; see `ENGINEERING_JOURNAL.md` entry 31.
@@ -121,7 +125,7 @@ LangGraph, LangChain, MCP (FastMCP), FastAPI, Streamlit, Docker, SQLite, Chroma,
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env          # add GROQ_API_KEY
+cp .env.example .env          # add GROQ_API_KEY and OPENROUTER_API_KEY
 streamlit run streamlit_app.py
 ```
 

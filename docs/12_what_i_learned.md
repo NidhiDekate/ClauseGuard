@@ -18,8 +18,8 @@ meaningless.
 
 ## The finding the whole project turned on
 
-I built a held-out set: 28 clauses from a Boston Housing Authority lease used nowhere else. Two
-annotators labelled it independently and blind.
+I built a held-out set: 28 clauses from a Boston Housing Authority lease used nowhere else. I
+labelled it, and Claude, an AI model, labelled it separately. Neither saw the other's labels first.
 
 **We agreed on 15 of 28. Cohen's kappa 0.32.**
 
@@ -28,9 +28,13 @@ The disagreement was not carelessness. Ten of the thirteen ran in one direction.
 meaning what is unusual for a document of this kind. Nobody had written down which one the project
 meant.
 
+Claude was given the definitions from that prompt. So part of the gap came from the instructions. It
+does not show that two people would disagree, because no second person has labelled this set. What it
+did show is that my prompt and my own judgement were asking different questions.
+
 Both rubrics agree on most clauses, which is why it stayed hidden. Aggregate accuracy could never
-have shown it. It only appeared because a second annotator labelled the same clauses without seeing
-mine.
+have shown it. It only appeared because Claude labelled the same clauses from the prompt's definitions,
+without seeing my labels.
 
 That explained something that had bothered me for weeks. Six clauses the classifier always got
 wrong, no matter which prompt I wrote. Four model families across four vendors all called
@@ -229,7 +233,7 @@ false about the clause it cites, which is the failure a per-clause citation prod
 make impossible. The fix is a prompt rule, and validating a prompt change needs a held-out set,
 which is spent.
 
-The MCP server exists and has never run as a real process.
+The app calls the MCP server inside its own process. It has never run as a separate process.
 
 Answer relevancy and the RAG triad are not built.
 

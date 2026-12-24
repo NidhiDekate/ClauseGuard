@@ -138,8 +138,8 @@ and eliminating the leakage surface rather than on accuracy. But **if either arm
 or two clauses, that result would have been meaningless**, and this experiment was one lucky pair
 of runs away from producing a confident wrong answer. Every ablation from here uses `--repeat`.
 
-Both arms were scored against labels derived by one annotator applying the rubric, with a second
-reviewing. Weaker than the two blind passes used for the held-out set.
+Both arms were scored against labels that Claude, an AI model, derived by applying the rubric, and
+that I reviewed. Weaker than the two separate passes used for the held-out set.
 
 The reasoning-token hypothesis is unverified and will stay unverified until the eval captures the
 usage split.

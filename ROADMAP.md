@@ -9,11 +9,11 @@ started.
 
 | Phase | Objective | Status |
 |---|---|---|
-| 1. Evaluation dataset | Labelled benchmark | **Done, and rebuilt.** 53 real clauses plus 28 held-out clauses from a document used nowhere else. Labels re-derived from a written rubric after the definition finding. 7 gold clauses were later found stored abridged and one was a splice of two unrelated clauses; all restored from source. 3 synthetic documents are kept for pipeline smoke tests and never scored |
+| 1. Evaluation dataset | Labelled benchmark | **Done, and rebuilt.** 53 real clauses plus 28 held-out clauses from a document used nowhere else. After the definition finding, Claude, an AI model, re-derived the 53 labels from a written rubric and I reviewed them. The 28 were labelled separately by me and by Claude. No second person has labelled either set. 7 gold clauses were later found stored abridged and one was a splice of two unrelated clauses; all restored from source. 3 synthetic documents are kept for pipeline smoke tests and never scored |
 | 2. Prompt engineering | Versioned prompts, compared systematically | **Done, and redone.** v1 to v3 compared on leaked data, so those numbers were void. v4 rejected. v5 rewrote the classification rubric after the harm-vs-typicality finding. v6, in use, adds an output length cap. See `docs/01`, `docs/09` |
 | 3. Model benchmarking | Compare models on quality, latency, cost | **Done, and redone.** The original 3-model Groq comparison used a denominator that hid failures. Replaced by a 7-model comparison across 4 vendors with confidence intervals, coverage, per-class recall and measured cost. See `docs/05` |
 | 4. Retrieval and chunking | Build and optimise RAG | **Done, and remeasured.** Recall@k now measured against a golden set rather than judged by eye. Chunking compared against recursive and semantic baselines, not just naive slicing. See `docs/04`, `docs/08` |
-| 5. Custom MCP server | Clause retrieval as an MCP tool | **Partly done.** `src/agents/clause_search_server.py` exists and was verified once with an in-process client. It has never been run as a real process end to end, and the graph does not call it in the deployed path |
+| 5. Custom MCP server | Clause retrieval as an MCP tool | **Partly done.** `src/agents/clause_search_server.py` exists, and the graph calls it in process on every run, including in the deployed app. It has never been run as a separate process |
 | 6. Multi-agent workflow | Planner → Retriever → Reviewer → Calculator → Report | **Done.** `src/agents/graph.py`. The Reviewer runs before the Calculator because of a real bug; see the journal. The Reviewer selects the best of k retrieved candidates rather than approving the first. Per-category calls run concurrently, 77s to 19s |
 | 7. Trust and verification | Every claim traces to a source clause | **Was claimed done, was not, now is.** `guardrails.py` validates structure, not faithfulness. E3 now measures whether the reason written for a clause follows from that clause: 47 of 53 grounded, judged cross-vendor. See `docs/10` |
 | 8. Deployment | FastAPI, Streamlit, Docker | **Done.** Live at clauseguard-ai.streamlit.app. Classifier on `gemini-3.6-flash`, Reviewer on `gpt-oss-120b`, each falling back to the other's model |
@@ -82,7 +82,7 @@ chunking ranking would most likely change.
    frozen, so no prompt change can be validated right now. Two candidate prompt rules from `docs/10`
    are written down and deliberately not applied for this reason. Everything below is blocked
    behind this.
-2. **The MCP server run as a real process**, and called from the graph. It is the difference
+2. **The MCP server run as a separate process.** The graph calls it in process today. It is the difference
    between having a tool and having an agent.
 3. **A Terms of Service golden set**, so the retrieval and chunking claims extend past leases.
 4. **E4 and E5**, answer relevancy and the RAG triad.

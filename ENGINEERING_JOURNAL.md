@@ -177,13 +177,13 @@ Real decisions made while building ClauseGuard — what happened, what the numbe
 
 ---
 
-## Entry 20 — Two annotators, and the definition the project was arguing with itself about
+## Entry 20 — Two annotators, one of them an AI, and the definition the project was arguing with itself about
 
-- Built a held-out set: 28 clauses from a Boston Housing Authority lease used nowhere else. Two annotators labelled independently and blind.
+- Built a held-out set: 28 clauses from a Boston Housing Authority lease used nowhere else. I labelled it, and Claude, an AI model, labelled it separately. Neither of us saw the other's labels first.
 - **Agreement 15 of 28. Cohen's kappa 0.32.**
-- Ten of the thirteen disagreements ran one direction. I label on **harm**; prompt v2 classified on **typicality**. Nobody had written down which the project meant, and both rubrics agree on most clauses, so aggregate accuracy could never have shown it.
+- Ten of the thirteen disagreements ran one direction. I label on **harm**; prompt v2 classified on **typicality**, and Claude was given prompt v2's definitions. So part of the gap came from the instructions. It does not show that two people would disagree, because no second person has labelled this set. Nobody had written down which the project meant, and both rubrics agree on most clauses, so aggregate accuracy could never have shown it.
 - This explained the six clauses no prompt could fix. Four model families all called `pa XLIV` and `spotify liability_cap` neutral and all disagreed with my gold set. They were correctly applying a definition my labels did not use.
-- Decision: harm wins, because the user has not read the document and does not know what typical looks like. Wrote `docs/06_annotation_guidelines.md`, nine standing decisions, and re-derived both gold sets from it.
+- Decision: harm wins, because the user has not read the document and does not know what typical looks like. Wrote `docs/06_annotation_guidelines.md`, nine standing decisions, and re-derived both gold sets from it. Claude applied the rubric to the 53-clause set and I reviewed it. The 28 held-out answers were settled between my labels and Claude's.
 - Takeaway: an annotation rubric is not documentation. It is the definition, and without it two artifacts can disagree for months in silence.
 
 ---

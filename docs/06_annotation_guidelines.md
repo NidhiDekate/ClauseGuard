@@ -1,13 +1,13 @@
 # Annotation guidelines for clause labelling
 
-Written Aug 25, 2026, after two annotators labelled a 28-clause held-out set independently and
-agreed on 15 of 28, Cohen's kappa 0.32.
+Written Aug 25, 2026, after I labelled a 28-clause held-out set, and Claude, an AI model, labelled
+the same 28 separately. We agreed on 15 of 28, Cohen's kappa 0.32.
 
-The disagreement was not carelessness. One annotator was labelling on **harm**, the prompt was
-classifying on **typicality**, and nobody had written down which one the project meant. This
-document is that decision, made once, in writing, so it stops being made per clause.
+I was labelling on **harm**. Claude was given the definitions from prompt v2, which classified on
+**typicality**. So part of the gap came from the instructions, and it does not show that two people
+would disagree. Nobody had written down which one the project meant. This document is that decision, made once, in writing, so it stops being made per clause.
 
-The threshold, the decision test and the reciprocity rule below come from the annotator's own
+The threshold, the decision test and the reciprocity rule below come from my own
 judgment about renting, tested against real cases, not from the assistant that drafted the rest.
 That provenance matters: a rubric nobody can defend in their own words is not a rubric.
 
@@ -78,7 +78,7 @@ concerning not because it hurts, but because it could change the answer.
 
 This replaces an earlier and vaguer rule about "restrictions on ordinary use", which would have
 fired on things like a rule against pools over eighteen inches. That rule was wrong and this one
-came from the annotator, not from the model.
+came from me, not from the model.
 
 ### The proportionality test
 
@@ -115,8 +115,8 @@ example to policies that are "reasonable" or "not inconsistent with this lease",
 person a right to read them.
 Resolves: `bha_8_n` and `bha_16` are **both neutral**. Section 16 requires the policies to be
 available for review on request and consistent with the lease, and 8(N) is bounded to reasonable
-policies. An earlier draft made both concerning on the unbounded version of this rule; the
-annotator caught the availability guarantee and the rule was narrowed. The inconsistency this
+policies. An earlier draft made both concerning on the unbounded version of this rule. I
+caught the availability guarantee and the rule was narrowed. The inconsistency this
 rubric exists to fix is that they were originally split, not which way they resolve.
 
 **2. Limitations of liability: concerning.**
@@ -191,7 +191,8 @@ Those are the clauses a second annotator should be given first.
    annotator's file.
 2. Never label with model output visible. If a clause has already been seen in a model report,
    it is contaminated and must be recorded as such rather than quietly reused.
-3. Two annotators label independently, and the second commits without reading the first.
+3. Two annotators label independently, and the second commits without reading the first. Write down
+   whether each one is a person or an AI model, and what instructions each was given.
 4. Report agreement and Cohen's kappa before reporting any model score.
 5. Adjudicate disagreements against this document. If a disagreement cannot be settled by any
    rule here, that is a gap in the rubric: add the rule, then apply it to both sets.
