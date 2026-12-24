@@ -96,7 +96,5 @@ chunking ranking would most likely change.
   category names where the query split and the wrong half dominated the embedding.
 - The evaluation discards the reasoning-token split that OpenRouter reports, which is why one
   hypothesis in `docs/09` is unverifiable.
-- `src/prompts/classify_clause.py` still duplicates the fallback logic instead of using the shared
-  `src/llm.py`.
 - Nothing is measured from live traffic. Running the faithfulness judge on a sample of production
   explanations on a schedule is the smallest real step from tracing to observability.
