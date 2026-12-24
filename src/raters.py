@@ -40,18 +40,25 @@ WORKERS = 6  # same as MAX_CONCURRENT_CALLS in src/agents/graph.py
 TOKENS_PER_PARAGRAPH = 600
 MOST_OUTPUT_TOKENS = 60_000
 
+# way A pays for one call per paragraph, so a very long lease has to stop somewhere.
+MOST_PARAGRAPHS_WAY_A = 150
+
+
+class TooManyParagraphs(ValueError):
+    """The message is written for the person who uploaded the lease."""
+
 
 class Rating(NamedTuple):
     id: str
     text: str
     label: str | None = None   # None means not checked
     harm: str | None = None    # only when concerning
-    topic: str | None = None
+    topics: tuple = ()         # one or more of TOPICS, or only OTHER
     reason: str | None = None
 
     @property
     def complete(self):
-        return bool(self.label and self.reason and self.topic and (self.harm or self.label != "concerning"))
+        return bool(self.label and self.reason and self.topics and (self.harm or self.label != "concerning"))
 
 
 class Result(NamedTuple):
@@ -79,6 +86,12 @@ def _lead_in(parent):
     return "\n\n".join(blocks if len(blocks) <= 2 else [blocks[0], blocks[-1]])
 
 
+def _plain(text):
+    """Lease text with no tags in it. Otherwise a lease that contains </paragraph>
+    could end its own paragraph and start one we never asked for."""
+    return text.replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _as_input(group, by_id):
     asked = {p.id for p in group}
     parts = []
@@ -86,8 +99,8 @@ def _as_input(group, by_id):
         parent = _parent_id(p.id)
         # not every lease has one, and no need to repeat it when it is in this call too
         if parent in by_id and parent not in asked:
-            parts.append(f"<context>{_lead_in(by_id[parent])}</context>")
-        parts.append(f'<paragraph id="{p.id}">\n{p.text}\n</paragraph>')
+            parts.append(f"<context>{_plain(_lead_in(by_id[parent]))}</context>")
+        parts.append(f'<paragraph id="{p.id}">\n{_plain(p.text)}\n</paragraph>')
     return "\n\n".join(parts)
 
 
@@ -140,6 +153,18 @@ def _word(row, name, allowed):
     return value if value in allowed else None
 
 
+def _in_list_order(names):
+    """Each topic once. "other" only when nothing else fits."""
+    return tuple(t for t in TOPICS if t in names) or tuple(t for t in (OTHER,) if t in names)
+
+
+def _topics(row):
+    """The valid ones. A name that is not in the list is ignored."""
+    value = row.get("topics")
+    value = value if isinstance(value, list) else [value]
+    return _in_list_order({v.strip().lower() for v in value if isinstance(v, str)})
+
+
 def _as_rating(paragraph, row):
     """None when the row has no usable label. Other gaps stay visible as None."""
     label = _word(row, "label", LABELS)
@@ -149,15 +174,35 @@ def _as_rating(paragraph, row):
     return Rating(
         paragraph.id, paragraph.text, label,
         harm=_word(row, "harm", HARMS) if label == "concerning" else None,
-        topic=_word(row, "topic", (*TOPICS, OTHER)),
+        topics=_topics(row),
         reason=reason.strip() or None if isinstance(reason, str) else None)
 
 
 def _worst(ratings):
     """The one to keep when a paragraph has more than one rating. The label decides
-    first, so a second answer can never talk a concern away."""
-    return min(ratings, key=lambda r: (
+    first, so a second answer can never talk a concern away. The topics of all of
+    them count, so a topic that was found is not lost with the rating that named it."""
+    worst = min(ratings, key=lambda r: (
         LABELS.index(r.label), not r.complete, HARMS.index(r.harm) if r.harm else len(HARMS)))
+    return worst._replace(topics=_in_list_order({t for r in ratings for t in r.topics}))
+
+
+# ---------- what the report needs ----------
+
+def concerning_worst_first(ratings):
+    """The concerning ones, by HARMS and then in lease order. One that still has no
+    usable harm or topic after the second try comes last, but it is always there."""
+    def rank(r):
+        return HARMS.index(r.harm) if r.harm and r.topics else len(HARMS)
+
+    return sorted((r for r in ratings if r.label == "concerning"), key=rank)
+
+
+def topics_not_found(ratings):
+    """The topics that no paragraph has. When some paragraphs were not checked, the
+    report must say so next to this list, because the topic could be in one of them."""
+    found = {topic for r in ratings for topic in r.topics}
+    return [topic for topic in TOPICS if topic not in found]
 
 
 # ---------- all of it ----------
@@ -171,6 +216,10 @@ def rate_lease(paragraphs, way=None):
     way = way or os.environ.get("CLAUSEGUARD_RATER")
     if way not in ("A", "B"):
         raise ValueError(f"CLAUSEGUARD_RATER must be A or B, not {way!r}")
+    if way == "A" and len(paragraphs) > MOST_PARAGRAPHS_WAY_A:
+        raise TooManyParagraphs(
+            f"This lease has {len(paragraphs)} paragraphs. The most that can be checked one by one "
+            f"is {MOST_PARAGRAPHS_WAY_A}, so nothing was checked.")
 
     by_id = {p.id: p for p in paragraphs}
     found = {p.id: [] for p in paragraphs}
