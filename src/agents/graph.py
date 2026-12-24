@@ -13,7 +13,7 @@ from typing import TypedDict
 from fastmcp import Client
 from langgraph.graph import StateGraph, START, END
 
-from clause_search_server import mcp
+from clause_search_server import document_in_use, mcp
 from calculator import extract_fee_terms, compute_late_fee_exposure
 from reviewer import select_best_clause
 
@@ -102,9 +102,12 @@ def retriever_node(state: ClauseGuardState) -> dict:
     # calls on it, not after
     check_call_budget(state["concern_categories"])
 
-    retrieved = asyncio.run(
-        _search_all_categories(state["document_text"], state["concern_categories"])
-    )
+    # nothing after this node searches the document, so it is forgotten here, and
+    # every caller of the graph gets that. later nodes only need the clauses found.
+    with document_in_use(state["document_text"]):
+        retrieved = asyncio.run(
+            _search_all_categories(state["document_text"], state["concern_categories"])
+        )
     return {"retrieved_clauses": retrieved}
 
 

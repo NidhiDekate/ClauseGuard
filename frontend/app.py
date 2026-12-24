@@ -7,10 +7,14 @@
 
 import os
 import re
+import sys
 from pathlib import Path
 
 import requests
 import streamlit as st
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "src" / "agents"))
+from guardrails import MAX_ANALYSES_PER_VISIT  # noqa: E402
 
 # localhost works for local dev (both running directly on your machine).
 # inside docker, each service is its own container, so this gets overridden
@@ -52,14 +56,25 @@ if "document_text" in st.session_state:
     with st.expander("Preview document"):
         st.text(st.session_state["document_text"][:1000] + "...")
 
+    used = st.session_state.get("analyses_started", 0)
     if st.button("Analyze", type="primary"):
+        if used >= MAX_ANALYSES_PER_VISIT:
+            st.error(f"You have used your {MAX_ANALYSES_PER_VISIT} checks for this visit.")
+            st.stop()
+
+        st.session_state["analyses_started"] = used + 1
         with st.spinner("Analyzing document..."):
             response = requests.post(
                 API_URL,
                 json={"document_text": st.session_state["document_text"], "document_type": "lease"},
             )
 
-        if response.status_code != 200:
+        if response.status_code in (400, 429):
+            st.session_state["analyses_started"] = used  # refused, so it never started
+
+        if response.status_code == 429:
+            st.error(response.json()["detail"])
+        elif response.status_code != 200:
             st.error(f"Something went wrong: {response.json().get('detail', 'unknown error')}")
         else:
             report = response.json()["decision_report"]

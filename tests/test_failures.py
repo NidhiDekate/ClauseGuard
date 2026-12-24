@@ -29,6 +29,7 @@ sys.path.append(str(ROOT / "src"))
 sys.path.append(str(ROOT / "src" / "agents"))
 
 import graph  # noqa: E402
+import guardrails  # noqa: E402
 import llm  # noqa: E402
 import logging_db  # noqa: E402
 
@@ -86,6 +87,7 @@ def models(monkeypatch):
     monkeypatch.setattr(ChatOpenAI, "invoke", invoke_on("openrouter"))
     monkeypatch.setattr(graph, "_search_all_categories", one_clause_per_category)
     monkeypatch.setattr(logging_db, "log_request", lambda *args, **kwargs: None)
+    monkeypatch.setattr(guardrails, "_runs", {"day": None, "started": 0})  # a new day for every test
     monkeypatch.chdir(ROOT)
     llm.reset_circuit_breaker()
     yield fake

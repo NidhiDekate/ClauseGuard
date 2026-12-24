@@ -4,6 +4,13 @@
 # graph.py, not meant to run standalone as the main thing, but has a quick
 # test at the bottom.
 
+import threading
+from datetime import datetime, timezone
+
+# how much the app may be used. both numbers live here and nowhere else.
+MAX_ANALYSES_PER_VISIT = 5   # one visitor session
+MAX_ANALYSES_PER_DAY = 25    # everyone together, starts again at midnight UTC
+
 MAX_DOCUMENT_CHARS = 50_000  # roughly 15-20 dense pages - past this, needs real pagination, not supported yet
 MIN_DOCUMENT_CHARS = 50  # basically empty, nothing worth analyzing
 
@@ -21,6 +28,35 @@ class DocumentValidationError(Exception):
 
 class CallBudgetError(Exception):
     pass
+
+
+class UsageLimitError(Exception):
+    pass
+
+
+# in memory only, so a restart sets it back to 0. one count per process, which is
+# the whole app as long as it runs as one process.
+_runs = {"day": None, "started": 0}
+_runs_lock = threading.Lock()
+
+
+def start_analysis(used_this_visit=0):
+    """Count one run, or raise UsageLimitError if it may not start.
+
+    Call it right before the run. A run that fails later still counts, because
+    its model calls were already made.
+    """
+    if used_this_visit >= MAX_ANALYSES_PER_VISIT:
+        raise UsageLimitError(f"You have used your {MAX_ANALYSES_PER_VISIT} checks for this visit.")
+
+    # checking and adding must be one step, or two people could both take the last run.
+    with _runs_lock:
+        today = datetime.now(timezone.utc).date()
+        if _runs["day"] != today:
+            _runs.update(day=today, started=0)
+        if _runs["started"] >= MAX_ANALYSES_PER_DAY:
+            raise UsageLimitError("ClauseGuard has reached its limit for now. Please try again tomorrow.")
+        _runs["started"] += 1
 
 
 def validate_document(text):

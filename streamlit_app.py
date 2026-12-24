@@ -54,7 +54,8 @@ except Exception:
     def reset_circuit_breaker():
         pass
     FALLBACKS = []
-from guardrails import validate_document, DocumentValidationError, CallBudgetError
+from guardrails import (validate_document, start_analysis, DocumentValidationError,
+                        CallBudgetError, UsageLimitError)
 from logging_db import log_request
 
 SAMPLE_DOCS = {
@@ -124,14 +125,23 @@ document = (document_name, document_text)
 if "saved" in st.session_state and st.session_state.saved["document"] != document:
     del st.session_state.saved
 
-if st.button("Analyze", type="primary", disabled=not has_document):
-    st.session_state.pop("saved", None)
+
+def start_run():
+    """Count this run and return True, or show why it cannot start."""
+    used = st.session_state.get("analyses_started", 0)
     try:
         validate_document(document_text)
-    except DocumentValidationError as e:
+        start_analysis(used)
+    except (DocumentValidationError, UsageLimitError) as e:
         st.error(str(e))
-        st.stop()
+        return False
+    st.session_state.analyses_started = used + 1
+    return True
 
+
+# over a limit, a report that is already on screen stays there.
+if st.button("Analyze", type="primary", disabled=not has_document) and start_run():
+    st.session_state.pop("saved", None)
     with st.spinner("Checking your lease. This can take about a minute."):
         start = time.monotonic()
         reset_circuit_breaker()

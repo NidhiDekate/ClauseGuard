@@ -15,7 +15,8 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from graph import graph
-from guardrails import validate_document, DocumentValidationError, CallBudgetError
+from guardrails import (validate_document, start_analysis, DocumentValidationError,
+                        CallBudgetError, UsageLimitError)
 from logging_db import log_request
 
 app = FastAPI(title="ClauseGuard API")
@@ -32,6 +33,13 @@ def analyze(request: AnalyzeRequest):
         validate_document(request.document_text)
     except DocumentValidationError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+    # the api does not know who is calling, so it only holds the daily limit.
+    # frontend/app.py holds the limit per visit.
+    try:
+        start_analysis()
+    except UsageLimitError as e:
+        raise HTTPException(status_code=429, detail=str(e))
 
     start = time.monotonic()
     try:
