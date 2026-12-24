@@ -1,10 +1,11 @@
 # raters.py
 # Rates every paragraph of a lease, and accounts for every one.
 #
-# Two ways, chosen by CLAUSEGUARD_RATER. Neither is the default, because they tied
-# on the FTC lease and nobody has picked a winner:
+# Three ways, chosen by CLAUSEGUARD_RATER. None is the default, because nobody has
+# picked a winner:
 #   A  one call for each paragraph
 #   B  one call with the whole lease
+#   C  one call for every few paragraphs, in lease order
 #
 # The only difference is how many paragraphs go into one call. The prompt, the
 # model, the reading of the reply and the second try are the same code.
@@ -24,7 +25,7 @@ from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
 
 from lease_topics import OTHER, TOPICS
-from llm import MAX_OUTPUT_TOKENS, in_this_run, invoke_with_fallback
+from llm import in_this_run, invoke_with_fallback
 
 RULES_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "clause_classifier_v7.txt"
 
@@ -32,13 +33,17 @@ RULES_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "c
 HARMS = ("home", "open_cost", "right", "landlord_alone", "fixed_cost")
 LABELS = ("concerning", "neutral", "favorable")  # worst first too
 
+# the only thing that differs between the ways. None is the whole lease.
+PARAGRAPHS_PER_CALL = {"A": 1, "B": None, "C": 5}
+
 WORKERS = 6  # same as MAX_CONCURRENT_CALLS in src/agents/graph.py
 
-# room for the answer, thinking included. on the FTC lease one call for 14
-# paragraphs used up to 4,276 tokens, about 305 each. this is double that. it only
-# stops a runaway: tokens that are not used cost nothing.
-TOKENS_PER_PARAGRAPH = 600
-MOST_OUTPUT_TOKENS = 60_000
+# room for the answer, thinking included. on the FTC lease the longest replies were
+# 2,351 tokens for one paragraph and 9,966 for all 15. this is more than double
+# both. it only stops a runaway: tokens that are not used cost nothing.
+TOKENS_PER_CALL = 4_000
+TOKENS_PER_PARAGRAPH = 1_200
+MOST_OUTPUT_TOKENS = 65_536  # the most that gemini-3.6-flash and gpt-oss-120b allow
 
 # way A pays for one call per paragraph, so a very long lease has to stop somewhere.
 MOST_PARAGRAPHS_WAY_A = 150
@@ -104,10 +109,15 @@ def _as_input(group, by_id):
     return "\n\n".join(parts)
 
 
+def reply_limit(count):
+    """The most tokens a reply about this many paragraphs may use."""
+    return min(TOKENS_PER_CALL + TOKENS_PER_PARAGRAPH * count, MOST_OUTPUT_TOKENS)
+
+
 def _ask(group, by_id):
     """One call. Returns (reply text, None) or (None, error)."""
     prompt = ChatPromptTemplate.from_messages([SystemMessage(load_rules()), ("human", "{paragraphs}")])
-    room = min(MAX_OUTPUT_TOKENS + TOKENS_PER_PARAGRAPH * len(group), MOST_OUTPUT_TOKENS)
+    room = reply_limit(len(group))
     try:
         reply = invoke_with_fallback(
             lambda model: prompt | model.model_copy(update={"max_tokens": room}),
@@ -191,11 +201,9 @@ def _worst(ratings):
 
 def concerning_worst_first(ratings):
     """The concerning ones, by HARMS and then in lease order. One that still has no
-    usable harm or topic after the second try comes last, but it is always there."""
-    def rank(r):
-        return HARMS.index(r.harm) if r.harm and r.topics else len(HARMS)
-
-    return sorted((r for r in ratings if r.label == "concerning"), key=rank)
+    usable harm after the second try comes last, but it is always there."""
+    return sorted((r for r in ratings if r.label == "concerning"),
+                  key=lambda r: HARMS.index(r.harm) if r.harm else len(HARMS))
 
 
 def topics_not_found(ratings):
@@ -207,6 +215,12 @@ def topics_not_found(ratings):
 
 # ---------- all of it ----------
 
+def in_groups(paragraphs, way):
+    """The paragraphs of each call, in lease order."""
+    size = PARAGRAPHS_PER_CALL[way] or max(len(paragraphs), 1)
+    return [paragraphs[i:i + size] for i in range(0, len(paragraphs), size)]
+
+
 def rate_lease(paragraphs, way=None):
     """Rate every paragraph from split_lease(). Returns a Result.
 
@@ -214,8 +228,8 @@ def rate_lease(paragraphs, way=None):
     label at all is "not checked", and one with only a part keeps that part.
     """
     way = way or os.environ.get("CLAUSEGUARD_RATER")
-    if way not in ("A", "B"):
-        raise ValueError(f"CLAUSEGUARD_RATER must be A or B, not {way!r}")
+    if way not in PARAGRAPHS_PER_CALL:
+        raise ValueError(f"CLAUSEGUARD_RATER must be one of {', '.join(PARAGRAPHS_PER_CALL)}, not {way!r}")
     if way == "A" and len(paragraphs) > MOST_PARAGRAPHS_WAY_A:
         raise TooManyParagraphs(
             f"This lease has {len(paragraphs)} paragraphs. The most that can be checked one by one "
@@ -232,7 +246,7 @@ def rate_lease(paragraphs, way=None):
     for _ in range(2):
         if not waiting:
             break
-        groups = [[p] for p in waiting] if way == "A" else [waiting]
+        groups = in_groups(waiting, way)
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
             replies = list(pool.map(in_this_run(lambda group: _ask(group, by_id)), groups))
 

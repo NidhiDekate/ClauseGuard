@@ -34,14 +34,15 @@ def test_what_is_counted(script, model):  # noqa: F811
 
     model.reply = reply
     runs = script.run_all(runs=2)
-    assert [(r["way"], r["run"]) for r in runs] == [("A", 1), ("A", 2), ("B", 1), ("B", 2)]
-    a, b = script.summarise(runs, "A"), script.summarise(runs, "B")
-    assert a["not_checked"] == [["3"], ["3"]] and b["not_checked"] == [[], []]
+    assert [(r["way"], r["run"]) for r in runs] == [(way, n) for way in "ABC" for n in (1, 2)]
+    a, b, c = (script.summarise(runs, way) for way in "ABC")
+    assert a["not_checked"] == [["3"], ["3"]] and b["not_checked"] == c["not_checked"] == [[], []]
     assert a["watched"]["9"] == ["concerning", "concerning"]
-    assert b["concerning"] == [2, 2] and b["harms"]["home"] == [2, 2]
-    assert b["label_changes"] == {} and b["harm_changes"] == {}
-    assert b["not_found"] == [[t for t in TOPICS if t != DEPOSIT]] * 2
-    assert (a["calls"], b["calls"]) == ([16, 16], [1, 1])
+    for s in (b, c):
+        assert s["concerning"] == [2, 2] and s["harms"]["home"] == [2, 2]
+        assert s["label_changes"] == {} and s["harm_changes"] == {}
+        assert s["not_found"] == [[t for t in TOPICS if t != DEPOSIT]] * 2
+    assert (a["calls"], b["calls"], c["calls"]) == ([16, 16], [1, 1], [3, 3])
 
 
 def test_changes_between_runs(script):
@@ -68,3 +69,23 @@ def test_no_backup_model_and_no_tracing(script, model):  # noqa: F811
     model.reply = lambda ids, attempt: ConnectionError("down")
     script.run_all(runs=1)
     assert {c["provider"] for c in model.calls} == {"openrouter"}
+
+
+def test_the_first_results_are_kept(script):
+    first = ROOT / "evaluation" / "reports" / "compare_raters_ftc.json"
+    assert first.exists() and script.REPORT_PATH != first
+
+
+def test_the_amount_held_back_is_for_the_limit_the_call_really_has(script, model, monkeypatch):  # noqa: F811
+    asked = []
+    monkeypatch.setattr(script.raters, "reply_limit", lambda count: asked.append(count) or 5000)
+    script.run_all(runs=1)
+    assert {c["model"].max_tokens for c in model.calls} == {5000}
+    assert sorted(asked) == [1] * 30 + [5] * 6 + [15] * 2, "once for the call, once for the money"
+
+
+def test_the_estimate_covers_every_way_and_is_under_the_stop(script, capsys):
+    assert script.SPEND_LIMIT == 0.95
+    assert 0 < script.estimate() < script.SPEND_LIMIT
+    out = capsys.readouterr().out
+    assert all(line in out for line in ("A: 75 calls", "B: 5 calls", "C: 15 calls"))

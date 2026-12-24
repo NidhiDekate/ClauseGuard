@@ -13,7 +13,7 @@ Treat each paragraph as one clause. Classify every paragraph into exactly one of
 If a paragraph is concerning, also give its harm: what it could do to the person. Use the first one in this list that applies, even if others apply too. If none fits exactly, use the closest.
 
 - home: they could lose their home
-- open_cost: they could owe money with no upper limit
+- open_cost: they could owe a fee, penalty, damage or repair bill with no upper limit. Ordinary rent, and ordinary bills for what they use, do not count
 - right: they give up a right, like notice or going to court
 - landlord_alone: the landlord decides something alone, with no limits
 - fixed_cost: they could owe a fixed amount

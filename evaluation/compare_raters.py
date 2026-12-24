@@ -1,5 +1,5 @@
 # compare_raters.py
-# Batch 3: src/raters.py on the FTC lease, 5 runs of way A and 5 of way B, prompt v7.
+# Batch 3: src/raters.py on the FTC lease, 5 runs of each way (A, B and C), prompt v7.
 #
 # usage, from anywhere:
 #   python evaluation/compare_raters.py          # cost estimate only, no calls
@@ -29,18 +29,21 @@ from langsmith.utils import tracing_is_enabled  # noqa: E402
 from splitter import split_lease  # noqa: E402
 
 LEASE_PATH = ROOT / "data" / "sample_docs" / "ftc_lease_sample.txt"
-REPORT_PATH = ROOT / "evaluation" / "reports" / "compare_raters_ftc.json"
+# the first run is in compare_raters_ftc.json. v7 had another open_cost rule then.
+REPORT_PATH = ROOT / "evaluation" / "reports" / "compare_raters_ftc_2.json"
 WATCHED = ("1", "9")
+WAYS = tuple(raters.PARAGRAPHS_PER_CALL)
 RUNS = 5
 
 # USD per token. OpenRouter's public price list, checked 2026-12-23
 PRICE_IN, PRICE_OUT = 0.75e-6, 3.75e-6
-SPEND_LIMIT = 0.60
+SPEND_LIMIT = 0.95
 
-# output tokens in compare_designs_ftc.json, thinking included, same model and lease:
-# A 56,424 in 75 calls, B 18,915 in 5. v7 also asks for an id, a harm and topics.
-PAST_OUT = {"A": 56_424 / 75, "B": 18_915 / 5}
-EXTRA_OUT_PER_PARAGRAPH = 40
+# output tokens per paragraph in the first run, compare_raters_ftc.json, thinking
+# included. each way rated 15 paragraphs 5 times. C has never run, so it is a guess
+# halfway between the two.
+PAST_OUT = {"A": 85_014 / 75, "B": 37_461 / 75}
+PAST_OUT["C"] = (PAST_OUT["A"] + PAST_OUT["B"]) / 2
 
 money = {"spent": 0.0, "reserved": 0.0}
 _lock = threading.Lock()
@@ -64,7 +67,7 @@ def recorded_invoke(build_chain, payload, **kwargs):
     Nothing is sent if the longest possible reply could pass the limit."""
     text = payload["paragraphs"]
     ids = re.findall(r'<paragraph id="(.*?)">', text)
-    room = min(raters.MAX_OUTPUT_TOKENS + raters.TOKENS_PER_PARAGRAPH * len(ids), raters.MOST_OUTPUT_TOKENS)
+    room = raters.reply_limit(len(ids))
     # chars / 3 overstates English input tokens, so this is a ceiling
     ceiling = (len(raters.load_rules()) + len(text)) / 3 * PRICE_IN + room * PRICE_OUT
     record = {"ids": ids, "error": None, "reply": None, "input_tokens": 0, "output_tokens": 0,
@@ -127,11 +130,11 @@ def one_run(way, number, paragraphs):
 
 
 def run_all(runs=RUNS):
-    """A and B side by side, each one run at a time: at most 7 calls at once, and no
-    run waits for another run of its own way."""
+    """All ways side by side, each one run at a time. On the FTC lease that is at most
+    10 calls at once: 6 of A, 1 of B, 3 of C."""
     paragraphs = split_lease(LEASE_PATH.read_text(encoding="utf-8"))
-    with ThreadPoolExecutor(max_workers=2) as lanes:
-        done = lanes.map(lambda way: [one_run(way, n, paragraphs) for n in range(1, runs + 1)], "AB")
+    with ThreadPoolExecutor(max_workers=len(WAYS)) as lanes:
+        done = lanes.map(lambda way: [one_run(way, n, paragraphs) for n in range(1, runs + 1)], WAYS)
         return [run for lane in done for run in lane]
 
 
@@ -178,9 +181,10 @@ def estimate():
     paragraphs = split_lease(LEASE_PATH.read_text(encoding="utf-8"))
     by_id = {p.id: p for p in paragraphs}
     total = 0
-    for way, groups in (("A", [[p] for p in paragraphs]), ("B", [paragraphs])):
+    for way in WAYS:
+        groups = raters.in_groups(paragraphs, way)
         sent = sum(len(raters.load_rules()) + len(raters._as_input(g, by_id)) for g in groups) / 4
-        out = len(groups) * PAST_OUT[way] + len(paragraphs) * EXTRA_OUT_PER_PARAGRAPH
+        out = len(paragraphs) * PAST_OUT[way]
         cost = RUNS * (sent * PRICE_IN + out * PRICE_OUT)
         total += cost
         print(f"  {way}: {RUNS * len(groups)} calls, ${cost:.3f}")
@@ -210,10 +214,10 @@ def main():
         "lease": str(LEASE_PATH.relative_to(ROOT)), "prompt": raters.RULES_PATH.name,
         "system_prompt": raters.load_rules(), "estimated_cost_usd": round(expected, 4),
         "price_usd_per_million": {"input": PRICE_IN * 1e6, "output": PRICE_OUT * 1e6},
-        "notes": ["A and B ran at the same time, each one run at a time.",
-                  f"A sends {raters.WORKERS} calls at a time. seconds is real waiting time.",
+        "notes": ["All ways ran at the same time, each one run at a time.",
+                  f"One run sends at most {raters.WORKERS} calls at a time. seconds is real waiting time.",
                   "A paragraph with no complete rating was asked once more, as in the app."],
-        "summary": {way: summarise(runs, way) for way in "AB"}, "runs": runs,
+        "summary": {way: summarise(runs, way) for way in WAYS}, "runs": runs,
     }
     REPORT_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"saved to {REPORT_PATH.relative_to(ROOT)}, total ${sum(r['cost_usd'] for r in runs):.4f}")
