@@ -315,7 +315,7 @@ def test_changing_the_file_or_text_clears_the_report(models, downloads):  # noqa
 def test_a_failed_second_run_does_not_leave_the_old_report(models, monkeypatch):  # noqa: F811
     app = analyze()
 
-    def too_many(paragraphs, way):
+    def too_many(paragraphs, way, **kwargs):
         raise raters.TooManyParagraphs("Too many paragraphs.")
 
     monkeypatch.setattr(raters, "rate_lease", too_many)

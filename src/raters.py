@@ -17,7 +17,7 @@
 import json
 import os
 import re
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import NamedTuple
 
@@ -25,7 +25,7 @@ from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
 
 from lease_topics import OTHER, TOPICS
-from llm import in_this_run, invoke_with_fallback
+from llm import SlowBackup, in_this_run, invoke_with_fallback
 
 RULES_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "clause_classifier_v7.txt"
 
@@ -37,6 +37,10 @@ LABELS = ("concerning", "neutral", "favorable")  # worst first too
 PARAGRAPHS_PER_CALL = {"A": 1, "B": None, "C": 5}
 
 WORKERS = 6  # same as MAX_CONCURRENT_CALLS in src/agents/graph.py
+
+# how long one lease may take once the backup model is used, counted from the start.
+# streamlit_app.py tells the visitor "3 minutes". a run on Gemini is never stopped.
+BACKUP_SECONDS = 180
 
 # room for the answer, thinking included. on the FTC lease the longest replies were
 # 2,351 tokens for one paragraph and 9,966 for all 15. this is more than double
@@ -114,14 +118,14 @@ def reply_limit(count):
     return min(TOKENS_PER_CALL + TOKENS_PER_PARAGRAPH * count, MOST_OUTPUT_TOKENS)
 
 
-def _ask(group, by_id):
+def _ask(group, by_id, slow_backup):
     """One call. Returns (reply text, None) or (None, error)."""
     prompt = ChatPromptTemplate.from_messages([SystemMessage(load_rules()), ("human", "{paragraphs}")])
     room = reply_limit(len(group))
     try:
         reply = invoke_with_fallback(
             lambda model: prompt | model.model_copy(update={"max_tokens": room}),
-            {"paragraphs": _as_input(group, by_id)}, label="rater")
+            {"paragraphs": _as_input(group, by_id)}, label="rater", slow_backup=slow_backup)
         return str(reply.text), None
     except Exception as e:
         # any failure costs this call, never the paragraphs in it.
@@ -221,11 +225,27 @@ def in_groups(paragraphs, way):
     return [paragraphs[i:i + size] for i in range(0, len(paragraphs), size)]
 
 
-def rate_lease(paragraphs, way=None):
+def _wait_for(calls, slow_backup, on_wait):
+    """Until every call is done. Runs on_wait once, on this thread, as soon as the
+    backup model has to wait. Returns what is left to tell: on_wait or None."""
+    if on_wait is None:
+        return None
+    for done in as_completed([*calls, slow_backup.first_wait]):
+        if done is slow_backup.first_wait:
+            on_wait()
+            return None
+        if all(call.done() for call in calls):
+            return on_wait
+
+
+def rate_lease(paragraphs, way=None, on_wait=None):
     """Rate every paragraph from split_lease(). Returns a Result.
 
     Paragraphs with no complete rating are asked once more. After that, one with no
     label at all is "not checked", and one with only a part keeps that part.
+
+    on_wait() is called once if the backup model has to wait for its rate limit, on
+    the thread that called this, because Streamlit only shows what that one writes.
     """
     way = way or os.environ.get("CLAUSEGUARD_RATER")
     if way not in PARAGRAPHS_PER_CALL:
@@ -238,6 +258,7 @@ def rate_lease(paragraphs, way=None):
     by_id = {p.id: p for p in paragraphs}
     found = {p.id: [] for p in paragraphs}
     problems = []
+    slow_backup = SlowBackup(BACKUP_SECONDS)
 
     def problem(kind, ids, detail=None):
         problems.append({"kind": kind, "ids": ids, "detail": detail})
@@ -248,7 +269,10 @@ def rate_lease(paragraphs, way=None):
             break
         groups = in_groups(waiting, way)
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-            replies = list(pool.map(in_this_run(lambda group: _ask(group, by_id)), groups))
+            ask = in_this_run(lambda group: _ask(group, by_id, slow_backup))
+            calls = [pool.submit(ask, group) for group in groups]
+            on_wait = _wait_for(calls, slow_backup, on_wait)
+            replies = [call.result() for call in calls]
 
         for group, (reply, error) in zip(groups, replies):
             ids = [p.id for p in group]

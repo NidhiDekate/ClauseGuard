@@ -14,7 +14,7 @@ import html
 import re
 import sys
 import time
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -143,13 +143,19 @@ def start_run():
 # over a limit, a report that is already on screen stays there.
 if st.button("Analyze", type="primary", disabled=not has_document) and start_run():
     st.session_state.pop("saved", None)
-    with st.spinner("Checking your lease. This can take about a minute."):
+    with ExitStack() as spinner:
+        spinner.enter_context(st.spinner("Checking your lease. This can take about a minute."))
+
+        def say_it_is_slower():
+            spinner.pop_all().close()  # "about a minute" is no longer true
+            spinner.enter_context(st.spinner("The backup model is slower. This can take up to 3 minutes."))
+
         start = time.monotonic()
         try:
             with fallback_run() as fallbacks:
                 # what went wrong with a rating is printed there, for the server log only:
                 # the raw error can hold account details
-                ratings = rate_lease(split_lease(document_text), WAY).ratings
+                ratings = rate_lease(split_lease(document_text), WAY, on_wait=say_it_is_slower).ratings
         except TooManyParagraphs as e:
             st.error(str(e))
             st.stop()

@@ -141,7 +141,7 @@ def test_over_the_daily_limit_makes_no_model_calls(models):  # noqa: F811
 
 
 def test_a_run_that_fails_still_counts(models, monkeypatch):  # noqa: F811
-    def refuse(paragraphs, way):
+    def refuse(paragraphs, way, **kwargs):
         raise raters.TooManyParagraphs("too many")
 
     monkeypatch.setattr(raters, "rate_lease", refuse)
