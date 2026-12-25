@@ -83,8 +83,10 @@ def assert_money_is_escaped(app):
 
 
 def analyze_text(text):
+    """Some of these texts are too odd to look like a lease, so tick the box if it is there."""
     app = choose(open_app(), "Paste text")
-    return click(app.text_area[0].set_value(text).run(), "Analyze")
+    app = click(app.text_area[0].set_value(text).run(), "Analyze")
+    return click(app.checkbox[0].check().run(), "Analyze") if app.checkbox else app
 
 
 def test_money_and_markdown_show_as_plain_text(models):  # noqa: F811

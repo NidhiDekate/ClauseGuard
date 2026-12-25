@@ -22,6 +22,7 @@ LABEL_WORDS = {"concerning": "Concerning", "neutral": "Neutral", "favorable": "F
 
 CONCERNING_MEANS = ("means the paragraph could cost you money, your home, or a right you would want to keep. "
                     "A common term can still be concerning.")
+MAY_NOT_BE_A_LEASE = "This may not be a lease, so these results may be wrong."
 MAP_LINE = "One box per paragraph, in lease order"
 FROM_THE_LEASE = "From the lease"
 
@@ -49,6 +50,7 @@ class Report(NamedTuple):
     rest_line: str
     not_found: list    # topics
     notices: list
+    top_line: str      # shown above everything else, or empty
 
 
 def _no_numbers(ratings):
@@ -107,13 +109,14 @@ def _headline(ratings, concerning, read):
     return f"{start}. {concerning} {'is' if concerning == 1 else 'are'} concerning."
 
 
-def _notices(ratings, not_checked, not_found, used_backup):
+def _notices(ratings, not_checked, not_found, used_backup, checked_anyway):
     out = []
     if used_backup:
         out.append(Notice("warning", "One of the AI models was not available, so a backup model did its work.",
                           "Results may differ from a normal run."))
-    # a paragraph that was not checked could be the one that shows it is a lease
-    if not not_checked and len(topics_not_found(ratings)) == len(TOPICS):
+    # a paragraph that was not checked could be the one that shows it is a lease.
+    # with checked_anyway, the line at the top already says this
+    if not checked_anyway and not not_checked and len(topics_not_found(ratings)) == len(TOPICS):
         out.append(Notice("warning", "This document may not be a lease.",
                           "We did not find any of the usual lease topics, and ClauseGuard only checks leases."))
     if len(not_checked) == len(ratings):
@@ -137,8 +140,11 @@ def _notices(ratings, not_checked, not_found, used_backup):
     return out
 
 
-def build_report(ratings, lease_text, used_backup=False):
-    """Everything the screen and the PDF show, from the ratings of rate_lease()."""
+def build_report(ratings, lease_text, used_backup=False, checked_anyway=False):
+    """Everything the screen and the PDF show, from the ratings of rate_lease().
+
+    checked_anyway: the text did not look like a lease, and the visitor said it is one.
+    """
     not_checked = [r for r in ratings if r.label is None]
     concerning = concerning_worst_first(ratings)
     # which topics a paragraph gets changes between runs, so the lease's own words
@@ -157,4 +163,5 @@ def build_report(ratings, lease_text, used_backup=False):
         rest=[r for r in ratings if r.label not in (None, "concerning")],
         rest_line=REST_LINE + ("" if _no_numbers(ratings) else NUMBERS_LINE),
         not_found=not_found,
-        notices=_notices(ratings, not_checked, not_found, used_backup))
+        notices=_notices(ratings, not_checked, not_found, used_backup, checked_anyway),
+        top_line=MAY_NOT_BE_A_LEASE if checked_anyway else "")

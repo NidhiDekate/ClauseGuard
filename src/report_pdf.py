@@ -149,6 +149,23 @@ def _draw(name, date, elapsed, report, pages, total):
         if pdf.get_y() + h > pdf.h - BOTTOM:
             pdf.add_page()
 
+    def note(kind, head, body=""):
+        # measured all in bold, which is never too short
+        h = height(f"{head} {body}", 10, 4.7, w=width - 9, bold=True) + 5
+        make_room(h)
+        y = pdf.get_y()
+        box(MARGIN, y, width, h, PANEL if kind == "info" else COLORS[None][1])
+        pdf.set_left_margin(MARGIN + 4.5)
+        pdf.set_right_margin(MARGIN + 4.5)
+        pdf.set_xy(MARGIN + 4.5, y + 2.5)
+        font(10, True)
+        pdf.write(4.7, f"{head} ")
+        font(10)
+        pdf.write(4.7, body)
+        pdf.set_left_margin(MARGIN)
+        pdf.set_right_margin(MARGIN)
+        pdf.set_y(y + h + 2)
+
     # ---------- page 1: the whole report at a glance
 
     about = f"{name}   |   {date}   |   Analyzed in {elapsed:.1f}s"
@@ -162,6 +179,9 @@ def _draw(name, date, elapsed, report, pages, total):
     text(about, 11, 5, color=SKY)
 
     pdf.set_y(42 + about_h)
+    if report.top_line:
+        note("warning", report.top_line)
+        pdf.ln(2)
     text(report.headline, 17, 7.6, True)
     pdf.ln(3)
 
@@ -214,21 +234,7 @@ def _draw(name, date, elapsed, report, pages, total):
         pdf.ln(4)
 
     for kind, head, body in report.notices + ([UNPRINTABLE] if boxes else []):
-        # measured all in bold, which is never too short
-        h = height(f"{head} {body}", 10, 4.7, w=width - 9, bold=True) + 5
-        make_room(h)
-        y = pdf.get_y()
-        box(MARGIN, y, width, h, PANEL if kind == "info" else COLORS[None][1])
-        pdf.set_left_margin(MARGIN + 4.5)
-        pdf.set_right_margin(MARGIN + 4.5)
-        pdf.set_xy(MARGIN + 4.5, y + 2.5)
-        font(10, True)
-        pdf.write(4.7, f"{head} ")
-        font(10)
-        pdf.write(4.7, body)
-        pdf.set_left_margin(MARGIN)
-        pdf.set_right_margin(MARGIN)
-        pdf.set_y(y + h + 2)
+        note(kind, head, body)
 
     # ---------- the paragraphs
 

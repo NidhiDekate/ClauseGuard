@@ -1,0 +1,254 @@
+# Text that does not look like a lease is stopped before it costs anything, and
+# the visitor can still say that it is one.
+#
+# Models are faked, see test_failures.py. No network, no cost.
+# Run: python -m pytest tests/test_not_a_lease.py
+
+import pytest
+
+from test_export import downloads, pdf_text  # noqa: F401
+from test_failures import FTC, ROOT, analyze, assert_full_report, click, map_of, models, page_text  # noqa: F401
+from test_screen import choose, open_app, upload
+
+import guardrails
+from splitter import split_lease
+
+PA = (ROOT / "data/sample_docs/pa_lease_sample.txt").read_text(encoding="utf-8")
+MOVIE_TERMS = """STREAMBOX TERMS AND CONDITIONS
+1. RENTALS. When you rent a movie you have 48 hours to finish it. Renting a movie does not mean you own it.
+2. PAYMENT. We charge your card when you rent. Rent is not refunded once the movie has started.
+3. CHANGES. We may change these terms at any time. By using the service you accept the current terms.
+"""
+OTHER_TERMS = MOVIE_TERMS.replace("STREAMBOX", "FILMHUT")
+LESSOR_LEASE = """AGREEMENT
+1. PARTIES. The Lessor gives the use of the house at 12 Example Road to the Lessee for one year.
+2. RENT. The Lessee pays the Lessor $900 on the first day of each month.
+"""
+ONE_CLAUSE = "Tenant shall pay a late fee of $50 if the rent is not received by the fifth day of the month."
+
+NOT_A_LEASE = "This does not look like a lease. ClauseGuard only checks leases."
+TICK = "This is a lease. Check it anyway."
+MAY_BE_WRONG = "This may not be a lease, so these results may be wrong."
+VISIT_MESSAGE = "You have used your 5 checks for this visit."
+
+
+def paste(text, app=None):
+    app = app or choose(open_app(), "Paste text")
+    return app.text_area[0].set_value(text).run()
+
+
+def errors(app):
+    return [e.value for e in app.error]
+
+
+def ticks(app):
+    """[(label, ticked)] of every checkbox on the screen."""
+    return [(c.label, c.value) for c in app.checkbox]
+
+
+def tick(app):
+    return app.checkbox[0].check().run()
+
+
+def assert_blocked(app, models):  # noqa: F811
+    assert not app.exception
+    assert errors(app) == [NOT_A_LEASE]
+    assert ticks(app) == [(TICK, False)]
+    assert not map_of(app) and models.calls == []
+    assert guardrails._runs["started"] == 0
+    assert "analyses_started" not in app.session_state
+
+
+def assert_normal(app, lease):
+    assert_full_report(app, lease)
+    assert errors(app) == [] and ticks(app) == []
+    assert MAY_BE_WRONG not in page_text(app)
+
+
+# --- which words count ---
+
+GROUPS = [
+    ["landlord", "lessor", "Landlords", "LESSORS", "landlord's"],
+    ["tenant", "lessee", "renter", "tenants", "Lessees", "renters"],
+    ["rent", "RENT", "rents"],
+    ["lease", "rental agreement", "tenancy", "leases", "Rental  Agreements", "rental\nagreement", "tenancies"],
+    ["premises", "dwelling", "apartment", "dwellings", "apartments"],
+    ["security deposit", "Security Deposits", "security\n  deposit"],
+    ["evict", "eviction", "evictions"],
+    ["move-in", "move-out", "vacate", "Move-Ins", "move-outs", "move\u2011in", "move\u2013out"],
+    ["sublet", "sublease", "sublets", "subleases"],
+    ["occupant", "occupancy", "occupants", "occupancies"],
+]
+
+
+@pytest.mark.parametrize("group, word", [(n, word) for n, words in enumerate(GROUPS) for word in words])
+def test_every_word_counts_for_its_own_group(group, word):
+    others = [words[0] for n, words in enumerate(GROUPS) if n != group][:2]
+    assert not guardrails.looks_like_a_lease(" / ".join(others))
+    assert guardrails.looks_like_a_lease(" / ".join([*others, word]))
+
+
+def test_there_are_10_groups_and_3_are_needed():
+    assert len(guardrails.LEASE_WORDS) == 10
+    assert guardrails.MIN_LEASE_WORDS == 3
+
+
+@pytest.mark.parametrize("words", GROUPS)
+def test_many_words_of_one_group_count_once(words):
+    assert not guardrails.looks_like_a_lease(" / ".join(words * 3))
+
+
+@pytest.mark.parametrize("word", ["parent", "current", "rental", "renting", "release", "leased", "lieutenants",
+                                  "subtenant", "security", "deposit", "rental car agreement", "premise", "moving"])
+def test_part_of_a_word_does_not_count(word):
+    assert not guardrails.looks_like_a_lease(f"the landlord may evict / {word}")
+
+
+def test_a_word_beside_a_form_blank_counts():
+    assert guardrails.looks_like_a_lease("Landlord_______ Tenant_______ _rent_ $____")
+
+
+# --- the cases on the screen ---
+
+@pytest.mark.parametrize("sample, lease", [("FTC sample lease", FTC), ("PA lease template", PA)], ids=["FTC", "PA"])
+def test_both_samples_run_as_normal(models, downloads, sample, lease):  # noqa: F811
+    app = click(open_app().selectbox[0].set_value(sample).run(), "Analyze")
+    assert_normal(app, lease)
+    assert MAY_BE_WRONG not in pdf_text(downloads[-1])
+
+
+def test_a_lease_that_says_lessor_and_lessee_runs_as_normal(models):  # noqa: F811
+    assert_normal(click(paste(LESSOR_LEASE), "Analyze"), LESSOR_LEASE)
+
+
+@pytest.mark.parametrize("text", [MOVIE_TERMS, ONE_CLAUSE], ids=["movie terms", "one clause"])
+def test_other_text_is_blocked_until_the_box_is_ticked(models, downloads, text):  # noqa: F811
+    app = paste(text)
+    assert errors(app) == [] and ticks(app) == [], "nothing is said before Analyze is clicked"
+    app = click(app, "Analyze")
+    assert_blocked(app, models)
+
+    app = tick(app)
+    assert ticks(app) == [(TICK, True)]
+    assert models.calls == [], "the tick alone must not start a run"
+
+    app = click(app, "Analyze")
+    assert not app.exception
+    assert len(map_of(app)) == len(split_lease(text))
+    assert "We read" in page_text(app)
+    assert models.calls and guardrails._runs["started"] == 1
+    assert app.session_state["analyses_started"] == 1
+
+
+def test_an_uploaded_file_is_checked_too(models):  # noqa: F811
+    app = upload(choose(open_app(), "Upload my own"), MOVIE_TERMS.encode(), "terms.txt")
+    assert_blocked(click(app, "Analyze"), models)
+
+
+# --- a blocked try is free ---
+
+def test_blocked_tries_use_up_nothing(models):  # noqa: F811
+    app = paste(MOVIE_TERMS)
+    for _ in range(7):
+        app = click(app, "Analyze")
+        assert_blocked(app, models)
+    app = tick(app)
+    for _ in range(5):  # all 5 checks of the visit are still there
+        app = click(app, "Analyze")
+        assert VISIT_MESSAGE not in errors(app)
+    assert guardrails._runs["started"] == 5
+    assert VISIT_MESSAGE in errors(click(app, "Analyze"))
+
+
+# --- the tick belongs to one document ---
+
+def test_the_tick_goes_away_when_the_document_changes(models):  # noqa: F811
+    app = tick(click(paste(MOVIE_TERMS), "Analyze"))
+    app = paste(OTHER_TERMS, app)
+    assert ticks(app) == [] and errors(app) == []
+    assert_blocked(click(app, "Analyze"), models)
+    app = paste(MOVIE_TERMS, app)  # back to the text that was ticked before
+    assert_blocked(click(app, "Analyze"), models)
+
+
+def test_new_text_and_a_click_at_the_same_moment(models):  # noqa: F811
+    """Typing and then clicking Analyze can reach the app as one step."""
+    app = tick(click(paste(MOVIE_TERMS), "Analyze"))
+    app.text_area[0].set_value(OTHER_TERMS)
+    app = click(app, "Analyze")
+    assert_blocked(app, models)
+    assert_blocked(app.run(), models)
+
+
+def test_the_tick_is_gone_after_looking_at_a_sample(models):  # noqa: F811
+    app = upload(choose(open_app(), "Upload my own"), MOVIE_TERMS.encode(), "terms.txt")
+    app = choose(tick(click(app, "Analyze")), "Try a sample")
+    assert ticks(app) == [] and errors(app) == []
+    app = upload(choose(app, "Upload my own"), MOVIE_TERMS.encode(), "terms.txt")
+    assert_blocked(click(app, "Analyze"), models)
+
+
+def test_the_tick_and_the_report_stay_while_the_document_does(models):  # noqa: F811
+    app = click(tick(click(paste(MOVIE_TERMS), "Analyze")), "Analyze")
+    app = app.download_button[0].click().run()
+    assert_full_report(app, MOVIE_TERMS)
+    assert ticks(app) == [(TICK, True)]
+    # without the tick it is blocked again, and the finished report stays
+    calls = len(models.calls)
+    app = click(app.checkbox[0].uncheck().run(), "Analyze")
+    assert_full_report(app, MOVIE_TERMS)
+    assert len(models.calls) == calls and guardrails._runs["started"] == 1
+
+
+def test_the_tick_stays_when_a_run_fails(models, monkeypatch):  # noqa: F811
+    import raters
+
+    def refuse(*args, **kwargs):
+        raise raters.TooManyParagraphs("too many")
+
+    monkeypatch.setattr(raters, "rate_lease", refuse)
+    app = click(tick(click(paste(MOVIE_TERMS), "Analyze")), "Analyze")
+    assert "too many" in errors(app)
+    assert ticks(app.run()) == [(TICK, True)]
+
+
+# --- the report says so, at the top ---
+
+def test_the_screen_and_the_pdf_say_it_above_the_result(models, downloads):  # noqa: F811
+    app = click(tick(click(paste(MOVIE_TERMS), "Analyze")), "Analyze")
+    shown = [str(getattr(e, "value", "")) for e in app.main]
+    report = shown.index("2. Your report")
+    headline = next(n for n, value in enumerate(shown) if value.startswith("#### We read"))
+    assert report < shown.index(MAY_BE_WRONG) < headline
+    text = pdf_text(downloads[-1])
+    assert text.count(MAY_BE_WRONG) == 1
+    assert text.index("Analyzed in") < text.index(MAY_BE_WRONG) < text.index("We read all")
+
+
+def test_it_is_not_said_twice(models, downloads):  # noqa: F811
+    """No usual topic was found either, which has a note of its own."""
+    from test_failures import rows
+    models.reply = lambda node, provider, text: rows(text, topics=["other"])
+    app = click(tick(click(paste(MOVIE_TERMS), "Analyze")), "Analyze")
+    for text in (page_text(app), pdf_text(downloads[-1])):
+        assert MAY_BE_WRONG in text and "This document may not be a lease." not in text
+
+
+# --- too short and too long come first ---
+
+@pytest.mark.parametrize("text, message", [
+    ("Rent a movie.", "This text is empty or too short to check."),
+    ("rent a movie " * 5_000, "This document is too long. It has 65,000 characters, "
+                              "and ClauseGuard can read up to 50,000."),
+], ids=["short", "long"])
+def test_the_length_messages_come_first(models, text, message):  # noqa: F811
+    app = click(paste(text), "Analyze")
+    assert errors(app) == [message]
+    assert ticks(app) == [] and models.calls == []
+
+
+# --- plain pytest ---
+
+def test_plain_pytest_only_collects_the_tests_folder(pytestconfig):
+    """Without this, evaluation/final_test.py is picked up because of its name."""
+    assert pytestconfig.getini("testpaths") == ["tests"]

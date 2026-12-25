@@ -4,6 +4,7 @@
 # graph.py, not meant to run standalone as the main thing, but has a quick
 # test at the bottom.
 
+import re
 import threading
 from datetime import datetime, timezone
 
@@ -13,6 +14,23 @@ MAX_ANALYSES_PER_DAY = 25    # everyone together, starts again at midnight UTC
 
 MAX_DOCUMENT_CHARS = 50_000  # roughly 15-20 dense pages - past this, needs real pagination, not supported yet
 MIN_DOCUMENT_CHARS = 50  # basically empty, nothing worth analyzing
+
+# a lease uses words from at least 3 of these 10 groups. each group counts once,
+# however often its words appear.
+MIN_LEASE_WORDS = 3
+_MOVE = r"move[-\u2010-\u2015]"  # a pasted lease can have another kind of hyphen
+LEASE_WORDS = (
+    r"landlords?|lessors?",
+    r"tenants?|lessees?|renters?",
+    r"rents?",
+    r"leases?|rental\s+agreements?|tenanc(?:y|ies)",
+    r"premises|dwellings?|apartments?",
+    r"security\s+deposits?",
+    r"evicts?|evictions?",
+    rf"{_MOVE}ins?|{_MOVE}outs?|vacates?",
+    r"sublets?|subleases?",
+    r"occupants?|occupanc(?:y|ies)",
+)
 
 MAX_CATEGORIES = 15  # a reasonable planner shouldn't need more than this per document
 # each category costs roughly: 1 retriever call + 1 reviewer call + maybe 1
@@ -68,6 +86,15 @@ def validate_document(text):
             f"This document is too long. It has {len(text):,} characters, "
             f"and ClauseGuard can read up to {MAX_DOCUMENT_CHARS:,}."
         )
+
+
+def looks_like_a_lease(text):
+    """A simple word count, no AI. True when at least 3 of the 10 groups appear."""
+    # whole words only, so "parent" is not "rent". not \b, because that would miss
+    # the word in "Tenant______", as on a blank form.
+    found = sum(bool(re.search(rf"(?<![^\W_])(?:{words})(?![^\W_])", text, re.IGNORECASE))
+                for words in LEASE_WORDS)
+    return found >= MIN_LEASE_WORDS
 
 
 def check_call_budget(categories):

@@ -55,7 +55,8 @@ try:
 except Exception:
     def fallback_run():
         return nullcontext([])
-from guardrails import validate_document, start_analysis, DocumentValidationError, UsageLimitError
+from guardrails import (validate_document, looks_like_a_lease, start_analysis,
+                        DocumentValidationError, UsageLimitError)
 from logging_db import log_request
 
 # how the paragraphs are sent to the model, see src/raters.py. five in one call for
@@ -126,22 +127,51 @@ document = (document_name, document_text)
 if "saved" in st.session_state and st.session_state.saved["document"] != document:
     del st.session_state.saved
 
+# goes up by one each time the document changes. the "check it anyway" box has this
+# number in its key, so every document gets a new box that is not ticked. the browser
+# remembers a box with an old key, and could bring its tick back.
+if st.session_state.get("last_document") != document:
+    st.session_state.last_document = document
+    st.session_state.document_number = st.session_state.get("document_number", 0) + 1
+document_number = st.session_state.document_number
+
+
+def right_length():
+    """Return True, or show why this document cannot be checked."""
+    try:
+        validate_document(document_text)
+    except DocumentValidationError as e:
+        st.error(str(e))
+        return False
+    return True
+
 
 def start_run():
     """Count this run and return True, or show why it cannot start."""
     used = st.session_state.get("analyses_started", 0)
     try:
-        validate_document(document_text)
         start_analysis(used)
-    except (DocumentValidationError, UsageLimitError) as e:
+    except UsageLimitError as e:
         st.error(str(e))
         return False
     st.session_state.analyses_started = used + 1
     return True
 
 
+run = st.button("Analyze", type="primary", disabled=not has_document) and right_length()
+
+# this comes before the run is counted, so a blocked try costs the visitor nothing.
+# the message stays until the document changes. if it did not, ticking the box would
+# make both of them disappear.
+is_a_lease = looks_like_a_lease(document_text)
+if run and not is_a_lease:
+    st.session_state.blocked_document = document_number
+if st.session_state.get("blocked_document") == document_number:
+    st.error("This does not look like a lease. ClauseGuard only checks leases.")
+    run = st.checkbox("This is a lease. Check it anyway.", key=f"check_anyway_{document_number}") and run
+
 # over a limit, a report that is already on screen stays there.
-if st.button("Analyze", type="primary", disabled=not has_document) and start_run():
+if run and start_run():
     st.session_state.pop("saved", None)
     with ExitStack() as spinner:
         spinner.enter_context(st.spinner("Checking your lease. This can take about a minute."))
@@ -175,7 +205,7 @@ if st.button("Analyze", type="primary", disabled=not has_document) and start_run
         print(f"  [backup model used: {'; '.join(sorted(swapped))}]", flush=True)
 
     # the screen and the PDF both show this, so the words are only written once.
-    report = build_report(ratings, document_text, used_backup=bool(fallbacks))
+    report = build_report(ratings, document_text, used_backup=bool(fallbacks), checked_anyway=not is_a_lease)
     now = datetime.now(timezone.utc)
     try:
         pdf = report_pdf.make_pdf(document_name, f"{now:%B} {now.day}, {now.year} (UTC)", elapsed, report)
@@ -226,6 +256,8 @@ if "saved" in st.session_state:
     st.caption(f"Analyzed in {saved['elapsed']:.1f}s")
 
     st.subheader("2. Your report")
+    if report.top_line:
+        st.warning(report.top_line)
     st.markdown(f"#### {report.headline}")
     st.markdown(map_html(report), unsafe_allow_html=True)
     st.caption(MAP_LINE)
