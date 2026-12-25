@@ -17,6 +17,7 @@ from test_screen import choose, open_app, upload
 
 import guardrails
 import raters
+import read_first
 from agreement_splitter import split_agreement
 from document_types import FIND_OUT, TYPES
 
@@ -105,7 +106,8 @@ def test_when_the_type_call_fails_it_is_an_other_agreement(models, answer):  # n
     models.reply = lambda node, provider, text: answer if node == "type" else None
     app = check(TERMS)
     assert READ_AS["Other agreement"] in page_text(app)
-    assert errors(app) == [] and nodes(models).count("type") == 1
+    asked = [provider for node, provider in models.calls if node == "type"]
+    assert errors(app) == [] and asked == (["openrouter", "backup"] if isinstance(answer, Exception) else ["openrouter"])
 
 
 def test_a_lease_is_never_asked_about(models):  # noqa: F811
@@ -238,7 +240,7 @@ def test_after_ten_type_calls_the_visitor_chooses(models, monkeypatch, answer): 
     for n in range(10):
         app = click(paste(f"{RECIPE} Version {n}.", app=app), "Analyze")
         assert ASK not in errors(app)
-    assert nodes(models).count("type") == 10
+    assert models.calls.count(("type", "openrouter")) == 10
 
     before, started = len(models.calls), guardrails._runs["started"]
     app = click(paste(RECIPE + " Version 11.", app=app), "Analyze")
@@ -247,7 +249,7 @@ def test_after_ten_type_calls_the_visitor_chooses(models, monkeypatch, answer): 
 
     app = click(kind_box(app).set_value("Service contract").run(), "Analyze")
     assert errors(app) == [] and READ_AS["Service contract"] in page_text(app)
-    assert nodes(models).count("type") == 10
+    assert models.calls.count(("type", "openrouter")) == 10
 
 
 def test_a_document_that_was_asked_about_or_is_a_lease_still_runs_after_ten(models):  # noqa: F811
@@ -321,7 +323,9 @@ def some_can_wait(text):
 
 
 @pytest.fixture
-def sorted_report(models, downloads):  # noqa: F811
+def sorted_report(models, downloads, monkeypatch):  # noqa: F811
+    """With 3 as the most. The fake AI gives no usable picks, so what g2 said decides."""
+    monkeypatch.setattr(read_first, "MOST", 3)
     models.reply = lambda node, provider, text: some_can_wait(text) if node == "rater" else None
     app = check(TERMS)
     return app, page_text(app).replace("**", ""), pdf_text(downloads[-1])
@@ -335,13 +339,14 @@ def in_order(text, parts):
         position = found
 
 
-def test_the_headings_are_in_the_order_of_the_harm(report):
+def test_the_worst_harm_comes_first(report):
     app, screen, pdf = report
-    in_order("\n".join(m.value for m in app.markdown if not m.allow_html),
-             [part for n, heading in enumerate(HEADINGS) for part in (heading, f"Reason {6 - n}")])
-    in_order(pdf, HEADINGS)
-    for old in ("landlord", "lose your home", "lease"):
-        assert old not in pdf.lower().replace(UNTESTED.lower(), "")
+    for text in ("\n".join(text for _, text in everything(app)).replace("\\", ""), pdf):
+        in_order(text, [f"{n}. Reason {7 - n}." for n in range(1, 6)] + ["How to read this."] + [f"Reason {n}." for n in range(6, 1, -1)])
+        for heading in HEADINGS:
+            assert heading not in text, "the order is by what matters most, not by kind of harm"
+        for old in ("landlord", "lose your home"):
+            assert old not in text[text.index("Read as:"):].lower()
 
 
 def test_read_as_is_at_the_top_and_is_a_plain_fact(report):
@@ -351,7 +356,7 @@ def test_read_as_is_at_the_top_and_is_a_plain_fact(report):
     assert shown[line][0] == "markdown", "not in a coloured box"
     assert shown[line - 1] == ("subheader", "2. Your report")
     assert shown[line + 1][1].startswith("#### We read")
-    in_order(pdf, ["Analyzed in", READ_AS["Terms and conditions"], "We read 14 of 15 paragraphs."])
+    in_order(pdf, ["Analyzed in", READ_AS["Terms and conditions"], "We read 14 of 15 paragraphs. 5 are concerning."])
 
 
 def test_every_piece_shows_its_number_and_the_heading_of_its_section(report):
@@ -391,10 +396,12 @@ def test_the_pdf_says_everything_the_screen_says(models, downloads):  # noqa: F8
     app = check(TERMS)
     pdf = pdf_text(downloads[-1])
     shown = [line for line in page_text(app).split("\n")
-             if line.strip() and line not in first_screen and line.strip() not in TERMS]
+             if line.strip() and line not in first_screen and line.strip() not in TERMS
+             and line != "A plain reason."]  # what is not concerning has only a title in the PDF
     assert len(shown) > 25
     for line in shown:
-        line = squash(line.replace("**", "").replace("#### ", "").replace(" \u00b7 ", " "))
+        line = re.sub(r" \u00b7 (Neutral|Favorable)$", "", line.replace("**", "").rstrip())
+        line = squash(line.replace("#### ", "").replace(" \u00b7 ", " "))
         assert line in pdf, f"on screen but not in the PDF: {line!r}"
 
 
@@ -406,15 +413,13 @@ def test_the_headline_says_how_many_are_in_each_group(sorted_report):
     assert line in screen and line in pdf
 
 
-def test_the_ones_to_read_first_are_grouped_by_harm_with_their_text(sorted_report):
+def test_the_ones_to_read_first_have_their_text(sorted_report):
     app, _, pdf = sorted_report
     shown = "\n".join(text for _, text in everything(app)).replace("\\", "")
-    shown = shown[shown.index("Read these first"):shown.index("Also worth knowing")]
-    in_order(shown, [HEADINGS[0], "Reason 6.", "From the agreement", HEADINGS[2], "Reason 4.", HEADINGS[4], "Reason 2."])
-    assert HEADINGS[1] not in shown and HEADINGS[3] not in shown, "a heading with nothing under it"
+    shown = shown[shown.index("How to read this."):shown.index("Also worth knowing")]
+    in_order(shown, ["Read these first", *[part for n in (6, 4, 2) for part in (f"Reason {n}.", "From the agreement")]])
     details = pdf[pdf.index("How to read this."):]
-    in_order(details, [HEADINGS[0], "Reason 6. From the agreement", HEADINGS[2], "Reason 4. From the agreement",
-                       HEADINGS[4], "Reason 2. From the agreement", "Also worth knowing"])
+    in_order(details, [*[f"Reason {n}. From the agreement" for n in (6, 4, 2)], "Also worth knowing"])
 
 
 def test_the_others_are_a_title_and_a_sentence(sorted_report):
@@ -439,20 +444,23 @@ def test_nothing_concerning_disappears(sorted_report):
     also = [r.id for r in report.also]
     assert sorted(first + also) == [f"piece {n}" for n in range(2, 7)] and also == list(WAIT)
     for n in range(2, 7):
-        assert screen.count(f"Reason {n}.") == 1 and pdf.count(f"Reason {n}.") == 1
+        times = 1 if f"piece {n}" in WAIT else 2  # the first ones are also in the list at the top
+        assert screen.count(f"Reason {n}.") == times and pdf.count(f"Reason {n}.") == times
 
 
-def test_when_first_is_missing_everything_is_read_first(report):
-    _, screen, pdf = report
-    for text in (screen, pdf):
-        assert "5 are concerning: 5 to read first, and 0 also worth knowing." in text
-    assert "Also worth knowing" not in pdf
+def test_with_a_few_concerning_ones_all_are_read_first(models, downloads):  # noqa: F811
+    models.reply = lambda node, provider, text: some_can_wait(text) if node == "rater" else None
+    app = check(TERMS)
+    for text in (page_text(app), pdf_text(downloads[-1])):
+        assert "5 are concerning." in text and "to read first" not in text
+        assert "Also worth knowing" not in text
+    assert "picks" not in nodes(models)
 
 
 def test_page_1_only_lists_the_ones_to_read_first(sorted_report, downloads):  # noqa: F811
     from test_export import reader
     first = squash(reader(downloads[-1]).pages[0].extract_text())
-    in_order(first, ["Read these first", HEADINGS[0], "1.2(c) ", HEADINGS[2], HEADINGS[4], "One box per paragraph"])
+    in_order(first, ["Read these first", "1. Reason 6.", "2. Reason 4.", "3. Reason 2.", "One box per paragraph"])
     assert "Also worth knowing" not in first
 
 
@@ -490,7 +498,10 @@ def test_nothing_is_said_when_nothing_was_left_out(report):
     ("OUTSIDE THE U.S. AND CANADA: you pay in euros.", "OUTSIDE THE U.S. AND CANADA"),
     ("1-800-555-0142\nhelp@zipp.example\nWrite to us when something is wrong.", "Write to us when something is wrong"),
     ("12 Example Street\nSpringfield, CA 95014", "Contact details"),
-    ("help@zipp.example", "Contact details")])
+    ("help@zipp.example", "Contact details"),
+    ("MS: 1IPL\nWrite to us when something is wrong.", "Write to us when something is wrong"),
+    ("Attn: Copyright Agent\nOne Example Park Way\nMS: 1IPL\nSpringfield, CA 95014", "Contact details"),
+    ("Copyright Agent\nZipp Media\n12 Example Street\nSpringfield, CA 95014", "Contact details")])
 def test_the_title_of_a_piece_with_no_heading(text, title):
     from agreement_splitter import Piece
     from report_words import _titles

@@ -28,7 +28,8 @@ from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
 
 from lease_topics import OTHER, TOPICS
-from llm import SlowBackup, in_this_run, invoke_with_fallback
+import llm
+from llm import SlowBackup, app_backup, error_text, in_this_run, invoke_with_fallback
 
 RULES_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "clause_classifier_v9.txt"
 
@@ -48,7 +49,7 @@ PARAGRAPHS_PER_CALL = {"A": 1, "B": None, "C": 5}
 
 WORKERS = 6  # same as MAX_CONCURRENT_CALLS in src/agents/graph.py
 
-# how long one lease may take once the backup model is used, counted from the start.
+# how long one document may take once the backup model is used, counted from the start.
 # streamlit_app.py tells the visitor "3 minutes". a run on Gemini is never stopped.
 BACKUP_SECONDS = 180
 
@@ -57,7 +58,7 @@ BACKUP_SECONDS = 180
 # both. it only stops a runaway: tokens that are not used cost nothing.
 TOKENS_PER_CALL = 4_000
 TOKENS_PER_PARAGRAPH = 1_200
-MOST_OUTPUT_TOKENS = 65_536  # the most that gemini-3.6-flash and gpt-oss-120b allow
+MOST_OUTPUT_TOKENS = 65_536  # the most that both gemini models allow. the backup allows more
 
 # way A pays for one call per paragraph, so a very long lease has to stop somewhere.
 MOST_PARAGRAPHS_WAY_A = 150
@@ -86,10 +87,17 @@ class Result(NamedTuple):
     ratings: list   # one Rating for every paragraph, in lease order
     problems: list  # {"kind", "ids", "detail"}. detail can hold account details: log only
 
+    @property
+    def failed(self):
+        """The paragraphs that are not checked because no model worked, also not the backup."""
+        ids = {i for p in self.problems if p["kind"] == "failed_call" for i in p["ids"]}
+        return [r.id for r in self.ratings if r.label is None and r.id in ids]
+
 
 class Rules(NamedTuple):
     text: str  # the system prompt
     read: Callable  # makes a Rating of one row of the reply
+    model: dict = {}  # arguments for invoke_with_fallback(). empty is the model for leases
 
 
 def load_rules():
@@ -102,7 +110,7 @@ def agreement_rules(document_type):
     never words from the document."""
     text = AGREEMENT_RULES_PATH.read_text(encoding="utf-8")
     text = text.replace("{document_type}", document_type.name).replace("{person}", document_type.person)
-    return Rules(text, _as_agreement_rating)
+    return Rules(text, _as_agreement_rating, {"model_name": llm.AGREEMENT_MODEL, "provider": llm.DEFAULT_PROVIDER})
 
 
 # ---------- what is sent ----------
@@ -163,11 +171,12 @@ def _ask(group, by_id, slow_backup, rules):
     try:
         reply = invoke_with_fallback(
             lambda model: prompt | model.model_copy(update={"max_tokens": room}),
-            {"paragraphs": _as_input(group, by_id)}, label="rater", slow_backup=slow_backup)
+            {"paragraphs": _as_input(group, by_id)}, label="rater", slow_backup=slow_backup,
+            **rules.model, **app_backup())
         return str(reply.text), None
     except Exception as e:
         # any failure costs this call, never the paragraphs in it.
-        return None, f"{type(e).__name__}: {e}"
+        return None, error_text(e)
 
 
 # ---------- what comes back ----------

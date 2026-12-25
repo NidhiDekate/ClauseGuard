@@ -3,7 +3,7 @@
 # paragraphs, rates every one, and shows all of them.
 #
 # a lease goes its own way: split_lease, rate_lease with prompt v9, build_report.
-# every other agreement: read_agreement, rate_agreement with prompt g2,
+# every other agreement: read_agreement, rate_agreement with prompt g2, pick_first,
 # build_agreement_report.
 #
 # everything runs in this one process, because streamlit cloud only runs one.
@@ -49,6 +49,7 @@ import report_pdf
 from agreement_splitter import read_agreement
 from document_types import FIND_OUT, LEASE, NOT_AN_AGREEMENT, OTHER, TYPES_BY_CHOICE, find_type
 from raters import TooManyParagraphs, rate_agreement, rate_lease
+from read_first import pick_first
 from report_words import (AGREEMENT_CONCERNING_MEANS, ALSO, LABEL_WORDS, NOT_AN_AGREEMENT_LINE, NOT_CHECKED,
                           NOT_CHECKED_LINE, REST, build_agreement_report, build_report, reason_of)
 from splitter import split_lease
@@ -57,12 +58,13 @@ from splitter import split_lease
 # starting, which is exactly what it did on the first deploy: a bad import here
 # took down a working analyzer over a status message. Degrade to silence.
 try:
-    from llm import fallback_run
+    from llm import fallback_run, say_if_no_backup
+    say_if_no_backup()
 except Exception:
     def fallback_run():
         return nullcontext([])
-from guardrails import (MAX_AGREEMENT_CHARS, MAX_DOCUMENT_CHARS, validate_document, looks_like_a_lease,
-                        check_limits, count_type_call, start_analysis, DocumentValidationError, UsageLimitError)
+from guardrails import (MAX_AGREEMENT_CHARS, MAX_DOCUMENT_CHARS, validate_document, is_a_lease,
+                        looks_like_a_lease, check_limits, count_type_call, start_analysis, DocumentValidationError, UsageLimitError)
 from logging_db import log_request
 
 # how the paragraphs are sent to the model, see src/raters.py. five in one call for
@@ -189,9 +191,8 @@ def ask_the_ai():
 # what the document is, from the surest and cheapest: what the visitor chose, the
 # free word check for leases, what the AI already said about this same text. None
 # means that the AI has to be asked, and that only happens after a click.
-looks_like_lease = looks_like_a_lease(document_text)
 kind = TYPES_BY_CHOICE.get(kind_choice)
-if kind is None and looks_like_lease:
+if kind is None and is_a_lease(document_text):
     kind = LEASE
 found_text, found_kind = st.session_state.get("found_kind", (None, None))
 if kind is None and found_text == document_text:
@@ -228,16 +229,18 @@ if run and start_run():
                 # what went wrong with a rating is printed there, for the server log only:
                 # the raw error can hold account details
                 if kind is LEASE:
-                    ratings = rate_lease(split_lease(document_text), WAY, on_wait=say_it_is_slower).ratings
+                    result = rate_lease(split_lease(document_text), WAY, on_wait=say_it_is_slower)
                 else:
                     checked_anyway = kind == NOT_AN_AGREEMENT
                     kind = OTHER if checked_anyway else kind
                     pieces, left_out = read_agreement(document_text)
-                    ratings = rate_agreement(pieces, kind, WAY, on_wait=say_it_is_slower).ratings
+                    result = rate_agreement(pieces, kind, WAY, on_wait=say_it_is_slower)
+                    picks = pick_first(result.ratings, pieces, kind)
         except TooManyParagraphs as e:
             st.error(str(e))
             st.stop()
         elapsed = time.monotonic() - start
+    ratings = result.ratings
 
     # this entry point never logged anything. api/main.py did, but this is
     # the file streamlit community cloud actually runs, so the live app was
@@ -255,11 +258,11 @@ if run and start_run():
     # the screen and the PDF both show this, so the words are only written once.
     if kind is LEASE:
         # the visitor can say that it is a lease when the words do not. then the report says so
-        report = build_report(ratings, document_text, used_backup=bool(fallbacks),
-                              checked_anyway=kind_choice == LEASE.choice and not looks_like_lease)
+        report = build_report(ratings, document_text, used_backup=bool(fallbacks), failed=result.failed,
+                              checked_anyway=kind_choice == LEASE.choice and not looks_like_a_lease(document_text))
     else:
         report = build_agreement_report(ratings, pieces, kind, left_out, used_backup=bool(fallbacks),
-                                        checked_anyway=checked_anyway)
+                                        checked_anyway=checked_anyway, failed=result.failed, picks=picks)
     now = datetime.now(timezone.utc)
     try:
         pdf = report_pdf.make_pdf(document_name, f"{now:%B} {now.day}, {now.year} (UTC)", elapsed, report)
@@ -312,6 +315,8 @@ def show_in_full(rating):
         if rating.label:
             st.write(as_plain_text(reason_of(rating)))
         st.caption(f"**{report.words.source}**  \n{as_plain_text(rating.text)}")
+        if rating.id in report.same:
+            st.write(as_plain_text(report.same[rating.id]))
 
 
 if "saved" in st.session_state:
@@ -325,6 +330,9 @@ if "saved" in st.session_state:
     if report.read_as:
         st.markdown(report.read_as)
     st.markdown(f"#### {report.headline}")
+    if report.reasons:
+        st.markdown(f"**{report.words.worst_first}**")
+        st.markdown("\n".join(f"{n}. {as_plain_text(reason)}" for n, reason in enumerate(report.reasons, start=1)))
     st.markdown(map_html(report), unsafe_allow_html=True)
     st.caption(report.words.map_line)
     for kind, head, body in report.notices:
@@ -339,7 +347,8 @@ if "saved" in st.session_state:
     if report.worst_first:
         st.subheader(report.words.worst_first)
     for heading, group in report.worst_first:
-        st.markdown(f"#### {heading}")
+        if heading:
+            st.markdown(f"#### {heading}")
         for rating in group:
             show_in_full(rating)
 

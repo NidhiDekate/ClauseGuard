@@ -7,6 +7,8 @@
 import json
 import re
 import sys
+import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -29,7 +31,7 @@ def check(monkeypatch, tmp_path):
                         (cr.raters, "RULES_PATH"), (cr, "SPEND_LIMIT")):
         monkeypatch.setattr(owner, name, getattr(owner, name))
     monkeypatch.setattr(cr, "money", {"spent": 0.0, "reserved": 0.0})
-    monkeypatch.setattr(cp, "_in_flight", [0.0])
+    monkeypatch.setattr(cp, "_in_flight", [])
     monkeypatch.setattr(cp, "REPORTS", tmp_path)
     cp._stopped.clear()
     yield lambda: cp.run_check("v9")
@@ -69,6 +71,39 @@ def test_nothing_is_sent_that_could_pass_the_limit(check, model, tmp_path):  # n
     with pytest.raises(SystemExit, match="not scored"):
         check()
     assert model.calls == [] and cp.SPEND_LIMIT == 0.50
+
+
+def test_a_rounding_error_does_not_make_it_wait_forever(check, monkeypatch):
+    """0.1 + 0.2 - 0.1 - 0.2 is not 0 on a computer. With no call under way, there is
+    nobody left who could wake up a call that waits."""
+    class Run:
+        calls_left = 10
+
+    ended, busy = [], threading.Barrier(3, timeout=5)
+    price = {"a": 0.1, "b": 0.2, "c": 9.0}
+    monkeypatch.setattr(cr.llm, "_current_run", SimpleNamespace(get=lambda: Run))
+    monkeypatch.setattr(cr, "PRICE_IN", 0)
+    monkeypatch.setattr(cr, "PRICE_OUT", 1)
+    monkeypatch.setattr(cr.raters, "reply_limit", lambda count: price[threading.current_thread().name])
+
+    def send(build_chain, payload):
+        name = threading.current_thread().name
+        if name in "ab":
+            busy.wait()  # both are under way
+            if name == "b":
+                a.join(5)  # and a ends first
+        ended.append(name)
+
+    monkeypatch.setattr(cr, "recorded_invoke", send)
+    a, b, c = (threading.Thread(target=cp.careful_invoke, args=(None, {"paragraphs": ""}), name=n, daemon=True) for n in "abc")
+    a.start()
+    b.start()
+    busy.wait()
+    a.join(5)
+    b.join(5)
+    c.start()  # it could pass the limit, but on its own it may try. the next step refuses it
+    c.join(5)
+    assert ended == ["a", "b", "c"] and not c.is_alive()
 
 
 def test_a_saved_report_is_never_paid_for_again(check, model, tmp_path):  # noqa: F811

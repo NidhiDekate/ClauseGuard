@@ -38,45 +38,39 @@ def long_report(model, first=18, concerning=55, parts=15):  # noqa: F811
 
 def test_90_paragraphs_with_55_concerning(model):  # noqa: F811
     report = long_report(model)
-    assert report.headline == ("We read all 90 paragraphs. 55 are concerning: 18 to read first, and 37 also worth knowing.")
+    assert report.headline == ("We read all 90 paragraphs. 55 are concerning: 12 to read first, and 43 also worth knowing.")
     pages = pages_of(report)
-    assert len(pages) <= 12
+    assert len(pages) <= 9
     everything = " ".join(pages)
+    [(_, first)] = report.worst_first
     for r in report.ratings:
-        assert everything.count(squash(r.reason)) == 1, r.id
-        in_full = r.label == "concerning" and r.first
-        assert (squash(r.text) in everything) == in_full, r.id
+        times = 2 if r in first else 1 if r.label == "concerning" else 0  # on page 1 too, and only a title for the rest
+        assert everything.count(squash(r.reason)) == times, r.id
+        assert (squash(r.text) in everything) == (r in first), r.id
+        assert f"{report.numbers[r.id]} {squash(report.titles[r.id])}" in everything
 
 
-@pytest.mark.parametrize("first, parts", [(1, 15), (18, 15), (30, 15), (55, 15), (90, 15), (150, 25), (240, 40)])
-def test_page_1_lists_every_item_to_read_first(model, first, parts):  # noqa: F811
-    """Also when the AI never says "first", and all of them are there."""
-    report = long_report(model, first, concerning=first, parts=parts)
-    listed = [r for _, group in report.worst_first for r in group]
-    assert len(listed) == first
-    page = pages_of(report)[0]
-    page = page[page.index("Read these first"):]
-    position = 0
-    for heading, group in report.worst_first:
-        position = page.index(heading, position)
-        for r in group:
-            # on a very full page 1 there is only room for the numbers
-            found = re.compile(rf"(?<!\S){re.escape(report.numbers[r.id])}(?!\S)").search(page, position)
-            assert found, f"{r.id} is not on page 1"
-            position = found.end()
-            if first <= 90:
-                assert page[position:].startswith(f" {report.titles[r.id][:6]}")
+@pytest.mark.parametrize("parts", [15, 25, 40])
+@pytest.mark.parametrize("words", [8, 30], ids=["short reasons", "the longest reasons"])
+def test_page_1_has_every_reason_to_read_first(model, parts, words):  # noqa: F811
+    """Whole sentences, also with 12 of them and 30 words in each."""
+    pieces = split_agreement(long_agreement(parts))
+    reason = "Because of this rule number {} " + "something costly " * ((words - 8) // 2) + "always happens."
+    ratings = [Rating(p.id, p.text, "concerning", "right", ("other",), reason.format(n), first=True)
+               for n, p in enumerate(pieces, 1)]
+    page = pages_of(build_agreement_report(ratings, pieces, TERMS))[0]
+    page, position = page[page.index("Read these first"):], 0
+    for n in range(1, 13):
+        position = page.index(f"{n}. {reason.format(n)} Page ", position) + 1
 
 
 def test_the_page_numbers_on_page_1_are_right(model):  # noqa: F811
-    for first in (18, 55):
-        report = long_report(model, first)
-        pages = pages_of(report)
-        for _, group in report.worst_first:
-            for r in group:
-                start = f"{report.numbers[r.id]} {report.titles[r.id][:12]}"
-                [page] = [int(n) for n in re.findall(re.escape(start) + r".*?(?:Page|p\.) (\d+)", pages[0])]
-                assert squash(r.reason) in pages[page - 1]
+    report = long_report(model)
+    pages = pages_of(report)
+    [(_, first)] = report.worst_first
+    for n, r in enumerate(first, 1):
+        [page] = re.findall(re.escape(f"{n}. {squash(r.reason)}") + r" Page (\d+)", pages[0])
+        assert f"{report.numbers[r.id]} {squash(report.titles[r.id])} {squash(r.reason)}" in pages[int(page) - 1]
 
 
 # --- the last warning is never alone on a page ---
@@ -85,10 +79,11 @@ def ends_well(report):
     """The page with the last warning also has something of the agreement on it."""
     pages = pages_of(report)
     assert NOT_TESTED in pages[-1]
-    assert len(pages[-1].split(NOT_TESTED)[0]) > 15, f"alone on page {len(pages)}: {pages[-1]!r}"
+    assert len(pages[-1].split(NOT_TESTED)[0]) > 8, f"alone on page {len(pages)}: {pages[-1]!r}"
     return " ".join(pages)
 
 
+# with more than 12 the rest is only "also worth knowing"
 ENDS = {
     "neutral": {"label": "neutral"},
     "also": {"label": "concerning", "harm": "right", "first": False},
@@ -104,7 +99,7 @@ def test_the_warning_is_never_alone(end, anyway):
     neutral one is not printed, so there the number of paragraphs has to change."""
     rating = {"topics": ("other",), "reason": "A plain reason.", "harm": None, "first": None, **ENDS[end]}
     in_full = end in ("first", "not checked")
-    for count, words in [(6, words) for words in range(0, 900, 45)] if in_full else [(count, 0) for count in range(1, 31)]:
+    for count, words in [(6, words) for words in range(0, 900, 45)] if in_full else [(count, 0) for count in range(1, 61)]:
         text = "\n\n".join(f"{n}. RULE {n}. You pay." for n in range(1, count + 1)) + " word" * words
         pieces = split_agreement(text)
         ratings = [Rating(p.id, p.text, **rating) for p in pieces]

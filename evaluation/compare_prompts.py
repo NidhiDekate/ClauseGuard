@@ -35,7 +35,7 @@ SIMILAR_WORDS = re.compile(r"\b(?:normal(?:ly)?|customary|ordinary|ordinarily|co
                            r"generally|most leases|many leases)\b", re.I)
 
 _gate = threading.Condition()
-_in_flight = [0.0]
+_in_flight = []  # the most that each call under way can cost
 _stopped = threading.Event()  # set by the first call that fails
 
 
@@ -50,11 +50,13 @@ def careful_invoke(build_chain, payload, **kwargs):
         if run.calls_left == 0:
             raise cr.BudgetStop("no second try, only 20 calls were agreed")
         run.calls_left -= 1
-        _gate.wait_for(lambda: not _in_flight[0]
-                       or cr.money["spent"] + _in_flight[0] + ceiling <= SPEND_LIMIT)
+        # a list, because one running total is never exactly 0 again after adding and taking
+        # away, and then the last call waited for calls that were not there
+        _gate.wait_for(lambda: not _in_flight
+                       or cr.money["spent"] + sum(_in_flight) + ceiling <= SPEND_LIMIT)
         if _stopped.is_set():
             raise cr.BudgetStop("not sent, because another call failed")
-        _in_flight[0] += ceiling
+        _in_flight.append(ceiling)
     try:
         return cr.recorded_invoke(build_chain, payload, **kwargs)
     except cr.BudgetStop:
@@ -66,7 +68,7 @@ def careful_invoke(build_chain, payload, **kwargs):
         raise
     finally:
         with _gate:
-            _in_flight[0] = max(0.0, _in_flight[0] - ceiling)
+            _in_flight.remove(ceiling)
             _gate.notify_all()
 
 

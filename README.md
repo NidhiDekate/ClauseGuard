@@ -4,7 +4,9 @@
 
 ClauseGuard reads every paragraph of a lease, labels each one, puts the ones that could cost you the most first, and explains each in a sentence a non-lawyer can act on. It uses AI, so it can miss things or get them wrong, and it is not legal advice.
 
-The app only checks leases. The test set also has clauses from two Terms of Service documents, but the app does not check that kind of document.
+The app checks leases, terms and conditions, privacy policies, job contracts, insurance policies, loans, service contracts and other agreements. `google/gemini-3.6-flash` rates leases, and `google/gemini-3.8-flash` rates everything else. If one of them fails, `anthropic/claude-sonnet-5.6` does its work.
+
+**For the app as it is now, only leases have our own labelled test set.** The older 53 clauses below also come from two Terms of Service documents, but they were used on the older pipeline. For other agreements, the models were only compared on terms of service that legal experts had marked (`evaluation/expert_check.py`).
 
 ## Live demo
 
@@ -94,15 +96,15 @@ That single finding invalidated every number in the project and produced `docs/0
 
 The app is `streamlit_app.py`. It works like this:
 
-1. It splits the lease into its own paragraphs (`src/rag/splitter.py`).
+1. It splits the document into its own paragraphs (`src/rag/splitter.py` for leases, `src/rag/agreement_splitter.py` for the rest).
 2. It sends them to the model five at a time, and asks it to rate each one (`src/raters.py`).
 3. If a paragraph comes back without a full rating, it asks for that one once more. A paragraph that still has no rating is shown as "not checked".
-4. It puts the concerning paragraphs first, with the worst harm at the top.
+4. It puts the concerning paragraphs first. In a lease, the worst harm is at the top. In another agreement with more than 12 of them, one last call compares them all and picks the ones to read first, 12 at most (`src/read_first.py`). The others are still in the report.
 5. It shows every paragraph on the screen and in a PDF.
 
-The order of harm is: you could lose your home, you could owe money with no upper limit, you give up a right, the landlord decides alone, you could owe a set amount. Home is first because it is the place where you stay and operate from. If you lose your home, you lose stability, safety and peace of mind.
+The order of harm in a lease is: you could lose your home, you could owe money with no upper limit, you give up a right, the landlord decides alone, you could owe a set amount. Home is first because it is the place where you stay and operate from. If you lose your home, you lose stability, safety and peace of mind.
 
-The app uses `gemini-3.6-flash` through OpenRouter. If that fails, a backup model does the work, `gpt-oss-120b` on Groq. The backup is slower and can take up to 3 minutes. When it has to wait, the app says so on the screen. The report also says that a backup model was used.
+All models go through OpenRouter: `gemini-3.6-flash` for leases, `gemini-3.8-flash` for other agreements and for finding out what kind of document it is, and `claude-sonnet-5.6` as the backup for everything. The backup has its own key, so it also works when the main key has no money left. It gets 3 minutes for a document. When it has to wait, the app says so on the screen. The report also says that a backup model was used, and when both models failed.
 
 The API and `frontend/app.py` still use the older pipeline. The Reviewer, the vector search, LangGraph and MCP are only used there:
 
@@ -137,13 +139,13 @@ Listed because a project that names its own limits is easier to trust than one t
 - **The MCP server is not finished.** Only the older API uses it, inside its own process. It has never been run as a separate process.
 - **Observability is tracing only.** LangSmith records every call, but no evaluator or alert runs on top of it, and nothing is measured from live traffic.
 - **Sample sizes are small.** 53 clauses, 28 held-out, 12 retrieval cases. One case in the retrieval set is 8 percentage points. Most results here are suggestive.
-- **The Groq free tier is a single point of failure for the Reviewer in the older API.** The new app has no Reviewer and uses Groq only for the backup model. The older API runs `gemini-3.6-flash` on the classifier and `gpt-oss-120b` on the Reviewer, each falling back to the other's model. When Groq's daily limit is reached the Reviewer falls back to gemini, so both nodes run the same model and the Reviewer stops being an independent check. The older API does not tell you when this happens. This was found in production, not in testing, when the live app still used the older pipeline; see `ENGINEERING_JOURNAL.md` entry 31.
+- **The Groq free tier is a single point of failure for the Reviewer in the older API.** The new app has no Reviewer and does not use Groq. The older API runs `gemini-3.6-flash` on the classifier and `gpt-oss-120b` on the Reviewer, each falling back to the other's model. When Groq's daily limit is reached the Reviewer falls back to gemini, so both nodes run the same model and the Reviewer stops being an independent check. The older API does not tell you when this happens. This was found in production, not in testing, when the live app still used the older pipeline; see `ENGINEERING_JOURNAL.md` entry 31.
 
 ## Tech stack
 
 LangGraph, LangChain, MCP (FastMCP), FastAPI, Streamlit, Docker, SQLite, Chroma, Pinecone, sentence-transformers (all-MiniLM-L6-v2), Groq, OpenRouter, fpdf2.
 
-The app itself only uses Streamlit, LangChain, SQLite, fpdf2, OpenRouter and Groq. The rest is for the older API and the experiments.
+The app itself only uses Streamlit, LangChain, SQLite, fpdf2 and OpenRouter. The rest is for the older API and the experiments.
 
 ## Running it
 
@@ -151,11 +153,11 @@ The app:
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env          # add GROQ_API_KEY and OPENROUTER_API_KEY
+cp .env.example .env          # add OPENROUTER_API_KEY, and OPENROUTER_BACKUP_API_KEY for the backup model
 streamlit run streamlit_app.py
 ```
 
-The tests, the evaluations and the API need the full list, which includes the first one:
+The tests, the evaluations and the API need the full list, which includes the first one. The API also needs `GROQ_API_KEY`:
 
 ```bash
 pip install -r requirements-full.txt

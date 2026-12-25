@@ -97,12 +97,12 @@ def test_a_failure_in_one_run_does_not_touch_a_healthy_run(two_visitors):
 def test_a_healthy_run_does_not_erase_the_failure_of_another(two_visitors):
     two_visitors.broken = "A"
     # stop A on the backup model, so it has no chance to record the failure again
-    two_visitors.pause_at = lambda provider: provider == "groq"
+    two_visitors.pause_at = lambda provider: provider == "backup"
     a = finished(analyze())
     b = finished(two_visitors.b, PA)
     assert BACKUP in a, "B's run erased A's warning"
     assert BACKUP not in b, "B was warned about A's failure"
-    assert two_visitors.of("A") == ["openrouter"] + ["groq"] * 3, "A forgot that Gemini had failed"
+    assert two_visitors.of("A") == ["openrouter"] + ["backup"] * 3, "A forgot that Gemini had failed"
     assert set(two_visitors.of("B")) == {"openrouter"}
 
 

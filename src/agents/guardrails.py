@@ -20,6 +20,7 @@ MIN_DOCUMENT_CHARS = 50  # basically empty, nothing worth analyzing
 # a lease uses words from at least 3 of these 10 groups. each group counts once,
 # however often its words appear.
 MIN_LEASE_WORDS = 3
+MIN_PARTY_WORDS = 2  # for is_a_lease()
 _MOVE = r"move[-\u2010-\u2015]"  # a pasted lease can have another kind of hyphen
 LEASE_WORDS = (
     r"landlords?|lessors?",
@@ -115,13 +116,22 @@ def validate_document(text, most_chars=MAX_DOCUMENT_CHARS):
         )
 
 
-def looks_like_a_lease(text):
-    """A simple word count, no AI. True when at least 3 of the 10 groups appear."""
+def _count(words, text):
     # whole words only, so "parent" is not "rent". not \b, because that would miss
     # the word in "Tenant______", as on a blank form.
-    found = sum(bool(re.search(rf"(?<![^\W_])(?:{words})(?![^\W_])", text, re.IGNORECASE))
-                for words in LEASE_WORDS)
-    return found >= MIN_LEASE_WORDS
+    return len(re.findall(rf"(?<![^\W_])(?:{words})(?![^\W_])", text, re.IGNORECASE))
+
+
+def looks_like_a_lease(text):
+    """A simple word count, no AI. True when at least 3 of the 10 groups appear."""
+    return sum(_count(words, text) > 0 for words in LEASE_WORDS) >= MIN_LEASE_WORDS
+
+
+def is_a_lease(text):
+    """The same, and sure enough to not ask the AI: a landlord or a tenant is named at least
+    twice in all. The terms of an app can rent, sublet and vacate, but they have neither."""
+    landlord, tenant = LEASE_WORDS[:2]
+    return looks_like_a_lease(text) and _count(f"{landlord}|{tenant}", text) >= MIN_PARTY_WORDS
 
 
 def check_call_budget(categories):

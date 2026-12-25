@@ -62,16 +62,24 @@ _TITLE_CHARS, _TITLE_WORDS = 100, 12
 _NOT_IN_A_TITLE = re.compile(r"_{3}|\.{3}|\b(?:19|20)\d\d\b")
 _STREET = (r"(?i:street|st|avenue|ave|road|rd|way|lane|ln|drive|dr|boulevard|blvd|court|ct|place|pl|square|sq|parkway|pkwy"
            r"|highway|hwy|loop|terrace|circle)")
+# a place where a letter can go
+_POSTAL = "|".join((
+    r"\b(?:\d{1,6}[A-Za-z]?|(?i:one|two|three|four|five|six|seven|eight|nine|ten))\s+(?:[A-Z][\w.'-]*\s+){1,4}"
+    + _STREET + r"\b(?=\.?\s*(?:$|[,;\d]))",                                # 1 Example Loop
+    r"\b(?i:p\.?\s?o\.?\s+box|suite)\s+#?\d",
+    r"\b[A-Z]{2},?\s+\d{5}(?:-\d{4})?\b|\b[A-Z]{1,2}\d[A-Z\d]?\s+\d[A-Z]{2}\b",  # CA 95014, SW1A 1AA
+))
+# a line that only an address has: "Attn: Copyright Agent", "MS: 1IPL"
+_ADDRESS_ONLY = (r"^\W*(?:(?i:attn|c/o|mail\s?stop)\b|(?:MS\b|M/S\b):?\s*[\w-]*\d"
+                 r"|(?i:attention:?\s+(?:[\w&]+\s+){0,3}(?:agent|department|dept|team|office|officer|counsel|manager)\s*$))")
 _CONTACT = re.compile("|".join((
     r"@|(?i:https?:|www\.)",
     r"(?<![\w.])[\w-]{2,}(?:\.[\w-]{2,})*\.[A-Za-z]{2,}(?!\w)",             # zipp.com, also with /legal after it
     r"(?<![\w.,$])\+?(?:[().\s-]*\d){7,}(?![\w,])",                        # 7 digits or more: a phone number
     r"\b8\d\d-[A-Z\d-]{6,}",                                               # 1-800-MY-PHONE
-    r"\b(?:\d{1,6}[A-Za-z]?|(?i:one|two|three|four|five|six|seven|eight|nine|ten))\s+(?:[A-Z][\w.'-]*\s+){1,4}"
-    + _STREET + r"\b(?=\.?\s*(?:$|[,;\d]))",                                # 1 Example Loop
-    r"\b(?i:p\.?\s?o\.?\s+box|suite)\s+#?\d",
-    r"\b[A-Z]{2},?\s+\d{5}(?:-\d{4})?\b|\b[A-Z]{1,2}\d[A-Z\d]?\s+\d[A-Z]{2}\b",  # CA 95014, SW1A 1AA
-)))
+    _POSTAL, _ADDRESS_ONLY)))
+# "Contact Us" right above an address is a title, "Copyright Agent" is who it goes to
+_ABOUT_AN_ADDRESS = re.compile(r"(?i:\b(?:contact|address|notices?|reach|write|mail|questions?|where|how)\b)")
 
 # "U.S." and "Pte. Ltd." have a full stop, but the title or the sentence goes on
 _COMPANY = r"(?i:pte|ltd|inc|corp|co|pty|sdn|bhd)\."
@@ -89,6 +97,7 @@ class _Line:
         self.heading = ""     # the title, when the line is a heading with no number
         self.inside = False   # that heading is between two points of one agreement
         self.contents = False  # it is in a table of contents
+        self.address = False   # it is a line of an address
 
 
 def quiet(text):
@@ -99,6 +108,26 @@ def quiet(text):
 def is_contact(text):
     """True when there is a phone number, an email, an address or a web link in it."""
     return bool(_CONTACT.search(text))
+
+
+def address_lines(texts):
+    """The positions of the lines that are part of an address: the ones with a street, a box
+    or a postal code, and the short lines around them, like the name and "Copyright Agent"."""
+    def short(text):
+        said = quiet(text.strip())
+        return bool(said) and len(said) <= 60 and len(said.split()) <= 8 and not re.search(r"[.;:!?]$", said)
+
+    found, first = set(), 0
+    while first < len(texts):
+        last = first
+        while last < len(texts) and short(texts[last]):
+            last += 1
+        postal = [i for i in range(first, last) if re.search(_POSTAL, texts[i])]
+        if postal:  # what comes below the last one can be the next title
+            start = first + (postal[0] > first and bool(_ABOUT_AN_ADDRESS.search(texts[first])))
+            found.update(range(start, postal[-1] + 1))
+        first = last + 1
+    return found | {i for i, text in enumerate(texts) if re.search(_ADDRESS_ONLY, text)}
 
 
 def _plain(text):
@@ -147,6 +176,8 @@ def _read_lines(text):
     def right_after(i):
         return _text_of(lines, i + 1, len(lines))
 
+    for i in address_lines([line.text for line in lines]):
+        lines[i].address = True
     for i, line in enumerate(lines):
         for kind, pattern in _NUMBERING.items():
             if m := pattern.match(line.text):
@@ -159,7 +190,7 @@ def _read_lines(text):
                     value = _VALUE[kind](name)
                 line.marks[kind] = (value, name)
     for i, line in enumerate(lines):  # after the rest, because it looks at the next line
-        if not line.marks and (m := _BARE_NUMBER.match(line.text)):
+        if not line.marks and not line.address and (m := _BARE_NUMBER.match(line.text)):
             rest = line.text[m.end():]
             if _title(rest, right_after(i)) or not rest.strip():
                 line.marks["number"], line.rest = (int(m.group(1)), m.group(1)), rest
@@ -186,7 +217,7 @@ def _find_headings(lines, right_after):
     for i, below in zip(filled, filled[1:] + [None]):
         line, above = lines[i], lines[i - 1] if i else None
         # with nothing under it, it is not the heading of anything
-        kind = _title(line.text, right_after(i)) if below and not line.marks and not line.bullet else None
+        kind = _title(line.text, right_after(i)) if below and not (line.marks or line.bullet or line.address) else None
         if kind and line.text.rstrip().rstrip("*_").endswith(":"):  # "You must not:" leads into a list
             if lines[below].bullet or lines[below].marks or len(line.text.split()) > 6 or (above and not above.blank):
                 kind = None

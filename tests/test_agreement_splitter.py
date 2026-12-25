@@ -336,7 +336,38 @@ def test_a_contact_block_stays_with_its_section():
     assert [h for _, h in outline(text)] == ["Payment", "Contact Us", "Our Rights"]
 
 
-@pytest.mark.parametrize("title", ["Our 3 Promises", "Right of Way", "Payment 100", "The 7 Day Trial", "Your Way", "Place of Work",
+ADDRESS = ["Zipp Inc.", "Attn: Copyright Agent", "One Example Park Way", "MS: 1IPL", "Springfield, CA 95014"]
+
+
+@pytest.mark.parametrize("line", ["MS: 1IPL", "MS: 169-3IPL", "M/S 12-B", "Attn: Copyright Agent", "ATTN: LEGAL", "Attn Legal Department",
+                                  "Attention: Copyright Agent", "c/o Zipp Media", "Mail Stop 4"])
+def test_a_line_that_only_an_address_has_is_never_a_title(line):
+    """Also with an empty line around it, as in text that was copied from a web page."""
+    text = join("Your Plan\n\n" + SENTENCE * 2, f"Zipp Inc.\n\n{line}\n\n{SENTENCE * 2}", "Our Rights\n\n" + SENTENCE * 2)
+    assert set(h for _, h in outline(text)) == {"Your Plan", "Our Rights"}
+
+
+@pytest.mark.parametrize("block", [
+    ADDRESS, ADDRESS[1:], [ADDRESS[0], "Legal Department", *ADDRESS[2:]], ["Copyright Agent", *ADDRESS[2:]],
+    ["Copyright Agent", "Zipp, Inc.", "12 Example Street", "Springfield, CA 95014"], ["Zipp Media Group", "Example House", "2 Example Loop"],
+    ["COPYRIGHT AGENT", "ZIPP MEDIA", "P.O. Box 12"], [*ADDRESS, "United States"][1:-1]])
+def test_no_line_of_an_address_is_a_title(block):
+    text = join("Your Plan\n\n" + SENTENCE * 2, "Copyright\n\nSend your claim to this address.\n\n" + "\n".join(block), "Our Rights\n\n" + SENTENCE * 2)
+    assert [h for _, h in outline(text)] == ["Your Plan", "Copyright", "Our Rights"]
+
+
+@pytest.mark.parametrize("title", ["Contact Us", "NOTICES", "Our Address", "How To Reach Us"])
+def test_the_title_right_above_an_address_stays(title):
+    text = join("Your Plan\n\n" + SENTENCE * 2, title + "\n" + "\n".join(ADDRESS), "Our Rights\n\n" + SENTENCE * 2)
+    assert [h for _, h in outline(text)] == ["Your Plan", title, "Our Rights"]
+
+
+def test_a_house_number_is_not_the_number_of_a_section():
+    text = join("1. PLAN\n" + SENTENCE, "Zipp Media\n2 Example Loop\nSpringfield, CA 95014", "2. RIGHTS\n" + SENTENCE, "3. LAW\n" + SENTENCE)
+    assert [h for _, h in outline(text)] == ["PLAN", "RIGHTS", "LAW"]
+
+
+@pytest.mark.parametrize("title", ["Our 3 Promises", "Attention To Detail", "MS Office Users", "ATTENTION: READ THIS FIRST", "Right of Way", "Payment 100", "The 7 Day Trial", "Your Way", "Place of Work",
                                    "Terms for U.S. Customers", "Customers in the U.S.", "Road Rules"])
 def test_these_are_still_titles(title):
     assert _title(title, SENTENCE)

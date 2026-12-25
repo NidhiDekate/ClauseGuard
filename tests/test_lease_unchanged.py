@@ -10,6 +10,11 @@
 # changed. With that sentence put back they were the old ones again, and the ones of
 # the model calls never changed.
 #
+# Recorded a second time the same day, because the backup is now another model, and the
+# report says so when no model worked. Only "backup" (what the backup is sent) and "nothing
+# works" (that, the screen and the PDF) changed. "normal" and "no usual topic", which are
+# the calls to the main model, stayed the same in every part.
+#
 # Models are faked, see test_failures.py. No network, no cost.
 # Run: python -m pytest tests/test_lease_unchanged.py
 # Do not record again to make a test pass. Only when a lease is meant to change:
@@ -28,7 +33,7 @@ from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
 from pypdf import PdfReader
 
-from test_failures import ROOT, click, models, rate_limit, rows  # noqa: F401
+from test_failures import ROOT, click, models, provider_of, rate_limit, rows  # noqa: F401
 from test_not_a_lease import PA, paste
 from test_screen import open_app, ranked
 from test_splitter import BOSTON, FTC
@@ -57,8 +62,9 @@ def record(lease, reply, monkeypatch):
     """What one lease does, from the click on Analyze to the last line of the PDF."""
     calls, pdfs = [], []
 
-    def invoke_on(provider):
+    def invoke_on(provider_of):
         def invoke(self, prompt, config=None, **kwargs):
+            provider = provider_of(self)
             calls.append([provider, self.model_name, self.temperature, self.max_tokens,
                           [[m.type, m.content] for m in prompt.to_messages()]])
             answer = REPLIES[reply](provider, prompt.to_string())
@@ -67,8 +73,8 @@ def record(lease, reply, monkeypatch):
             return AIMessage(content=answer)
         return invoke
 
-    monkeypatch.setattr(ChatOpenAI, "invoke", invoke_on("openrouter"))
-    monkeypatch.setattr(ChatGroq, "invoke", invoke_on("groq"))
+    monkeypatch.setattr(ChatOpenAI, "invoke", invoke_on(provider_of))
+    monkeypatch.setattr(ChatGroq, "invoke", invoke_on(lambda client: "groq"))
     real = st.download_button
     monkeypatch.setattr(st, "download_button",
                         lambda label, data, **kwargs: pdfs.append(data) or real(label, data, **kwargs))
@@ -80,7 +86,7 @@ def record(lease, reply, monkeypatch):
     report = shown[shown.index(["subheader", "2. Your report"]):]
     pdf = PdfReader(io.BytesIO(pdfs[-1]))
     # which calls still try gemini after it fails depends on timing, so that is not compared
-    sent = sorted((c for c in calls if reply not in ("backup", "nothing works") or c[0] == "groq"),
+    sent = sorted((c for c in calls if reply not in ("backup", "nothing works") or c[0] == "backup"),
                   key=json.dumps)
     return {
         "calls": len(sent),

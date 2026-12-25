@@ -7,7 +7,7 @@
  },
  "FTC, backup": {
   "calls": 4,
-  "sent": "e56a4f2e115248f0eccea29119d8168cd690f409f750d15325899baf4b5ef5ec",
+  "sent": "046853c314aead1fca788a70a68c01910d97fa58eec519135d307210a3013211",
   "screen": "939813582d3f97a22ca1598ad04738d3685e5a8ffe8d4cbe2b05f4b2d2ea52ae",
   "pdf": "920b2c2a9df69e0653ccca2bdebc42796ab694d0d75775d797d1e43d88b72801"
  },
@@ -19,9 +19,9 @@
  },
  "FTC, nothing works": {
   "calls": 6,
-  "sent": "e89ab82da82fc840fa42046a893f763520985ad817c8dbbadbaef2f99af54fd7",
-  "screen": "3b47a8e031425f807adc5dd90f64c6b1196610e05de610d0f3c52d0d5195e5af",
-  "pdf": "f13a156c9a452d704399a5af62ff98be98ccf3fad0985b5e5f05fb011afb0638"
+  "sent": "dc17ae51383ec6db64423a86ddd77b37b7bf8166e200a336d63ed5babe600890",
+  "screen": "e216ae176beb6ce967158b0c4d7b19f2cd00412fd1b46f5112fb45f97e739d6c",
+  "pdf": "3b7e3feb8e8d2a7d9f92e536338be9019724b22c10690fad30e4df4028747ff5"
  },
  "PA, normal": {
   "calls": 11,
@@ -31,7 +31,7 @@
  },
  "PA, backup": {
   "calls": 11,
-  "sent": "2649aa88779d23b42f88dd7bf0dc14c04f2a194b9184e74ac59791dff28bd518",
+  "sent": "40e318f0c244107b03589583cffe910b1530e8f76285b94c3f54c25fb8af820c",
   "screen": "1a0daed768d6ea7118e61e37c46700be0c2f11ecd6bc5b73c9dd7d11d8dfc81a",
   "pdf": "8e118fe95efa707664ac221951e88b710f3786c1e8a488ea4169089832456270"
  },
@@ -43,9 +43,9 @@
  },
  "PA, nothing works": {
   "calls": 22,
-  "sent": "9662e91e7b011c8c5703a4cfb97e4802608558982494e37760f0bb7fcc0997e2",
-  "screen": "3766c99515ef79417454a9fb6d86ff23a52c5e381d7dc41148f9bfe574fa2ff0",
-  "pdf": "973d2a09f992c13c7052e1fde404ce33716fe7c3bd50f8ec8689947906511d53"
+  "sent": "5abbf9a38ac717109801515c6cacdde9f896fd7c2d46e7d8781ef45679133ff4",
+  "screen": "9eecdd7ac6c456a4a3624702dde401eb8d3151662cf288d5e04800729aea5f7d",
+  "pdf": "0d5fe9167ceb6e86367480078ee19fdcc750e4e7fa390f58c126eab88de010df"
  },
  "Boston, normal": {
   "calls": 18,
@@ -55,7 +55,7 @@
  },
  "Boston, backup": {
   "calls": 18,
-  "sent": "57a39cf7286ca5a1e17a9bd4e74dccbdb0ca136086a2be62e7dafcfb58f6c874",
+  "sent": "b9eff8d72ccf78b93ed8ebb534fa9ccb1a14fefe8182faa0aa24fe65aa69c33b",
   "screen": "57874de0989179d7abc069b6953df118e7db1152b4a3a783bff0d1fc6382fa54",
   "pdf": "ebc0f510fcf765a6cf17b692918c9f30922594518b19bc13f9703c3a481aa913"
  },
@@ -67,8 +67,8 @@
  },
  "Boston, nothing works": {
   "calls": 34,
-  "sent": "e3f1b5c4e7d7b104162099b2dd33b9b05e7b54a131896f4c7ec9feb235c5dad8",
-  "screen": "52053043a8bcb624d86bc81abd1a3eec0fd70c8702f3f551e43e1012d06f8895",
-  "pdf": "909dc67f2cdb0d16190f0f0e34eab69bdcb5d64ff93041f44307803c40b6d20e"
+  "sent": "7cfc04f3e15d08fd5a725906c4f196631a5814d75ca440763f310b9ab6924603",
+  "screen": "1204c09582968e5776a16e077855ab288897fc8c074b19ae49a25e3c40804aeb",
+  "pdf": "2d4abf5870e0276b5ec3aef6807b169d5fac95d4474ae78794c73b65fa62ce55"
  }
 }

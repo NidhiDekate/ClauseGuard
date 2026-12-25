@@ -128,6 +128,46 @@ def test_a_word_beside_a_form_blank_counts():
     assert guardrails.looks_like_a_lease("Landlord_______ Tenant_______ _rent_ $____")
 
 
+# --- it only decides when a landlord or a tenant is named twice ---
+
+APP_TERMS = """CALM APP TERMS
+1. RENT. You may rent a course for a week. You may not sublease or sublet your account.
+2. ENDING. When we close your account you must vacate the community premises at once.
+"""
+
+
+@pytest.mark.parametrize("words", ["landlord ... landlord", "Tenant and Landlord", "LESSOR / lessee's", "renters, renter", "Landlord____ Tenant____"])
+def test_two_in_all_are_enough(words):
+    assert guardrails.is_a_lease(f"{words}. The rent and the premises.")
+
+
+@pytest.mark.parametrize("words", ["", "landlord", "one tenant", "parent, subtenant, tenancy, tenant", "renting a rental"])
+def test_fewer_than_two_are_not(words):
+    text = f"{words}. The rent, the premises, eviction and the sublease."
+    assert guardrails.looks_like_a_lease(text) and not guardrails.is_a_lease(text)
+
+
+def test_two_are_not_enough_without_the_other_words():
+    assert not guardrails.is_a_lease("The landlord of the pub is not a tenant of this story.")
+
+
+@pytest.mark.parametrize("answer, lease", [("terms and conditions", False), ("lease", True)])
+def test_then_the_ai_is_asked(models, monkeypatch, answer, lease):  # noqa: F811
+    assert guardrails.looks_like_a_lease(APP_TERMS)
+    monkeypatch.setitem(test_failures.GOOD_REPLIES, "type", f'{{"type": "{answer}"}}')
+    app = click(paste(APP_TERMS), "Analyze")
+    assert [node for node, _ in models.calls].count("type") == 1
+    assert ("Read as: terms and conditions" in page_text(app)) != lease
+    assert MAY_BE_WRONG not in page_text(app)
+
+
+def test_a_lease_chosen_by_hand_gets_no_new_warning(models):  # noqa: F811
+    """Many real leases say Owner and Resident. The words decide less now, but the warning
+    "this may not be a lease" is for the same texts as before."""
+    text = "1. RENT. Resident pays the rent to Owner.\n2. USE. The premises are a home.\n3. ENDING. Resident may not sublet."
+    assert MAY_BE_WRONG not in page_text(analyze_as_lease(text))
+
+
 # --- the cases on the screen ---
 
 @pytest.mark.parametrize("sample, lease", [("FTC sample lease", FTC), ("PA lease template", PA)], ids=["FTC", "PA"])

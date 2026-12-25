@@ -13,7 +13,7 @@ from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
 
 from test_agreement_splitter import DOCUMENTS
-from test_failures import rate_limit
+from test_failures import provider_of, rate_limit
 from test_raters import model, prompt_file  # noqa: F401
 from test_splitter import FTC
 
@@ -31,20 +31,22 @@ JOB = next(t for t in TYPES if t.choice == "Job contract")
 def typist(monkeypatch):
     """A model that says what kind of document it is. typist.answer is text or an exception."""
     class Typist:
-        answer, calls = '{"type": "privacy policy"}', []
+        answer, backup, calls = '{"type": "privacy policy"}', None, []  # backup None: it says the same
 
     Typist.calls = []
 
-    def invoke_on(provider):
+    def invoke_on(provider_of):
         def invoke(self, prompt, config=None, **kwargs):
+            provider = provider_of(self)
             Typist.calls.append({"provider": provider, "model": self, "messages": prompt})
-            if isinstance(Typist.answer, Exception):
-                raise Typist.answer
-            return AIMessage(content=Typist.answer)
+            answer = Typist.backup if provider == "backup" and Typist.backup else Typist.answer
+            if isinstance(answer, Exception):
+                raise answer
+            return AIMessage(content=answer)
         return invoke
 
-    monkeypatch.setattr(ChatOpenAI, "invoke", invoke_on("openrouter"))
-    monkeypatch.setattr(ChatGroq, "invoke", invoke_on("groq"))
+    monkeypatch.setattr(ChatOpenAI, "invoke", invoke_on(provider_of))
+    monkeypatch.setattr(ChatGroq, "invoke", invoke_on(lambda client: "groq"))
     return Typist
 
 
@@ -77,17 +79,27 @@ def test_an_answer_with_something_around_it(typist, answer):
     assert find_type("Some text.").choice == "Privacy policy"
 
 
-@pytest.mark.parametrize("answer", ["", "privacy", "{}", '{"type": null}', '{"type": "poem"}', '{"type": ["lease"]}', '{"type": "leas',
-                                    rate_limit(), RuntimeError("down"), TimeoutError()])
-def test_when_the_call_fails_there_is_no_type_and_no_second_call(typist, answer):
+@pytest.mark.parametrize("answer", ["", "privacy", "{}", '{"type": null}', '{"type": "poem"}', '{"type": ["lease"]}', '{"type": "leas'])
+def test_an_answer_that_is_not_a_type_is_not_asked_again(typist, answer):
     typist.answer = answer
     assert find_type("Some text.") is None
     assert [c["provider"] for c in typist.calls] == ["openrouter"]
 
 
-def test_a_missing_key_is_a_failed_call(typist, monkeypatch):
-    monkeypatch.setenv("OPENROUTER_API_KEY", "")
+@pytest.mark.parametrize("error", [rate_limit(), RuntimeError("down"), TimeoutError()])
+def test_when_the_call_fails_the_backup_is_asked_once(typist, error):
+    typist.answer, typist.backup = error, '{"type": "privacy policy"}'
+    assert find_type("Some text.").choice == "Privacy policy"
+    typist.backup = error
+    typist.calls.clear()
     assert find_type("Some text.") is None
+    assert [c["provider"] for c in typist.calls] == ["openrouter", "backup"]
+
+
+def test_without_the_main_key_the_backup_is_asked(typist, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
+    assert find_type("Some text.").choice == "Privacy policy"
+    assert [c["provider"] for c in typist.calls] == ["backup"]
 
 
 def test_only_the_first_6000_characters_are_sent(typist):

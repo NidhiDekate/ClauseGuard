@@ -357,8 +357,9 @@ def careful_invoke(budget, model, run):
         cost = most  # until it is known. a call that was cut off may be billed
         try:
             chat = llm.build_model(model.id, "openrouter", temperature=0 if model.temperature else None)
-            reply = llm.invoke_with_fallback(build_chain, payload, model_name=model.id, provider="openrouter",
-                                             primary=chat, **kwargs)
+            # this model, whatever the raters name for the app
+            reply = llm.invoke_with_fallback(build_chain, payload, **{
+                **kwargs, "model_name": model.id, "provider": "openrouter", "primary": chat})
             usage = reply.usage_metadata or {}
             cost = ((reply.response_metadata.get("token_usage") or {}).get("cost")
                     or usage.get("input_tokens", 0) * model.most_in + usage.get("output_tokens", 0) * model.price_out

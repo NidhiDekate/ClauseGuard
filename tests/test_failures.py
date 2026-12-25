@@ -18,6 +18,7 @@ from pathlib import Path
 # nothing to LangSmith.
 os.environ["GROQ_API_KEY"] = "fake"
 os.environ["OPENROUTER_API_KEY"] = "fake"
+os.environ["OPENROUTER_BACKUP_API_KEY"] = "fake backup"
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
@@ -41,12 +42,18 @@ from splitter import split_lease  # noqa: E402
 
 GOOD_REPLIES = {
     "type": '{"type": "terms and conditions"}',
+    "picks": '{"first": []}',  # not usable, so the app falls back on its own rule
     "reviewer": '{"best": 1, "reason": "it matches"}',
     "calculator": '{"flat_fee": 25, "daily_fee": 5, "grace_period_days": 3}',
     "classifier": '{"label": "concerning", "reason": "This could cost you money."}',
 }
 LATE_FEES = "late fees and rent payment terms"
 FTC = (ROOT / "data/sample_docs/ftc_lease_sample.txt").read_text(encoding="utf-8")
+
+
+def provider_of(client):
+    """"openrouter" for the main key, "backup" for the backup key. Both go to the same address."""
+    return {"fake": "openrouter", "fake backup": "backup"}[client.openai_api_key.get_secret_value()]
 
 
 def rate_limit():
@@ -73,6 +80,8 @@ def rows(prompt_text, special=None, **normal):
 def node_for(prompt_text):
     if "You sort documents for ClauseGuard" in prompt_text:
         return "type"
+    if "You choose what to read first for ClauseGuard" in prompt_text:
+        return "picks"
     if asked(prompt_text):
         return "rater"
     if "choosing which retrieved clause" in prompt_text:
@@ -96,8 +105,9 @@ def models(monkeypatch):
     fake = Models()
     fake.calls = []
 
-    def invoke_on(provider):
+    def invoke_on(provider_of):
         def invoke(self, prompt, config=None, **kwargs):
+            provider = provider_of(self)
             text = prompt.to_string() if hasattr(prompt, "to_string") else "\n".join(m.content for m in prompt)
             node = node_for(text)
             fake.calls.append((node, provider))
@@ -110,8 +120,8 @@ def models(monkeypatch):
     async def one_clause_per_category(document_text, categories, k=3):
         return {c: [f"Clause text about {c}."] for c in categories}
 
-    monkeypatch.setattr(ChatGroq, "invoke", invoke_on("groq"))
-    monkeypatch.setattr(ChatOpenAI, "invoke", invoke_on("openrouter"))
+    monkeypatch.setattr(ChatGroq, "invoke", invoke_on(lambda client: "groq"))
+    monkeypatch.setattr(ChatOpenAI, "invoke", invoke_on(provider_of))
     monkeypatch.setattr(graph, "_search_all_categories", one_clause_per_category)
     monkeypatch.setattr(logging_db, "log_request", lambda *args, **kwargs: None)
     monkeypatch.setattr(guardrails, "_runs", {"day": None, "started": 0})  # a new day for every test
@@ -265,11 +275,12 @@ def test_the_backup_model_shows_the_warning(models, capsys):
     assert ("One of the AI models was not available, so a backup model did its work. "
             "Results may differ from a normal run.") in page_text(app).replace("**", "")
     # the model names are for the log, not the visitor
-    assert "gpt-oss" not in page_text(app) and "gemini" not in page_text(app)
-    assert "backup model used: google/gemini-3.6-flash to openai/gpt-oss-120b" in capsys.readouterr().out
-    # calls already under way still try gemini, the rest go straight to gpt-oss
+    assert "sonnet" not in page_text(app) and "gemini" not in page_text(app)
+    assert "backup model used: google/gemini-3.6-flash to anthropic/claude-sonnet-5.6" in capsys.readouterr().out
+    # calls already under way still try gemini, the rest go straight to the backup
     assert 1 <= models.calls.count(("rater", "openrouter")) <= 3
-    assert models.calls.count(("rater", "groq")) == 3
+    assert models.calls.count(("rater", "backup")) == 3
+    assert not any(provider == "groq" for _, provider in models.calls)
 
 
 def test_normal_run_shows_no_warning(models):

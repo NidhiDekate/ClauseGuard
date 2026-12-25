@@ -14,6 +14,7 @@ import time
 from concurrent.futures import Future
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import cache
 
 from dotenv import load_dotenv
 
@@ -21,11 +22,24 @@ from dotenv import load_dotenv
 # .env too, but only after the import, which is too late for FALLBACK_MODEL.
 load_dotenv()
 
+# The model for leases. Agreements have their own, because the new one is not tested on
+# leases yet. evaluation/final_test.py looks at this name to know what a lease uses.
 DEFAULT_MODEL = "google/gemini-3.6-flash"
 DEFAULT_PROVIDER = "openrouter"
 
-# When the primary fails, drop to the free model rather than failing the request.
-# Set CLAUSEGUARD_FALLBACK="" to disable.
+# Everything that is not a lease, and the check of what kind of document it is. Chosen
+# in evaluation/reports/expert_check_second_g2_e88f11a13f20.json.
+AGREEMENT_MODEL = "google/gemini-3.8-flash"
+
+# The backup of the app, for all of it. It has its own key, so that it also works when
+# the main key has no money left. It accepts no temperature.
+BACKUP_MODEL = "anthropic/claude-sonnet-5.6"
+BACKUP_PROVIDER = "openrouter_backup"
+BACKUP_KEY = "OPENROUTER_BACKUP_API_KEY"
+
+# The backup of the older API, src/agents/graph.py. The app does not use it.
+# Set CLAUSEGUARD_FALLBACK="" to turn off every backup, also the one of the app. The
+# evaluation scripts do that, or they would score one model under the name of another.
 FALLBACK_MODEL = os.environ.get("CLAUSEGUARD_FALLBACK", "openai/gpt-oss-120b")
 FALLBACK_PROVIDER = "groq"
 
@@ -39,9 +53,9 @@ class _Run:
         # Circuit breaker. Without it, a provider that is down is rediscovered on
         # every single call: eight concern categories meant eight failed calls
         # before eight fallback calls. Once a model has failed, stop trying it.
-        self.dead = set()
+        self.dead = {}  # {model: the kind of error}
 
-        # What fell back, so the UI can say so. A silent fallback is how the
+        # The work that a backup model really did, so the UI can say so. A silent fallback is how the
         # deployed app ended up running the Reviewer and the classifier on the
         # SAME model, which is the exact thing docs/11 argues against, with
         # nothing on screen to say it had happened.
@@ -96,12 +110,11 @@ def _asked_to_wait(error):
 
 
 class SlowBackup:
-    """Lets the backup model finish a whole document inside its rate limit.
+    """Lets the backup model finish a whole document, also when it is over its rate limit.
 
-    Groq allows gpt-oss-120b 8,000 tokens a minute. The PA lease needs about 30,000,
-    so six calls at once used that up in two seconds and the rest were refused.
-    This sends one call at a time, waits as long as Groq asks, and goes on. It
-    stops when the time is up, or when the wait would not fit in it.
+    It waits as long as the provider asks, and goes on. It stops when the time is up, or
+    when the wait would not fit in it. As many calls at once as the caller makes: it used
+    to be one at a time, for the small limit of Groq, and that is too slow for this model.
 
     Make one for each document. It only ever touches backup calls.
     """
@@ -109,25 +122,47 @@ class SlowBackup:
     def __init__(self, seconds):
         self.first_wait = Future()  # done as soon as it has to wait, for whoever tells the visitor
         self._ends = time.monotonic() + seconds
-        self._turn = threading.Lock()
+        self._lock = threading.Lock()
 
     def run(self, call):
         """call(seconds) makes the call and may take that long at most."""
-        with self._turn:
-            while True:
-                left = self._ends - time.monotonic()
-                if left <= 0:
-                    raise TimeoutError("no time left for the backup model")
-                try:
-                    return call(left)
-                except Exception as e:
-                    wait = _asked_to_wait(e)
-                    if wait is None or time.monotonic() + wait >= self._ends:
-                        raise
+        while True:
+            left = self._ends - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("no time left for the backup model")
+            try:
+                return call(left)
+            except Exception as e:
+                wait = _asked_to_wait(e)
+                if wait is None or time.monotonic() + wait >= self._ends:
+                    raise
+            with self._lock:  # two threads can find out at the same moment
                 if not self.first_wait.done():
                     self.first_wait.set_result(None)
-                print(f"  [backup model is at its limit, waiting {wait:g}s]", flush=True)
-                time.sleep(wait)
+            print(f"  [backup model is at its limit, waiting {wait:g}s]", flush=True)
+            time.sleep(wait)
+
+
+def app_backup():
+    """The backup of the app, as arguments for invoke_with_fallback()."""
+    there = FALLBACK_MODEL and os.environ.get(BACKUP_KEY, "").strip()
+    return {"fallback_model": BACKUP_MODEL if there else "", "fallback_provider": BACKUP_PROVIDER}
+
+
+@cache  # once for each start of the server, not for each click
+def say_if_no_backup():
+    if not app_backup()["fallback_model"]:
+        why = f"{BACKUP_KEY} is not set" if FALLBACK_MODEL else "CLAUSEGUARD_FALLBACK is empty"
+        print(f"  [there is no backup model: {why}]", flush=True)
+
+
+def error_text(error):
+    """An error in words, for the server log. An error can repeat the key that was refused."""
+    text = f"{type(error).__name__}: {error}"
+    for name in ("OPENROUTER_API_KEY", BACKUP_KEY, "GROQ_API_KEY"):
+        if key := os.environ.get(name, "").strip():
+            text = text.replace(key, "[hidden]")
+    return text
 
 
 def _require_key(name, provider):
@@ -154,20 +189,21 @@ def build_model(model_name=None, provider=None, temperature=0, timeout=None):
     model_name = model_name or os.environ.get("CLAUSEGUARD_MODEL", DEFAULT_MODEL)
     provider = provider or os.environ.get("CLAUSEGUARD_PROVIDER", DEFAULT_PROVIDER)
 
-    if provider == "openrouter":
+    if provider in ("openrouter", BACKUP_PROVIDER):
         from langchain_openai import ChatOpenAI
+        backup = provider == BACKUP_PROVIDER
         return ChatOpenAI(
             model=model_name,
-            temperature=temperature,
+            temperature=None if backup else temperature,  # None sends none
             max_retries=0,
             base_url="https://openrouter.ai/api/v1",
-            api_key=_require_key("OPENROUTER_API_KEY", "openrouter"),
+            api_key=_require_key(BACKUP_KEY if backup else "OPENROUTER_API_KEY", provider),
             max_tokens=MAX_OUTPUT_TOKENS,
             timeout=timeout,
         )
 
     if provider != "groq":
-        raise ValueError(f"unknown provider {provider!r}, expected 'groq' or 'openrouter'")
+        raise ValueError(f"unknown provider {provider!r}, expected 'groq', 'openrouter' or {BACKUP_PROVIDER!r}")
 
     _require_key("GROQ_API_KEY", "groq")
     from langchain_groq import ChatGroq
@@ -179,7 +215,7 @@ def build_model(model_name=None, provider=None, temperature=0, timeout=None):
 
 def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
                          fallback_model=None, fallback_provider=None, label="", primary=None,
-                         slow_backup=None):
+                         slow_backup=None, timeout=None):
     """Run a chain, and on ANY provider-level failure rebuild it on the fallback
     model and run it once more.
 
@@ -187,6 +223,10 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
     raise different exception types across three SDKs, and the point is that any
     provider failure degrades instead of breaking. The print is what stops that
     being silent, and a fallback shows in LangSmith as two calls rather than one.
+
+    fallback_model: None is the one of the older API, and "" is no backup.
+
+    timeout: seconds, for the first model. None never stops it.
 
     primary: the first model, already built, for a caller that must not fall back
     when building it fails. Otherwise it is built here.
@@ -199,26 +239,42 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
     # the caller can name its own fallback. the Reviewer runs gpt-oss-120b, which
     # is the global fallback, so without this it would have no fallback at all
     # and a Groq daily limit would take the whole analysis down again.
-    fb_model = fallback_model or FALLBACK_MODEL
+    fb_model = FALLBACK_MODEL if fallback_model is None else fallback_model
     fb_provider = fallback_provider or FALLBACK_PROVIDER
 
-    def run_backup(timeout=None):
+    def one_try(timeout=None):
         return build_chain(build_model(fb_model, fb_provider, timeout=timeout)).invoke(payload)
+
+    def run_backup():
+        reply = slow_backup.run(one_try) if slow_backup else one_try()
+        # only now, because a backup that failed too did no work
+        if not any(f["wanted"] == model_name for f in run.fallbacks):
+            run.fallbacks.append({"label": label or "call", "wanted": model_name,
+                                  "used": fb_model, "error": run.dead[model_name]})
+        return reply
 
     if model_name in run.dead and fb_model and model_name != fb_model:
         # already known to be down in this run. skip straight to the fallback
         # rather than paying for the failure again.
-        return slow_backup.run(run_backup) if slow_backup else run_backup()
+        return run_backup()
 
     try:
-        model = build_model(model_name, provider) if primary is None else primary
+        model = build_model(model_name, provider, timeout=timeout) if primary is None else primary
         return build_chain(model).invoke(payload)
     except Exception as e:
         if not fb_model or model_name == fb_model:
             raise
-        run.dead.add(model_name)
-        run.fallbacks.append({"label": label or "call", "wanted": model_name,
-                              "used": fb_model, "error": type(e).__name__})
+        run.dead[model_name] = type(e).__name__
         print(f"  [{label or model_name} failed ({type(e).__name__}), "
               f"falling back to {fb_model}]", flush=True)
-        return slow_backup.run(run_backup) if slow_backup else run_backup()
+        return run_backup()
+
+
+def ask_once(messages, label, most_tokens, most_seconds):
+    """One small call of the app that is not about a lease. Returns the text of the reply,
+    and raises when the model and its backup both fail."""
+    reply = invoke_with_fallback(
+        lambda model: model.model_copy(update={"max_tokens": most_tokens}), messages,
+        model_name=AGREEMENT_MODEL, provider=DEFAULT_PROVIDER, label=label, timeout=most_seconds,
+        slow_backup=SlowBackup(2 * most_seconds), **app_backup())  # what the first one leaves of it
+    return str(reply.text)

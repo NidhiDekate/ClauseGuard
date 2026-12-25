@@ -14,7 +14,7 @@ from langchain_core.messages import AIMessage
 from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
 
-from test_failures import ROOT, rate_limit  # also sets fake keys
+from test_failures import ROOT, provider_of, rate_limit  # also sets fake keys
 from test_splitter import BOSTON, FTC, UNDER_MAIN
 
 import graph
@@ -50,8 +50,9 @@ def model(monkeypatch):
 
     Model.calls = []
 
-    def invoke_on(provider):
+    def invoke_on(provider_of):
         def invoke(self, prompt, config=None, **kwargs):
+            provider = provider_of(self)
             system, human = prompt.to_messages()
             ids = re.findall(r'<paragraph id="(.*?)">', human.content)
             with Model.lock:
@@ -64,8 +65,8 @@ def model(monkeypatch):
             return AIMessage(content=answer if isinstance(answer, str) else json.dumps(answer))
         return invoke
 
-    monkeypatch.setattr(ChatOpenAI, "invoke", invoke_on("openrouter"))
-    monkeypatch.setattr(ChatGroq, "invoke", invoke_on("groq"))
+    monkeypatch.setattr(ChatOpenAI, "invoke", invoke_on(provider_of))
+    monkeypatch.setattr(ChatGroq, "invoke", invoke_on(lambda client: "groq"))
     return Model
 
 
@@ -287,7 +288,7 @@ def test_the_backup_model_and_its_warning_still_work(model, way):
     with fallback_run() as fallbacks:
         result = rate(FIVE[:1], way)
     assert labels(result) == {"1": "neutral"}
-    assert [(f["label"], f["used"]) for f in fallbacks] == [("rater", "openai/gpt-oss-120b")]
+    assert [(f["label"], f["used"]) for f in fallbacks] == [("rater", "anthropic/claude-sonnet-5.6")]
 
 
 def test_worker_threads_know_that_gemini_failed_in_this_run(model, monkeypatch):
@@ -296,7 +297,7 @@ def test_worker_threads_know_that_gemini_failed_in_this_run(model, monkeypatch):
         rate_limit() if model.calls[-1]["provider"] == "openrouter" else [row(i) for i in ids])
     with fallback_run():
         rate(FIVE, "A")
-    assert [c["provider"] for c in model.calls] == ["openrouter"] + ["groq"] * 5
+    assert [c["provider"] for c in model.calls] == ["openrouter"] + ["backup"] * 5
 
 
 # --- a rating with something missing ---

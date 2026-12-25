@@ -16,7 +16,7 @@ fpdf2==2.9.0
 python-dotenv==1.2.3
 langchain-core==1.6.0
 # both are imported inside build_model() in src/llm.py, so a missing one only
-# shows at the first model call. groq is the backup model.
+# shows at the first model call. the app no longer uses groq, only the older api does.
 langchain-openai==1.6.0
 langchain-groq==1.1.3
 

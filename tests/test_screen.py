@@ -15,7 +15,7 @@ from test_failures import (FTC, ROOT, LATE_FEES, analyze, assert_full_report, cl
 import raters
 import splitter
 
-MY_LEASE = "MY OWN LEASE\n1. RENT. Rent is $900 a month, due on the first day to the Landlord."
+MY_LEASE = "MY OWN LEASE\n1. RENT. Rent is $900 a month, which the Tenant pays on the first day to the Landlord."
 
 
 def open_app():

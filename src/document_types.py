@@ -2,14 +2,14 @@
 # The kinds of agreement the app knows, and the small AI call that finds out which
 # one a document is.
 #
-# A lease is found with the free word check in guardrails.py, before any of this.
+# Most leases are found with the free word check in guardrails.py, before any of this.
 
 from pathlib import Path
 from typing import NamedTuple
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from llm import build_model
+from llm import ask_once, error_text
 from parsing import extract_json
 
 PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "document_type_v1.txt"
@@ -49,16 +49,16 @@ _ANSWERS = {**{t.choice.lower(): t for t in TYPES}, NOT_AN_AGREEMENT: NOT_AN_AGR
 
 
 def find_type(text):
-    """Ask the AI once. Returns a DocumentType, NOT_AN_AGREEMENT, or None when the
-    call failed or the answer is not one of these. There is no second try and no
-    backup model: without an answer the document is checked as an other agreement."""
+    """Ask the AI once, and the backup model when that fails. Returns a DocumentType,
+    NOT_AN_AGREEMENT, or None when both failed or the answer is not one of these.
+    Without an answer the document is checked as an other agreement."""
     start = text.strip()[:FIRST_CHARS].replace("<", "&lt;").replace(">", "&gt;")
     try:
-        model = build_model(timeout=MOST_SECONDS).model_copy(update={"max_tokens": MOST_TOKENS})
-        reply = model.invoke([SystemMessage(PROMPT_PATH.read_text(encoding="utf-8")),
-                              HumanMessage(f"<document>\n{start}\n</document>")])
-        return _ANSWERS[extract_json(str(reply.text), "type")["type"].strip().lower()]
+        reply = ask_once([SystemMessage(PROMPT_PATH.read_text(encoding="utf-8")),
+                          HumanMessage(f"<document>\n{start}\n</document>")],
+                         "document type", MOST_TOKENS, MOST_SECONDS)
+        return _ANSWERS[extract_json(reply, "type")["type"].strip().lower()]
     except Exception as e:
         # for the server log only. the raw error can hold account details
-        print(f"  [document type not found: {type(e).__name__}: {e}]", flush=True)
+        print(f"  [document type not found: {error_text(e)}]", flush=True)
         return None
