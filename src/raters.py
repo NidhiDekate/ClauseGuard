@@ -27,7 +27,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from lease_topics import OTHER, TOPICS
 from llm import SlowBackup, in_this_run, invoke_with_fallback
 
-RULES_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "clause_classifier_v7.txt"
+RULES_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "clause_classifier_v9.txt"
 
 # worst first. the order is a product decision, and the prompt states the same one.
 HARMS = ("home", "open_cost", "right", "landlord_alone", "fixed_cost")
@@ -64,6 +64,7 @@ class Rating(NamedTuple):
     harm: str | None = None    # only when concerning
     topics: tuple = ()         # one or more of TOPICS, or only OTHER
     reason: str | None = None
+    common: str | None = None  # whether the term is common. only for saved results, never shown
 
     @property
     def complete(self):
@@ -167,6 +168,11 @@ def _word(row, name, allowed):
     return value if value in allowed else None
 
 
+def _sentence(row, name):
+    value = row.get(name)
+    return value.strip() or None if isinstance(value, str) else None
+
+
 def _in_list_order(names):
     """Each topic once. "other" only when nothing else fits."""
     return tuple(t for t in TOPICS if t in names) or tuple(t for t in (OTHER,) if t in names)
@@ -184,12 +190,11 @@ def _as_rating(paragraph, row):
     label = _word(row, "label", LABELS)
     if label is None:
         return None
-    reason = row.get("reason")
     return Rating(
         paragraph.id, paragraph.text, label,
         harm=_word(row, "harm", HARMS) if label == "concerning" else None,
         topics=_topics(row),
-        reason=reason.strip() or None if isinstance(reason, str) else None)
+        reason=_sentence(row, "reason"), common=_sentence(row, "common"))
 
 
 def _worst(ratings):

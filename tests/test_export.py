@@ -6,6 +6,7 @@
 # Run: python -m pytest tests/test_export.py
 
 import io
+import json
 import re
 from datetime import datetime, timezone
 
@@ -103,6 +104,17 @@ def test_pdf_says_everything_the_screen_says(models, downloads, backup):  # noqa
         assert line in text, f"on screen but not in the PDF: {line!r}"
     for heading in app.subheader[2:]:
         assert heading.value in text
+
+
+def test_common_is_never_shown(models, downloads):  # noqa: F811
+    """The AI also says whether a term is common. That is for us, not for the visitor."""
+    models.reply = lambda node, provider, text: json.dumps(
+        [{**r, "common": "Zebra is standard."} for r in json.loads(ranked(text))])
+    app = analyze()
+    assert {r.common for r in app.session_state.saved["report"].ratings if r.label} == {"Zebra is standard."}
+    everything = page_text(app) + "".join(m.value for m in app.markdown)  # with the html of the map
+    assert "Reason 6." in everything and "zebra" not in everything.lower()
+    assert "Reason 6." in pdf_text(downloads[-1]) and "zebra" not in pdf_text(downloads[-1]).lower()
 
 
 def test_every_paragraph_is_in_the_pdf(models, downloads):  # noqa: F811

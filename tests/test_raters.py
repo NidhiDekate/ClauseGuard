@@ -314,7 +314,7 @@ def test_an_incomplete_rating_is_asked_once_more(model, way):
 def test_a_concern_is_kept_even_when_the_rest_never_comes(model, way):
     model.reply = lambda ids, attempt: [{"id": i, "label": "concerning"} for i in ids]
     result = rate(FIVE, way)
-    assert {tuple(r[2:]) for r in result.ratings} == {("concerning", None, (), None)}
+    assert {tuple(r[2:]) for r in result.ratings} == {("concerning", None, (), None, None)}
     assert ("incomplete", ["1", "2", "3", "4", "5"]) in kinds(result)
 
 
@@ -635,6 +635,51 @@ def test_the_topics_are_the_eight_the_app_uses_today():
     assert "{" not in rules.split("[{")[0], "a placeholder was left in"
 
 
-def test_the_live_app_still_uses_v6():
+def prompt_file(version):
+    return (raters.RULES_PATH.parent / f"clause_classifier_{version}.txt").read_text(encoding="utf-8")
+
+
+def test_v9_is_v7_with_only_three_changes():
+    v7, v9 = prompt_file("v7"), prompt_file("v9")
+    two_things = next(line for line in v7.splitlines() if line.startswith("- Your reason must state two things"))
+    for old, new in (
+            (two_things,
+             '- Give two separate sentences. "common": whether the term is common in documents of this kind. '
+             '"reason": what the clause does to the person. The reason must not say whether the term is standard, '
+             'common, usual, typical or routine. For example, common: "This is standard in leases." '
+             'reason: "You keep paying rent even if you cannot live in the place."'),
+            ("and then say whether it is standard in your reason.", "and then say whether it is standard in common."),
+            ('"reason": "one sentence explanation"}]',
+             '"common": "one sentence on whether the term is common", "reason": "one sentence explanation"}]')):
+        assert v7.count(old) == 1
+        v7 = v7.replace(old, new)
+    assert v9 == v7
+
+
+def test_the_app_uses_v9():
+    assert raters.RULES_PATH.name == "clause_classifier_v9.txt"
+
+
+# --- "common" is kept, and never needed ---
+
+@EVERY_WAY
+def test_common_is_kept_next_to_the_reason(model, way):
+    model.reply = lambda ids, attempt: [{**row(i), "common": f" Number {i} is standard. "} for i in ids]
+    result = rate(FIVE, way)
+    assert [r.common for r in result.ratings] == [f"Number {n} is standard." for n in range(1, 6)]
+    assert {r.reason for r in result.ratings} == {"A reason."}
+
+
+@EVERY_WAY
+@pytest.mark.parametrize("common", [{}, {"common": None}, {"common": " "}, {"common": 5}, {"common": ["x"]}])
+def test_a_rating_without_common_still_counts(model, way, common):
+    model.reply = lambda ids, attempt: [{**row(i, "concerning", "home"), **common} for i in ids]
+    result = rate(FIVE, way)
+    assert all(r.complete and r.common is None for r in result.ratings)
+    assert result.problems == []
+    assert len(model.calls) == (5 if way == "A" else 1), "it is not asked again"
+
+
+def test_the_old_pipeline_still_uses_v6():
     import classify_clause
     assert classify_clause.PROMPT_VERSION == "v6"
