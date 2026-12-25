@@ -17,8 +17,6 @@ chromadb==1.5.9
 pinecone==7.3.0
 fastmcp==3.4.7
 fastapi==0.141.1
-uvicorn==0.52.4
-requests==2.34.2
 
 # only the tests. these were installed by hand before and never listed.
 pytest==9.2.0

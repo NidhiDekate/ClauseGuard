@@ -20,6 +20,8 @@ In August 2026 the whole project was re-audited from scratch. That audit found 6
 
 ## Results
 
+**These numbers are not from the new app.** The 53-clause, 28-clause, faithfulness and retrieval numbers below were measured on the older pipeline and older prompts. So were the other numbers in this section. The new app has a new prompt (v9) and rates five paragraphs in one call, so these numbers do not say how good it is.
+
 All figures are scored on 53 labelled clauses from 5 real documents: 3 leases and 2 Terms of Service. I labelled them by hand first. In August 2026, Claude, an AI model, applied the written rubric to all 53, and I reviewed the result. Five labels changed. The test set also holds 10 clauses from 3 synthetic documents; those are used only to check the pipeline runs end to end and are never scored.
 
 **Always state the baseline.** The label distribution is 36 concerning, 11 neutral, 6 favorable, so a classifier that answers "concerning" every time scores 67.9%. Any number near that line has learned nothing.
@@ -34,6 +36,8 @@ All figures are scored on 53 labelled clauses from 5 real documents: 3 leases an
 | Cost per 53 clauses | $0.14 | $0.014 |
 | Majority-class baseline | 67.9% | 67.9% |
 
+The three `gpt-oss-120b` runs in this table went through OpenRouter. The script and the report it saved at the time say Groq, but that is wrong for these runs.
+
 **On accuracy these two models are not distinguishable.** Both reach 44 of 53 and their ranges
 overlap. Quoting a 3-point gap from any single pair of runs would be quoting noise.
 
@@ -47,12 +51,12 @@ consistent. Recall on `concerning` is the metric that matters here: a missed one
 reaches a person who trusted the tool to catch it, while a false alarm costs a few seconds of
 reading.
 
-**Single runs of this evaluation are unstable.** The same model on identical inputs at
-temperature 0 has scored 41, 43, 44, 45 and 46 across the project's history. Every number above
+**Single runs of this evaluation are unstable.** With the same prompt and the same clauses at
+temperature 0, `gpt-oss-120b` has scored 41, 41, 43 and 44. Every number above
 is reported as a range for that reason, and `evaluation/eval_models.py --repeat N` is how they
 were produced.
 
-**Held-out evaluation.** 28 clauses from a Boston Housing Authority lease used in no other part of this project, labelled separately by me and by Claude, an AI model. `gemini-3.6-flash` scored 21/28, 75%, against a 50% baseline, with **zero missed concerning clauses**. The correct answers were settled between my labels and Claude's, with the reasons written down. No second person has labelled this set. Full write-up in `docs/07_held_out_evaluation.md`. Those figures were measured under prompt v5 and were not re-measured under v6, because a held-out set only works once.
+**Held-out evaluation.** 28 clauses from a Boston Housing Authority lease used in no other part of this project at the time, labelled separately by me and by Claude, an AI model. `gemini-3.6-flash` scored 21/28, 75%, against a 50% baseline, with **zero missed concerning clauses**. The correct answers were settled between my labels and Claude's, with the reasons written down. No second person has labelled this set. Full write-up in `docs/07_held_out_evaluation.md`. Those figures were measured under prompt v5 and were not re-measured under v6, because a held-out set only works once.
 
 **Latency is not a stable number.** LangSmith traces show per-call latency ranging from 0.6s to 21.6s on clauses of near-identical length and token count. The averages reported in the experiment write-ups hide a distribution with a 30x spread, most of it provider variance rather than model behaviour. Treat every latency comparison in this repository as weak.
 
@@ -64,7 +68,7 @@ clause in the same document, so the sentence is true about the contract and fals
 it cites. Full write-up in `docs/10_faithfulness_evaluation.md`,
 `docs/11_reviewer_as_judge.md`.
 
-**Retrieval.** Every correct clause is within the top 3 retrieved chunks. Recall@1 75%, recall@2 83%, recall@3 100%, over 12 cases where an answer exists. The pipeline fetches 3.
+**Retrieval.** Every correct clause is within the top 3 retrieved chunks. Recall@1 75%, recall@2 83%, recall@3 100%, over 12 cases where an answer exists. The older pipeline fetches 3.
 
 **Chunking.** Clause-boundary chunking finds every answer at k=3. Against recursive character splitting, which is what most production RAG uses, it is better on 4 of 12 cases and worse on none, which at n=12 is suggestive and not conclusive. It beats naive fixed-size slicing by a wide margin, but that is a weak baseline and the earlier version of this README oversold it.
 
@@ -72,9 +76,13 @@ it cites. Full write-up in `docs/10_faithfulness_evaluation.md`,
 
 Write-ups: `docs/05_model_selection.md`, `docs/06_annotation_guidelines.md`, `docs/07_held_out_evaluation.md`, `docs/08_chunking_comparison.md`, `docs/09_few_shot_ablation.md`, `docs/10_faithfulness_evaluation.md`, `docs/11_reviewer_as_judge.md`. Earlier experiments in `docs/01` to `docs/03`, each carrying a banner where its numbers have been superseded.
 
+## Final test of the new app
+
+Not run yet. The result will go here, good or bad.
+
 ## The finding this project is actually about
 
-I labelled 28 clauses from a lease used nowhere else in this project. Claude, an AI model, labelled the same 28 separately. We agreed on 15 of 28. Cohen's kappa 0.32.
+I labelled 28 clauses from a lease used nowhere else in this project at the time. Claude, an AI model, labelled the same 28 separately. We agreed on 15 of 28. Cohen's kappa 0.32.
 
 I was labelling on harm, meaning what could cost this person money. Claude was given the definitions from my old prompt, and those asked what is unusual for this kind of document. So part of the gap came from the instructions. It does not show that two people would disagree, because no second person has labelled this set.
 
@@ -84,9 +92,19 @@ That single finding invalidated every number in the project and produced `docs/0
 
 ## Architecture
 
-`streamlit_app.py` splits the lease into its own paragraphs (`src/rag/splitter.py`), rates every one (`src/raters.py`), and shows all of them on the screen and in the PDF. A paragraph with no rating is shown as "not checked".
+The app is `streamlit_app.py`. It works like this:
 
-The API and `frontend/app.py` still use the older pipeline:
+1. It splits the lease into its own paragraphs (`src/rag/splitter.py`).
+2. It sends them to the model five at a time, and the model rates every one (`src/raters.py`).
+3. If a paragraph comes back without a full rating, it asks for that one once more. A paragraph that still has no rating is shown as "not checked".
+4. It puts the concerning paragraphs first, with the worst harm at the top.
+5. It shows every paragraph on the screen and in a PDF.
+
+The order of harm is: you could lose your home, you could owe money with no upper limit, you give up a right, the landlord decides alone, you could owe a set amount. Home is first because losing it is the hardest thing to undo.
+
+The app uses `gemini-3.6-flash` through OpenRouter. If that fails, a backup model does the work, `gpt-oss-120b` on Groq. The backup is slower and can take up to 3 minutes. When it has to wait, the app says so on the screen. The report also says that a backup model was used.
+
+The API and `frontend/app.py` still use the older pipeline. The Reviewer, the vector search, LangGraph and MCP are only used there:
 
 ```
 Document → Chunking → Embeddings → Chroma
@@ -100,32 +118,36 @@ The Reviewer is an LLM-as-a-judge, and it has now been evaluated as one: 11/12 r
 
 ## Core features
 
-- Clause-level analysis with the source text attached to every finding
-- Retrieval-augmented generation over an uploaded document
-- LangGraph workflow: Planner, Retriever, Reviewer, Calculator, Report
+- Every paragraph is rated, and every concerning one is shown with its text from the lease
+- Retrieval-augmented generation over an uploaded document (older API only)
+- LangGraph workflow: Planner, Retriever, Reviewer, Calculator, Report (older API only)
 - Structure-aware chunking with a fallback chain for documents that are not numbered
-- Model selection across seven candidates from four vendors
+- Model selection across seven candidates from five vendors
 - LangSmith tracing, enabled through environment variables with no application code
 - Structured SQLite request logging
-- FastAPI backend, Streamlit frontend, Docker
+- Streamlit app, and a FastAPI backend with Docker for the older pipeline
 
 ## What this does not do
 
 Listed because a project that names its own limits is easier to trust than one that does not.
 
-- **The Reviewer is measured but thin.** 11/12 recall and 3/4 on absent categories, n=16. One false positive on a document with no liability clause. See `docs/11_reviewer_as_judge.md`.
-- **Faithfulness is measured but not fixed.** 88.7% of explanations are grounded. The six that are not have two named patterns and no remedy yet, because fixing it means a prompt change and the held-out set that would validate it is spent.
+- **The Reviewer is measured but thin.** Only the older API uses it. 11/12 recall and 3/4 on absent categories, n=16. One false positive on a document with no liability clause. See `docs/11_reviewer_as_judge.md`.
+- **Faithfulness is measured but not fixed.** 88.7% of explanations are grounded. The six that are not have two named patterns and no remedy yet. This was measured on the older prompt. The new app has a new prompt, and I have not measured faithfulness on it.
 - **It can miss things.** The app reads every paragraph, but a model rates it, and ratings change between runs. In five runs on the FTC lease, the automatic renewal clause was rated neutral four times and concerning once. The older pipeline behind the API still looks for eight fixed categories only.
-- **The MCP server is not finished.** The app calls it inside its own process. It has never been run as a separate process.
+- **The MCP server is not finished.** Only the older API uses it, inside its own process. It has never been run as a separate process.
 - **Observability is tracing only.** LangSmith records every call, but no evaluator or alert runs on top of it, and nothing is measured from live traffic.
 - **Sample sizes are small.** 53 clauses, 28 held-out, 12 retrieval cases. One case in the retrieval set is 8 percentage points. Most results here are suggestive.
-- **The Groq free tier is a single point of failure for the Reviewer.** The deployed app runs `gemini-3.6-flash` on the classifier and `gpt-oss-120b` on the Reviewer, each falling back to the other's model. When Groq's daily limit is reached the Reviewer falls back to gemini, so both nodes run the same model and the Reviewer stops being an independent check. The report says so on screen when it happens. This was found in production, not in testing; see `ENGINEERING_JOURNAL.md` entry 31.
+- **The Groq free tier is a single point of failure for the Reviewer in the older API.** The new app has no Reviewer and uses Groq only for the backup model. The older API runs `gemini-3.6-flash` on the classifier and `gpt-oss-120b` on the Reviewer, each falling back to the other's model. When Groq's daily limit is reached the Reviewer falls back to gemini, so both nodes run the same model and the Reviewer stops being an independent check. The older API does not tell you when this happens. This was found in production, not in testing, when the live app still used the older pipeline; see `ENGINEERING_JOURNAL.md` entry 31.
 
 ## Tech stack
 
-LangGraph, LangChain, MCP (FastMCP), FastAPI, Streamlit, Docker, SQLite, Chroma, Pinecone, sentence-transformers (all-MiniLM-L6-v2), Groq, OpenRouter.
+LangGraph, LangChain, MCP (FastMCP), FastAPI, Streamlit, Docker, SQLite, Chroma, Pinecone, sentence-transformers (all-MiniLM-L6-v2), Groq, OpenRouter, fpdf2.
+
+The app itself only uses Streamlit, LangChain, SQLite, fpdf2, OpenRouter and Groq. The rest is for the older API and the experiments.
 
 ## Running it
+
+The app:
 
 ```bash
 pip install -r requirements.txt
@@ -133,10 +155,16 @@ cp .env.example .env          # add GROQ_API_KEY and OPENROUTER_API_KEY
 streamlit run streamlit_app.py
 ```
 
-Evaluations, none of which need the app running:
+The tests, the evaluations and the API need the full list, which includes the first one:
 
 ```bash
-python -m pytest tests/ -q                      # chunker regression tests, no network needed
+pip install -r requirements-full.txt
+```
+
+Tests and evaluations, none of which need the app running:
+
+```bash
+python -m pytest tests/ -q                      # all tests, no network needed
 python evaluation/eval_retrieval.py             # retrieval, no API calls
 python evaluation/eval_models.py --only openai/gpt-oss-120b
 python evaluation/eval_models.py --held-out evaluation/datasets/held_out_gold.json --only ...
