@@ -23,7 +23,7 @@ MOST_SECONDS = 30
 
 class DocumentType(NamedTuple):
     choice: str  # on the first screen, and in small letters the answer of the AI
-    name: str    # in the report, and in the prompt g1
+    name: str    # in the report, and in the prompt g2
     person: str  # who signs or accepts it
 
 

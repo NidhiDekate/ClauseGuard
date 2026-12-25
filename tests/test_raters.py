@@ -314,7 +314,8 @@ def test_an_incomplete_rating_is_asked_once_more(model, way):
 def test_a_concern_is_kept_even_when_the_rest_never_comes(model, way):
     model.reply = lambda ids, attempt: [{"id": i, "label": "concerning"} for i in ids]
     result = rate(FIVE, way)
-    assert {tuple(r[2:]) for r in result.ratings} == {("concerning", None, (), None, None)}
+    assert {(r.label, r.harm, r.topics, r.reason, r.common) for r in result.ratings} == {("concerning", None, (), None, None)}
+    assert {r.first for r in result.ratings} == {None}, "that is only for other agreements"
     assert ("incomplete", ["1", "2", "3", "4", "5"]) in kinds(result)
 
 

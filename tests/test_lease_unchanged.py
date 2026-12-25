@@ -5,6 +5,11 @@
 # prompt, the model and its settings) and of the whole report, on the screen and
 # in the PDF. If one character of any of them changes, a test here fails.
 #
+# Recorded again once, on December 25, 2026, because "ClauseGuard only checks leases"
+# was taken out of the lease report. Only the fingerprints of the screen and the PDF
+# changed. With that sentence put back they were the old ones again, and the ones of
+# the model calls never changed.
+#
 # Models are faked, see test_failures.py. No network, no cost.
 # Run: python -m pytest tests/test_lease_unchanged.py
 # Do not record again to make a test pass. Only when a lease is meant to change:

@@ -134,7 +134,7 @@ def test_pdf_repeats_the_first_screen_limits(models, downloads):  # noqa: F811
     text = pdf_text(downloads[-1])
     for part in ("Educational AI engineering project.", "Concerning means the paragraph could cost you money",
                  "A common term can still be concerning.", "AI can miss things or get them wrong.",
-                 "not legal advice", "only checks leases"):
+                 "This is not legal advice."):
         assert part in text, part
 
 
@@ -147,8 +147,17 @@ def test_pdf_never_holds_the_raw_error(models, downloads):  # noqa: F811
 
 def test_pdf_says_when_the_document_may_not_be_a_lease(models, downloads):  # noqa: F811
     models.reply = lambda node, provider, text: rows(text, topics=["other"])
-    analyze()
-    assert "may not be a lease" in pdf_text(downloads[-1])
+    app = analyze()
+    for text in (pdf_text(downloads[-1]), page_text(app)):
+        assert "may not be a lease" in text and "We did not find any of the usual lease topics." in text
+
+
+def test_a_lease_report_does_not_say_that_only_leases_are_checked(models, downloads):  # noqa: F811
+    """It was true once. Now the app checks any agreement."""
+    models.reply = lambda node, provider, text: rows(text, topics=["other"])
+    app = analyze()
+    for text in (pdf_text(downloads[-1]), page_text(app)):
+        assert "only checks" not in text
 
 
 @pytest.mark.parametrize("broken", [True, False])

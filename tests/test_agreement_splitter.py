@@ -11,7 +11,7 @@ import pytest
 
 from test_splitter import BOSTON, FTC, PA, PROSE, ROOT, squash
 
-from agreement_splitter import MOST_CHARS, split_agreement
+from agreement_splitter import MOST_CHARS, _title, read_agreement, split_agreement
 
 DOCUMENTS = {p.stem: p.read_text(encoding="utf-8") for p in (ROOT / "tests" / "documents").glob("*.txt")}
 SENTENCE = "You pay for the service and we do our best to keep it running every day. "
@@ -19,8 +19,12 @@ SENTENCE = "You pay for the service and we do our best to keep it running every 
 
 def pieces(text):
     """Split, and check what must hold for every text."""
-    out = split_agreement(text)
-    assert squash("".join(p.text for p in out)) == squash(text), "text was lost, repeated or moved"
+    out, left_out = read_agreement(text)
+    assert out == split_agreement(text)
+    parts = [p.text for p in out]
+    for before, words in reversed(left_out):  # not rated, but it is known what and where
+        parts.insert(before, words)
+    assert squash("".join(parts)) == squash(text), "text was lost, repeated or moved"
     assert all(p.text.strip() for p in out), "an empty piece"
     assert [p.id for p in out] == [f"piece {n}" for n in range(1, len(out) + 1)]
     known = {p.id for p in out}
@@ -186,8 +190,7 @@ def test_a_table_of_contents_does_not_swallow_the_sections():
     names = ["Your Plan", "Payment", "Refunds", "Law", "Contact"]
     contents = "\n".join(f"{n}. {name} ..... {n}" for n, name in enumerate(names, 1))
     text = "CONTENTS\n" + contents + "\n\n" + join(*[f"{n}. {name}\n{SENTENCE * 2}" for n, name in enumerate(names, 1)])
-    assert outline(text)[-5:] == [(str(n), name) for n, name in enumerate(names, 1)]
-    assert len(outline(text)) == 6
+    assert outline(text) == [(str(n), name) for n, name in enumerate(names, 1)]
 
 
 def test_the_parties_in_brackets_before_the_first_section():
@@ -310,6 +313,231 @@ def test_capitals_in_running_text_are_not_a_heading():
     assert [h for _, h in outline(text)] == ["LIABILITY", "LAW"]
 
 
+# --- lines that are never a title ---
+
+CONTACT = ["1-800-555-0142", "(408) 555-0100", "+44 20 7946 0958", "Call 800.555.0142", "Legal@Zipp.example", "Write To help@zipp.example",
+           "https://zipp.example/legal", "www.zipp.example", "Zipp.com/legal", "Zipp.example/Terms", "1 Example Loop", "One Example Park Way",
+           "12 Long Example Street", "Springfield, CA 95014", "P.O. Box 123", "PO Box 9", "Suite 400", "London SW1A 1AA",
+           "Zipp Services Pte. Ltd.", "Zipp Inc."]
+
+
+@pytest.mark.parametrize("line", CONTACT)
+@pytest.mark.parametrize("upper", [False, True], ids=["as is", "capitals"])
+def test_a_contact_line_is_never_a_title(line, upper):
+    line = line.upper() if upper else line
+    text = join("Your Plan\n\n" + SENTENCE * 2, f"{line}\n\n{SENTENCE * 2}", "Our Rights\n\n" + SENTENCE * 2)
+    assert set(h for _, h in outline(text)) == {"Your Plan", "Our Rights"}
+    assert _title(line, "") is None
+
+
+def test_a_contact_block_stays_with_its_section():
+    text = join("Payment\n" + SENTENCE, "Contact Us\n\nZipp Services Pte. Ltd.\n12 Example Street\nSpringfield, CA 95014\n\n"
+                                       "1-800-555-0142\n\nhelp@zipp.example", "Our Rights\n" + SENTENCE)
+    assert [h for _, h in outline(text)] == ["Payment", "Contact Us", "Our Rights"]
+
+
+@pytest.mark.parametrize("title", ["Our 3 Promises", "Right of Way", "Payment 100", "The 7 Day Trial", "Your Way", "Place of Work",
+                                   "Terms for U.S. Customers", "Customers in the U.S.", "Road Rules"])
+def test_these_are_still_titles(title):
+    assert _title(title, SENTENCE)
+
+
+# --- a short form with full stops does not end anything ---
+
+@pytest.mark.parametrize("name", ["Sales in the U.S. and Canada", "U.S. Customers", "Customers in the U.S."])
+@pytest.mark.parametrize("style", ["{n}. {h}\n{s}", "{n}. {h}\n\n{s}", "{h}\n\n{s}"])
+def test_a_title_with_us_is_whole(name, style):
+    text = join(*[style.format(n=n, h=h, s=SENTENCE) for n, h in enumerate(("Your Plan", name, "The Law"), 1)])
+    assert [h for _, h in outline(text)] == ["Your Plan", name, "The Law"]
+
+
+def test_a_title_on_the_line_of_its_text_is_whole_too():
+    text = join("1. PLAN. " + SENTENCE, "2. U.S. Export Rules. " + SENTENCE, "3. Zipp Pte. Ltd. Services. " + SENTENCE)
+    assert [h for _, h in outline(text)] == ["PLAN", "U.S. Export Rules", "Zipp Pte. Ltd. Services"]
+
+
+def test_a_company_name_does_not_make_the_next_line_a_title():
+    text = join("Your Plan\n" + SENTENCE, "Who We Are\nThe service is sold to you by Zipp Services Pte. Ltd.\nZipp Media Group\nand "
+                                         "all of its partners.", "The Law\n" + SENTENCE)
+    assert [h for _, h in outline(text)] == ["Your Plan", "Who We Are", "The Law"]
+
+
+def test_a_section_in_capitals_right_below_us_is_still_a_section():
+    text = "YOUR PLAN\n" + SENTENCE + "\nIt is governed by the law of the U.S.\nREFUNDS\n" + SENTENCE + "\nTHE LAW\n" + SENTENCE
+    assert [h for _, h in outline(text)] == ["YOUR PLAN", "REFUNDS", "THE LAW"]
+
+
+@pytest.mark.parametrize("short", ["U.S. Customers", "Pte. Ltd. Services", "Ltd. Company"])
+def test_a_long_text_is_not_cut_after_a_short_form(short):
+    text = f"We do our best to keep it running every day. You pay for all that we sell to the {short} of this service. " * 60
+    found = pieces(text)
+    assert len(found) > 4 and all(p.text.endswith(("day.", "service.")) for p in found)
+
+
+# --- what is not a paragraph to rate ---
+
+EULA = "LICENSED APPLICATION END USER LICENSE AGREEMENT"
+SECTIONS = ["Your Plan", "Payment Methods", "Refunds", "Our Rights", "The Law"]
+
+
+def left_out(text):
+    pieces(text)
+    return [words for _, words in read_agreement(text).left_out]
+
+
+@pytest.mark.parametrize("head", ["", "CONTENTS\n", "Table of Contents\n\n", "**Contents:**\n"])
+@pytest.mark.parametrize("entry", ["{t}", "{l}. {t}", "- {t}", "{t} ........ {n}", "{l}. {t}\t{n}"])
+@pytest.mark.parametrize("gap", ["\n", "\n\n"], ids=["tight", "empty line"])
+@pytest.mark.parametrize("section", ["{l}. {u}\n\n{s}", "{t}\n\n{s}"])
+def test_a_table_of_contents_is_not_rated(head, entry, gap, section):
+    def lines(style, between):
+        return between.join(style.format(l="ABCDE"[n], n=n + 1, t=t, u=t.upper(), s=SENTENCE * 2) for n, t in enumerate(SECTIONS))
+    opening = "ZIPP TERMS\n\nThese terms are an agreement between you and Zipp, and you accept them by using the service."
+    text = join(opening, head + lines(entry, gap), lines(section, "\n\n"))
+    found = pieces(text)
+    assert found[0].text == opening
+    assert [p.heading.lower() for p in found[1:]] == [t.lower() for t in SECTIONS]
+    assert len(left_out(text)) == 1
+
+
+CHAPTERS = {"A": ("INTRODUCTION TO OUR SERVICES", []), "B": ("USING OUR SERVICES", ["PAYMENTS, TAXES, AND REFUNDS", "FAMILY SHARING"]),
+            "C": ("YOUR CONTENT", []), "D": ("ADDITIONAL TERMS", ["MUSIC", EULA]), "E": ("MISCELLANEOUS TERMS", ["DEFINITIONS", "CHANGES"])}
+
+
+def test_the_shape_of_the_terms_of_a_big_company():
+    """Contents, chapters that start with a smaller title, and an agreement inside with points a. to i."""
+    parts = ["Zipp Media Terms and Conditions\n\nThese terms are a contract between you and Zipp.",
+             "TABLE OF CONTENTS\n\n" + "\n".join(f"{c}. {name}" for c, (name, _) in CHAPTERS.items())]
+    expected = [("", "Zipp Media Terms and Conditions")]
+    for c, (name, smaller) in CHAPTERS.items():
+        parts.append(f"{c}. {name}")
+        for title in smaller or [None]:
+            parts += [title, SENTENCE * 2] if title else [SENTENCE * 2]
+            expected.append((c, title or name))
+            if title == EULA:
+                parts.append(points("IMPORTANT NOTICE", "{}. "))
+                expected += [(f"D({point})", EULA) for point in "abcdefghi"]
+    text = join(*parts)
+    assert outline(text) == expected
+    assert left_out(text) == [parts[1]]
+    for c, (name, _) in CHAPTERS.items():
+        assert find(text, f"{c}. {name}").number == c
+
+
+def test_a_long_table_of_contents_is_not_rated():
+    names = [f"Rules About Thing Number {n}" for n in range(1, 61)]
+    text = "Table of Contents\n" + "\n".join(f"{n}. {t}" for n, t in enumerate(names, 1)) + "\n\n" + join(
+        *[f"{n}. {t}\n{SENTENCE}" for n, t in enumerate(names, 1)])
+    assert numbers(text) == [str(n) for n in range(1, 61)]
+
+
+def test_a_list_that_comes_twice_is_not_a_table_of_contents():
+    """What the company collects must be rated, also when the same list comes again."""
+    items = "\nName\nEmail Address\nPhone Number\nDate Of Birth"
+    text = join("What We Collect\nWe collect:" + items, "What We Sell\nWe sell:" + items, "The Law\n" + SENTENCE)
+    assert left_out(text) == [] and "Phone Number" in find(text, "We collect:").text
+
+
+def test_rules_that_come_twice_are_not_a_table_of_contents():
+    """A lead-in and its bullets must be rated, also when all of these words come again."""
+    rules = "A. Claims\nYou pay us for:\n- Late Claims\n- Lost Cards\n- Legal Costs"
+    text = join(rules, "B. FEES\n" + SENTENCE, rules.replace("A.", "C."), "D. LAW\n" + SENTENCE)
+    assert left_out(text) == [] and numbers(text) == ["A", "B", "C", "D"]
+
+
+def test_short_rules_that_come_again_in_another_order_are_rated():
+    text = join("Our Promise\nLate Fees\nLegal Costs\nLost Cards", "Lost Cards\n" + SENTENCE, "Legal Costs\n" + SENTENCE,
+                "Late Fees\n" + SENTENCE)
+    assert left_out(text) == []
+
+
+@pytest.mark.parametrize("alone", ["4. Schedules", "4. SCHEDULES AND ANNEXES", "4.\nSchedules"])
+def test_a_section_title_with_nothing_under_it_is_not_rated(alone):
+    text = join("1. ONE. " + SENTENCE, "2. TWO. " + SENTENCE, "3. THREE. " + SENTENCE, alone, "5. FIVE. " + SENTENCE)
+    assert numbers(text) == ["1", "2", "3", "5"]
+    assert left_out(text) == [alone]
+
+
+@pytest.mark.parametrize("rule", ["4. No Refunds", "4. All Sales Are Final", "4. You Pay Our Legal Costs", "4. Late Fee $50", "4. Refunds Never Given",
+                                  "4. We May Close Your Account", "4. Arbitration Only"])
+def test_a_short_rule_that_looks_like_a_title_is_still_rated(rule):
+    text = join("1. ONE. " + SENTENCE, "2. TWO. " + SENTENCE, "3. THREE. " + SENTENCE, rule, "5. FIVE. " + SENTENCE)
+    assert numbers(text) == ["1", "2", "3", "4", "5"] and left_out(text) == []
+
+
+@pytest.mark.parametrize("text", [FTC, PA, BOSTON, *DOCUMENTS.values()], ids=["FTC", "PA", "Boston", *DOCUMENTS])
+def test_nothing_is_left_out_of_real_texts(text):
+    assert left_out(text) == []
+
+
+@pytest.mark.parametrize("items", [
+    "(1) In writing; and\n(2) Signed by you.", "1. Passport\n2. Proof Of Address", "(a) Legal Costs\n(b) Late Fees",
+    "3.1 Legal Costs\n3.2 Late Fees", "3.1 Legal Costs", "(a) Legal Costs", "A. Legal Costs\nB. " + SENTENCE])
+def test_a_short_item_of_a_list_is_always_rated(items):
+    """What you pay for can be two words long."""
+    text = join("1. ONE. " + SENTENCE, "2. TWO. " + SENTENCE, "3. THREE. You pay us for:\n" + items, "4. FOUR. " + SENTENCE)
+    assert left_out(text) == []
+
+
+def test_a_chapter_title_stays_with_its_first_section():
+    text = join("PART ONE\n\n1. ONE. " + SENTENCE, "2. TWO. " + SENTENCE, "PART TWO\n\n3. THREE. " + SENTENCE)
+    assert left_out(text) == [] and find(text, "3. THREE").text.startswith("PART TWO")
+
+
+@pytest.mark.parametrize("text", ["Payment Rules And Fees", "1. Fees\n2. Refunds\n3. Law", "TITLE\n\nOTHER TITLE"])
+def test_a_text_with_only_titles_is_rated_after_all(text):
+    assert pieces(text) and left_out(text) == []
+
+
+# --- lettered points under one agreement ---
+
+OWN = ["Scope of License", "Consent to Use of Data", "Termination", "External Services", "NO WARRANTY", "Limitation of Liability",
+       "Export", "Commercial Items", "Governing Law"]
+
+
+def points(between=None, style="{}. "):
+    """(a) to (i), with something between (c) and (d), and between (f) and (g)."""
+    out = [f"{style.format(c)}{name}: {SENTENCE}" for c, name in zip("abcdefghi", OWN)]
+    if between:
+        out[6:6] = [between]
+        out[3:3] = [between.replace("Notice", "Other Notice")]
+    return "\n\n".join(out)
+
+
+@pytest.mark.parametrize("style", ["{}. ", "({}) ", "{}) "])
+@pytest.mark.parametrize("last", [True, False], ids=["at the end", "with more after it"])
+@pytest.mark.parametrize("before", ["", "A. YOUR PLAN\n\n" + SENTENCE + "\n\nB. FEES\n\n" + SENTENCE + "\n\n",
+                                    "Your Plan\n\n" + SENTENCE + "\n\nFees\n\n" + SENTENCE + "\n\n"], ids=["alone", "letters", "titles"])
+@pytest.mark.parametrize("between", [None, "Important Notice", "IMPORTANT NOTICE", "Important Notice\n\n" + SENTENCE],
+                         ids=["nothing", "title", "capitals", "title with text"])
+def test_lettered_points_keep_the_name_of_their_agreement(style, last, before, between):
+    text = (before + EULA + "\n\nThe apps are licensed, not sold, to you. " + SENTENCE + "\n\n" + points(between, style)
+            + ("" if last else "\n\nCONTACT US\n\n" + SENTENCE))
+    lettered = [p for p in pieces(text) if re.search(r"\([a-i]\)$", p.number) and any(f"{name}: " in p.text for name in OWN)]
+    assert [p.number[-2] for p in lettered] == list("abcdefghi")
+    assert {p.heading for p in lettered} == {EULA}
+    if not last:
+        assert find(text, "CONTACT US").heading == "CONTACT US"
+
+
+def test_text_under_a_heading_between_the_points_is_not_part_of_a_point():
+    text = EULA + "\n\n" + SENTENCE + "\n\n" + points("Important Notice\n\nYou must read this notice.")
+    notices = [p for p in pieces(text) if "You must read this notice." in p.text]
+    assert [p.heading for p in notices] == ["Important Other Notice", "Important Notice"]
+    assert all(p.number == "" and "You pay for" not in p.text for p in notices)
+
+
+def test_letters_under_headings_that_are_no_agreement_stay_with_their_heading():
+    text = join("YOUR COVER\n(a) " + SENTENCE + "\n(b) " + SENTENCE, "YOUR DUTIES\n(a) " + SENTENCE + "\n(b) " + SENTENCE)
+    assert outline(text) == [("(a)", "YOUR COVER"), ("(b)", "YOUR COVER"), ("(a)", "YOUR DUTIES"), ("(b)", "YOUR DUTIES")]
+
+
+def test_two_agreements_with_letters_do_not_mix():
+    text = join("APP LICENSE AGREEMENT\n\n(a) " + SENTENCE + "\n\n(b) " + SENTENCE,
+                "MUSIC TERMS OF USE\n\n(a) " + SENTENCE + "\n\n(b) " + SENTENCE + "\n\n(c) " + SENTENCE)
+    assert [h for _, h in outline(text)] == ["APP LICENSE AGREEMENT"] * 2 + ["MUSIC TERMS OF USE"] * 3
+
+
 # --- long text ---
 
 @pytest.mark.parametrize("text", [
@@ -364,7 +592,8 @@ def test_random_mixes_lose_nothing():
     lines = ["1. ONE", "2. Two is here.", "3. " + SENTENCE, "1.1 " + SENTENCE, "1.2 to pay;", "2.1 x", "(a) this;", "(b) that.",
              "A. PART", "B. PART", "I. ROMAN", "II. ROMAN", "- bullet", "\u2022 bullet", "", "", "", "HEADING", "Some Heading",
              "What is this?", "PART A", "SCHEDULE 1", SENTENCE * 4, "lower case line", "x" * 1500, "\t", "(i) one", "Section 4",
-             "\x0c", "\u00a0", "4 Payment", "**Bold**", "# Head"]
+             "\x0c", "\u00a0", "4 Payment", "**Bold**", "# Head", "CONTENTS", "LICENSE AGREEMENT", "(c) more.", "d. more",
+             "1-800-555-0142", "Zipp Pte. Ltd.", "In the U.S. Only"]
     for _ in range(1500):
         pieces("\n".join(dice.choices(lines, k=dice.randint(1, 25))))
 

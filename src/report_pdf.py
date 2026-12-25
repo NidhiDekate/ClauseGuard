@@ -4,7 +4,8 @@
 #
 # People will forward the PDF without the app, so it must say everything the
 # screen says. The words come from report_words.py, which the screen uses too.
-# tests/test_export.py checks this.
+# tests/test_export.py checks this. One thing is not in it: the text of what is only
+# "also worth knowing", which is behind a click on the screen.
 #
 # Nothing here rates or scores anything.
 
@@ -13,7 +14,7 @@ from pathlib import Path
 
 from fpdf import FPDF
 
-from report_words import (LABEL_WORDS, NOT_CHECKED, NOT_CHECKED_LINE, REST, WORST_FIRST, Notice,
+from report_words import (ALSO, LABEL_WORDS, LEASE_WORDS, NOT_CHECKED, NOT_CHECKED_LINE, REST, Notice,
                           reason_of)
 
 # Carlito ("Sans") is for our words, Caladea ("Lease") for the lease's words.
@@ -30,6 +31,10 @@ COLORS = {  # strong, pale
 }
 MARGIN, BOTTOM = 18, 20  # mm
 INDENT = 18              # where the text beside a box starts
+
+# page 1 of an agreement lists everything to read first, so a longer list gets smaller:
+# (columns, height of a row, size of the letters). the last one only has room for numbers
+LISTS = ((1, 7.8, 11.5), (1, 6.2, 10.5), (2, 5.8, 9.5), (3, 4.8, 8), (3, 4.1, 7), (14, 5.4, 9))
 
 UNPRINTABLE = Notice("warning", "Some characters could not be printed and show as empty boxes.",
                      "Read those parts in the original document.")
@@ -91,7 +96,8 @@ def _draw(name, date, elapsed, report, pages, total):
     name = " ".join(printable(name).split())
     titles = {r.id: printable(report.titles[r.id]) for r in report.ratings}
     reasons = {r.id: printable(reason_of(r)) for r in report.ratings if r.label}
-    concerning = [r for _, group in report.worst_first for r in group]
+    concerning = [r for _, group in report.worst_first for r in group]  # the ones in full
+    last = (concerning + report.also + report.not_checked + report.rest)[-1]
     texts = {r.id: printable(r.text.strip()) for r in concerning + report.not_checked}
 
     pdf.add_page()
@@ -149,9 +155,15 @@ def _draw(name, date, elapsed, report, pages, total):
         if pdf.get_y() + h > pdf.h - BOTTOM:
             pdf.add_page()
 
-    def note(kind, head, body=""):
+    def note_height(head, body=""):
         # measured all in bold, which is never too short
-        h = height(f"{head} {body}", 10, 4.7, w=width - 9, bold=True) + 5
+        return height(f"{head} {body}", 10, 4.7, w=width - 9, bold=True) + 5
+
+    # what has to fit below the last paragraph, so that the last notes are never alone on a page
+    closing = sum(3 + note_height(line) + 2 for line in report.end_notes)
+
+    def note(kind, head, body=""):
+        h = note_height(head, body)
         make_room(h)
         y = pdf.get_y()
         box(MARGIN, y, width, h, PANEL if kind == "info" else COLORS[None][1])
@@ -188,53 +200,78 @@ def _draw(name, date, elapsed, report, pages, total):
     text(report.headline, 17, 7.6, True)
     pdf.ln(3)
 
-    # the map: one box for each paragraph, in lease order
-    short_lease = len(report.ratings) <= 45
-    per_row, tile_h, tile_size = (15, 8.2, 10.5) if short_lease else (20, 6.6, 8)
-    gap = 1.4
-    tile_w = (width - gap * (per_row - 1)) / per_row
-    for start in range(0, len(report.ratings), per_row):
-        make_room(tile_h + gap)
-        y = pdf.get_y()
-        for i, r in enumerate(report.ratings[start:start + per_row]):
-            tile(r, MARGIN + i * (tile_w + gap), y, tile_w, tile_h, tile_size)
-        pdf.set_y(y + tile_h + gap)
-    make_room(10)
-    y, x = pdf.get_y() + 1, MARGIN
-    for label, n in report.counts:
-        box(x, y + 1, 3, 3, COLORS[label][0], 0.7)
-        s = f"{n} {LABEL_WORDS[label].lower()}"
-        at(x + 4.4, y, 40, 5, s, 10.5)
-        x += 4.4 + pdf.get_string_width(s) + 7
-    at(MARGIN, y, width, 5, report.words.map_line, 9.5, False, GREY, "R")
-    pdf.set_y(y + 9)
+    short = len(report.ratings) <= 45
 
-    # a long lease has a taller map, so less of the list fits
-    on_page_1 = 12 if short_lease else 8
+    def the_map():
+        """One box for each paragraph, in the order of the document."""
+        per_row, tile_h, tile_size = (15, 8.2, 10.5) if short else (20, 6.6, 8)
+        gap = 1.4
+        tile_w = (width - gap * (per_row - 1)) / per_row
+        for start in range(0, len(report.ratings), per_row):
+            make_room(tile_h + gap)
+            y = pdf.get_y()
+            for i, r in enumerate(report.ratings[start:start + per_row]):
+                tile(r, MARGIN + i * (tile_w + gap), y, tile_w, tile_h, tile_size)
+            pdf.set_y(y + tile_h + gap)
+        make_room(10)
+        y, x = pdf.get_y() + 1, MARGIN
+        for label, n in report.counts:
+            box(x, y + 1, 3, 3, COLORS[label][0], 0.7)
+            s = f"{n} {LABEL_WORDS[label].lower()}"
+            at(x + 4.4, y, 40, 5, s, 10.5)
+            x += 4.4 + pdf.get_string_width(s) + 7
+        at(MARGIN, y, width, 5, report.words.map_line, 9.5, False, GREY, "R")
+        pdf.set_y(y + 9)
+
     red = COLORS["concerning"][0]
-    if concerning:
+
+    def the_list(most, columns=1, row_h=7.8, size=11.5):
+        """The concerning ones that are in full on the next pages, with their page."""
         make_room(24)
-        text(WORST_FIRST, 15, 7, True, NAVY)
+        text(report.words.worst_first, 15, 7, True, NAVY)
         pdf.ln(0.5)
         shown = 0
+        between = 4 if columns < 10 else 1.4
+        w = (width - between * (columns - 1)) / columns
         for heading, group in report.worst_first:
-            for i, r in enumerate(group[:on_page_1 - shown]):
-                make_room(7.8 if i else 16)
+            for i, r in enumerate(group[:most - shown]):
+                if i % columns == 0:
+                    make_room(row_h if i else 8.2 + row_h)
                 if i == 0:
                     pdf.ln(1.6)
                     text(heading, 11.5, 5.6, True, red)
                     pdf.ln(0.6)
-                y = pdf.get_y()
-                tile(r, MARGIN, y + 0.9, 12, 5.8, 9.5)
-                at(MARGIN + 16, y, 100, 7.6, fit(titles[r.id], 11.5, width - 38), 11.5, link=links[r.id])
-                at(right - 20, y, 20, 7.6, f"Page {pages.get(r.id, '')}", 10, False, BLUE, "R", links[r.id])
-                rule(MARGIN, y + 7.7)
-                pdf.set_y(y + 7.8)
+                x, y = MARGIN + i % columns * (w + between), pdf.get_y()
+                if w < 40:
+                    tile(r, x, y + 0.5, w, row_h - 1, size)
+                else:
+                    tile_w, page = (12, f"Page {pages.get(r.id, '')}") if columns == 1 else (9, f"p. {pages.get(r.id, '')}")
+                    tile(r, x, y + 0.9 * row_h / 7.8, tile_w, row_h - 2 * row_h / 7.8, size - 2)
+                    at(x + tile_w + 4 / columns, y, 100, row_h - 0.2,
+                       fit(titles[r.id], size, w - tile_w - (26 if columns == 1 else 13)), size, link=links[r.id])
+                    at(x + w - 20, y, 20, row_h - 0.2, page, min(size, 10), False, BLUE, "R", links[r.id])
+                    pdf.set_draw_color(*LINE)
+                    pdf.line(x, y + row_h - 0.1, x + w, y + row_h - 0.1)
+                pdf.set_y(y + row_h if i % columns == columns - 1 or i == len(group) - 1 else y)
                 shown += 1
         if len(concerning) > shown:
             pdf.ln(1.5)
             text(f"And {len(concerning) - shown} more, on the next pages.", 10.5, 5, color=GREY)
         pdf.ln(4)
+
+    if report.words is LEASE_WORDS:
+        the_map()
+        if concerning:
+            the_list(12 if short else 8)  # a long lease has a taller map, so less of the list fits
+    else:
+        if concerning:
+            room = pdf.h - BOTTOM - pdf.get_y() - 8
+            needed = [sum(8.2 + -(-len(group) // columns) * row_h for _, group in report.worst_first)
+                      for columns, row_h, _ in LISTS]
+            the_list(len(concerning), *next((one for one, h in zip(LISTS, needed) if h <= room), LISTS[-1]))
+        rows = -(-len(report.ratings) // (15 if short else 20))
+        make_room(min(rows * (9.6 if short else 8) + 10, 200))  # all of the map on one page
+        the_map()
 
     for kind, head, body in report.notices + ([UNPRINTABLE] if boxes else []):
         note(kind, head, body)
@@ -246,6 +283,10 @@ def _draw(name, date, elapsed, report, pages, total):
         pdf.set_link(links[r.id], y=max(pdf.get_y() - 4, 0), page=pdf.page_no())
         landed[r.id] = pdf.page_no()
 
+    def below(r):
+        """What has to fit below this one on the same page."""
+        return closing if r is last else 0
+
     def in_full(r, reason, before=0, draw_before=None):
         """A paragraph with its text from the lease. before is the height of a
         heading that has to stay on the same page as this."""
@@ -255,8 +296,16 @@ def _draw(name, date, elapsed, report, pages, total):
             head += height(reason, 12, 5.8, w=width - INDENT)
         body_h = height(body, 10, 4.9, "Lease", width - INDENT - 4)
         room = pdf.h - BOTTOM - pdf.t_margin
+        after, end_lines = below(r) and below(r) + 8, None
         # keep it on one page unless it is long
-        make_room(before + head + (body_h if head + body_h < room * 0.6 else min(body_h, 30)))
+        if head + body_h + after < room * 0.6:
+            make_room(before + head + body_h + after)
+        else:
+            make_room(before + head + min(body_h, 30))
+            if after:  # its last lines go to the next page together with what comes below
+                font(10, face="Lease")
+                lines = pdf.multi_cell(width - INDENT - 4, 4.9, body, align="L", dry_run=True, output="LINES")
+                body, end_lines = "\n".join(lines[:-5]), "\n".join(lines[-5:])
         if draw_before:
             draw_before()
         mark(r)
@@ -271,7 +320,11 @@ def _draw(name, date, elapsed, report, pages, total):
 
         first_page, top = pdf.page_no(), pdf.get_y()
         text(report.words.source, 9, 4.6, True, GREY, x=MARGIN + INDENT + 4)
-        text(body, 10, 4.9, color=QUOTE, face="Lease", x=MARGIN + INDENT + 4)
+        if body:
+            text(body, 10, 4.9, color=QUOTE, face="Lease", x=MARGIN + INDENT + 4)
+        if end_lines:
+            make_room(6 * 4.9 + after)
+            text(end_lines, 10, 4.9, color=QUOTE, face="Lease", x=MARGIN + INDENT + 4)
         last_page, end = pdf.page_no(), pdf.get_y()
         for p in range(first_page, last_page + 1):  # the side line, on every page the text touches
             pdf.page = p
@@ -302,29 +355,38 @@ def _draw(name, date, elapsed, report, pages, total):
         for i, r in enumerate(group):
             in_full(r, reasons[r.id], 0 if i else 14, None if i else band)
 
+    label_w = 26
+
+    def in_short(title, line, group):
+        """Only the title, the label and the reason of each."""
+        make_room(40 + below(group[0]))
+        section(title, line)
+        for r in group:
+            title, reason = titles[r.id], reasons[r.id]
+            title_h = height(title, 11.5, 5.8, w=width - INDENT - label_w, bold=True)
+            h = title_h + height(reason, 10.5, 5, w=width - INDENT) + 3.4
+            make_room(h + below(r))
+            mark(r)
+            y = pdf.get_y()
+            tile(r, MARGIN, y + 0.3, 13.5, 5.8, 9.5)
+            pdf.set_y(y)
+            text(title, 11.5, 5.8, True, x=MARGIN + INDENT, w=width - INDENT - label_w)
+            at(MARGIN, y, width, 5.8, LABEL_WORDS[r.label], 9.5, True, COLORS[r.label][0], "R")
+            pdf.set_y(y + title_h)
+            text(reason, 10.5, 5, color=GREY, x=MARGIN + INDENT)
+            rule(MARGIN + INDENT, y + h - 1.6)
+            pdf.set_y(y + h)
+
+    if report.also:
+        in_short(ALSO, report.also_line, report.also)
+        pdf.ln(5)
+
     for i, r in enumerate(report.not_checked):
         in_full(r, None, 0 if i else 22,
                 None if i else lambda: section(NOT_CHECKED, NOT_CHECKED_LINE))
 
     if report.rest:
-        make_room(40)
-        section(REST, report.rest_line)
-    label_w = 26
-    for r in report.rest:
-        title, reason = titles[r.id], reasons[r.id]
-        title_h = height(title, 11.5, 5.8, w=width - INDENT - label_w, bold=True)
-        h = title_h + height(reason, 10.5, 5, w=width - INDENT) + 3.4
-        make_room(h)
-        mark(r)
-        y = pdf.get_y()
-        tile(r, MARGIN, y + 0.3, 13.5, 5.8, 9.5)
-        pdf.set_y(y)
-        text(title, 11.5, 5.8, True, x=MARGIN + INDENT, w=width - INDENT - label_w)
-        at(MARGIN, y, width, 5.8, LABEL_WORDS[r.label], 9.5, True, COLORS[r.label][0], "R")
-        pdf.set_y(y + title_h)
-        text(reason, 10.5, 5, color=GREY, x=MARGIN + INDENT)
-        rule(MARGIN + INDENT, y + h - 1.6)
-        pdf.set_y(y + h)
+        in_short(REST, report.rest_line, report.rest)
 
     for line in report.end_notes:
         pdf.ln(3)

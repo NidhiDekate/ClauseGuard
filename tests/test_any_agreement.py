@@ -224,6 +224,43 @@ def test_no_type_call_after_the_five_checks_of_a_visit(models):  # noqa: F811
     assert errors(app) == [VISIT_MESSAGE] and len(models.calls) == before
 
 
+# --- at most 10 calls about the type in one visit ---
+
+ASK = ("ClauseGuard has looked for the type 10 times in this visit, and that is the most it can do. "
+       "Choose what kind of agreement it is above, then click Analyze.")
+
+
+@pytest.mark.parametrize("answer", ['{"type": "not an agreement"}', rate_limit()], ids=["an answer", "a failed call"])
+def test_after_ten_type_calls_the_visitor_chooses(models, monkeypatch, answer):  # noqa: F811
+    monkeypatch.setattr(guardrails, "MAX_ANALYSES_PER_VISIT", 50)  # a failed call goes on to a full run
+    models.reply = lambda node, provider, text: answer if node == "type" else None
+    app = choose(open_app(), "Paste text")
+    for n in range(10):
+        app = click(paste(f"{RECIPE} Version {n}.", app=app), "Analyze")
+        assert ASK not in errors(app)
+    assert nodes(models).count("type") == 10
+
+    before, started = len(models.calls), guardrails._runs["started"]
+    app = click(paste(RECIPE + " Version 11.", app=app), "Analyze")
+    assert errors(app) == [ASK] and not map_of(app)
+    assert len(models.calls) == before and guardrails._runs["started"] == started, "no call, and no check used"
+
+    app = click(kind_box(app).set_value("Service contract").run(), "Analyze")
+    assert errors(app) == [] and READ_AS["Service contract"] in page_text(app)
+    assert nodes(models).count("type") == 10
+
+
+def test_a_document_that_was_asked_about_or_is_a_lease_still_runs_after_ten(models):  # noqa: F811
+    says(models, "privacy policy")
+    app = paste(TERMS)
+    app.session_state["type_calls"] = 9
+    app = click(app, "Analyze")
+    app = click(app, "Analyze")  # the AI already said what this one is
+    assert errors(app) == [] and nodes(models).count("type") == 1
+    app = click(choose(app, "Try a sample"), "Analyze")
+    assert errors(app) == [] and map_of(app)
+
+
 # --- 7. the length ---
 
 @pytest.mark.parametrize("kind", [None, "Terms and conditions"])
@@ -270,6 +307,22 @@ def one_of_each(text):
 @pytest.fixture
 def report(models, downloads):  # noqa: F811
     models.reply = lambda node, provider, text: one_of_each(text) if node == "rater" else None
+    app = check(TERMS)
+    return app, page_text(app).replace("**", ""), pdf_text(downloads[-1])
+
+
+# two of the five can wait. piece 2 did not say, so it is with the ones to read first
+WAIT = {"piece 3": "A.", "piece 5": "B."}
+
+
+def some_can_wait(text):
+    return json.dumps([{**r, **({"first": False} if r["id"] in WAIT else {"first": True} if r["id"] != "piece 2" else {})}
+                       for r in json.loads(one_of_each(text))])
+
+
+@pytest.fixture
+def sorted_report(models, downloads):  # noqa: F811
+    models.reply = lambda node, provider, text: some_can_wait(text) if node == "rater" else None
     app = check(TERMS)
     return app, page_text(app).replace("**", ""), pdf_text(downloads[-1])
 
@@ -343,6 +396,105 @@ def test_the_pdf_says_everything_the_screen_says(models, downloads):  # noqa: F8
     for line in shown:
         line = squash(line.replace("**", "").replace("#### ", "").replace(" \u00b7 ", " "))
         assert line in pdf, f"on screen but not in the PDF: {line!r}"
+
+
+# --- read these first, and also worth knowing ---
+
+def test_the_headline_says_how_many_are_in_each_group(sorted_report):
+    _, screen, pdf = sorted_report
+    line = "We read 14 of 15 paragraphs. 5 are concerning: 3 to read first, and 2 also worth knowing."
+    assert line in screen and line in pdf
+
+
+def test_the_ones_to_read_first_are_grouped_by_harm_with_their_text(sorted_report):
+    app, _, pdf = sorted_report
+    shown = "\n".join(text for _, text in everything(app)).replace("\\", "")
+    shown = shown[shown.index("Read these first"):shown.index("Also worth knowing")]
+    in_order(shown, [HEADINGS[0], "Reason 6.", "From the agreement", HEADINGS[2], "Reason 4.", HEADINGS[4], "Reason 2."])
+    assert HEADINGS[1] not in shown and HEADINGS[3] not in shown, "a heading with nothing under it"
+    details = pdf[pdf.index("How to read this."):]
+    in_order(details, [HEADINGS[0], "Reason 6. From the agreement", HEADINGS[2], "Reason 4. From the agreement",
+                       HEADINGS[4], "Reason 2. From the agreement", "Also worth knowing"])
+
+
+def test_the_others_are_a_title_and_a_sentence(sorted_report):
+    app, screen, pdf = sorted_report
+    pieces = {p.id: p.text for p in split_agreement(TERMS)}
+    boxes = [e for e in app.expander if e.label == "From the agreement"]
+    assert [box.caption[0].value.replace("\\", "") for box in boxes] == [
+        re.sub(r"\s*\n[ \t]*", "  \n", pieces[i]) for i in WAIT], "the text is behind a click"
+    outside = pdf[pdf.index("How to read this."):]
+    also = outside[outside.index("Also worth knowing"):outside.index("Not checked")]
+    in_order(also, ["Reason 3.", "Reason 5."])
+    assert "From the agreement" not in also
+    for i in WAIT:
+        body = squash(pieces[i]).split(" ", 1)[1]
+        assert f"Reason {i[-1]}." in screen and body not in pdf
+
+
+def test_nothing_concerning_disappears(sorted_report):
+    app, screen, pdf = sorted_report
+    report = app.session_state.saved["report"]
+    first = [r.id for _, group in report.worst_first for r in group]
+    also = [r.id for r in report.also]
+    assert sorted(first + also) == [f"piece {n}" for n in range(2, 7)] and also == list(WAIT)
+    for n in range(2, 7):
+        assert screen.count(f"Reason {n}.") == 1 and pdf.count(f"Reason {n}.") == 1
+
+
+def test_when_first_is_missing_everything_is_read_first(report):
+    _, screen, pdf = report
+    for text in (screen, pdf):
+        assert "5 are concerning: 5 to read first, and 0 also worth knowing." in text
+    assert "Also worth knowing" not in pdf
+
+
+def test_page_1_only_lists_the_ones_to_read_first(sorted_report, downloads):  # noqa: F811
+    from test_export import reader
+    first = squash(reader(downloads[-1]).pages[0].extract_text())
+    in_order(first, ["Read these first", HEADINGS[0], "1.2(c) ", HEADINGS[2], HEADINGS[4], "One box per paragraph"])
+    assert "Also worth knowing" not in first
+
+
+def test_the_words_of_a_lease_are_not_these(models, downloads):  # noqa: F811
+    app = click(open_app(), "Analyze")
+    for text in (page_text(app), pdf_text(downloads[-1])):
+        assert "Read these first" not in text and "Also worth knowing" not in text
+    assert "Worst first" in pdf_text(downloads[-1])
+
+
+# --- what was left out is said ---
+
+def test_the_report_says_what_was_not_rated(models, downloads):  # noqa: F811
+    names = ["Your Plan", "Payment Methods", "Refunds", "Our Rights"]
+    text = "ZIPP TERMS\n\nThese terms are an agreement between you and Zipp.\n\nTable of Contents\n" + "\n".join(names) + "\n\n" + "\n\n".join(
+        f"{n}. {name}\nYou pay for the service and we keep it running." for n, name in enumerate(names, 1)) + "\n\n5. Schedules"
+    app = check(text, "Terms and conditions")
+    assert len(map_of(app)) == 5
+    line = "Not rated, because there is nothing in them to rate: Table of Contents ... Our Rights; 5. Schedules."
+    for shown in (page_text(app).replace("**", ""), pdf_text(downloads[-1])):
+        assert line in shown
+
+
+def test_nothing_is_said_when_nothing_was_left_out(report):
+    _, screen, pdf = report
+    assert "Not rated" not in screen and "Not rated" not in pdf
+
+
+# --- the titles ---
+
+@pytest.mark.parametrize("text, title", [
+    ("If you live in the U.S. you may ask for your money back.", "If you live in the U.S. you..."),
+    ("The seller is Zipp Pte. Ltd. for all of Asia.", "The seller is Zipp Pte. Ltd. for..."),
+    ("Refunds. You may ask for your money back.", "Refunds"),
+    ("OUTSIDE THE U.S. AND CANADA: you pay in euros.", "OUTSIDE THE U.S. AND CANADA"),
+    ("1-800-555-0142\nhelp@zipp.example\nWrite to us when something is wrong.", "Write to us when something is wrong"),
+    ("12 Example Street\nSpringfield, CA 95014", "Contact details"),
+    ("help@zipp.example", "Contact details")])
+def test_the_title_of_a_piece_with_no_heading(text, title):
+    from agreement_splitter import Piece
+    from report_words import _titles
+    assert _titles(Piece("piece 1", text)) == title
 
 
 # --- 6. the warning at the end ---

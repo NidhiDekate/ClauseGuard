@@ -3,7 +3,7 @@
 # paragraphs, rates every one, and shows all of them.
 #
 # a lease goes its own way: split_lease, rate_lease with prompt v9, build_report.
-# every other agreement: split_agreement, rate_agreement with prompt g1,
+# every other agreement: read_agreement, rate_agreement with prompt g2,
 # build_agreement_report.
 #
 # everything runs in this one process, because streamlit cloud only runs one.
@@ -46,11 +46,11 @@ sys.path.append(str(_ROOT / "src" / "agents"))
 sys.path.append(str(_ROOT / "src" / "rag"))
 
 import report_pdf
-from agreement_splitter import split_agreement
+from agreement_splitter import read_agreement
 from document_types import FIND_OUT, LEASE, NOT_AN_AGREEMENT, OTHER, TYPES_BY_CHOICE, find_type
 from raters import TooManyParagraphs, rate_agreement, rate_lease
-from report_words import (AGREEMENT_CONCERNING_MEANS, LABEL_WORDS, NOT_AN_AGREEMENT_LINE, NOT_CHECKED,
-                          NOT_CHECKED_LINE, REST, WORST_FIRST, build_agreement_report, build_report, reason_of)
+from report_words import (AGREEMENT_CONCERNING_MEANS, ALSO, LABEL_WORDS, NOT_AN_AGREEMENT_LINE, NOT_CHECKED,
+                          NOT_CHECKED_LINE, REST, build_agreement_report, build_report, reason_of)
 from splitter import split_lease
 
 # The fallback banner is telemetry. It must never be able to stop the app from
@@ -62,7 +62,7 @@ except Exception:
     def fallback_run():
         return nullcontext([])
 from guardrails import (MAX_AGREEMENT_CHARS, MAX_DOCUMENT_CHARS, validate_document, looks_like_a_lease,
-                        check_limits, start_analysis, DocumentValidationError, UsageLimitError)
+                        check_limits, count_type_call, start_analysis, DocumentValidationError, UsageLimitError)
 from logging_db import log_request
 
 # how the paragraphs are sent to the model, see src/raters.py. five in one call for
@@ -169,9 +169,12 @@ def start_run():
 
 
 def ask_the_ai():
-    """The kind of this document by one small AI call. None if the visitor has no checks left."""
+    """The kind of this document by one small AI call. None if the visitor has no checks or
+    no such calls left."""
     try:
         check_limits(st.session_state.get("analyses_started", 0))
+        # a call that fails counts too, because it may have cost something
+        st.session_state.type_calls = count_type_call(st.session_state.get("type_calls", 0))
     except UsageLimitError as e:
         st.error(str(e))
         return None
@@ -229,7 +232,7 @@ if run and start_run():
                 else:
                     checked_anyway = kind == NOT_AN_AGREEMENT
                     kind = OTHER if checked_anyway else kind
-                    pieces = split_agreement(document_text)
+                    pieces, left_out = read_agreement(document_text)
                     ratings = rate_agreement(pieces, kind, WAY, on_wait=say_it_is_slower).ratings
         except TooManyParagraphs as e:
             st.error(str(e))
@@ -255,7 +258,7 @@ if run and start_run():
         report = build_report(ratings, document_text, used_backup=bool(fallbacks),
                               checked_anyway=kind_choice == LEASE.choice and not looks_like_lease)
     else:
-        report = build_agreement_report(ratings, pieces, kind, used_backup=bool(fallbacks),
+        report = build_agreement_report(ratings, pieces, kind, left_out, used_backup=bool(fallbacks),
                                         checked_anyway=checked_anyway)
     now = datetime.now(timezone.utc)
     try:
@@ -296,6 +299,12 @@ def paragraph_name(rating):
     return f"**{as_plain_text(report.numbers[rating.id])}\u2003{as_plain_text(report.titles[rating.id])}**"
 
 
+def show_short(rating):
+    """Only the title, the label and the reason."""
+    st.markdown(f"{paragraph_name(rating)} \u00b7 {LABEL_WORDS[rating.label]}  \n"
+                f"{as_plain_text(reason_of(rating))}")
+
+
 def show_in_full(rating):
     """A paragraph with its own words from the document."""
     with st.container(border=True):
@@ -328,11 +337,19 @@ if "saved" in st.session_state:
         st.warning("The PDF could not be made. Your report is still shown below.")
 
     if report.worst_first:
-        st.subheader(WORST_FIRST)
+        st.subheader(report.words.worst_first)
     for heading, group in report.worst_first:
         st.markdown(f"#### {heading}")
         for rating in group:
             show_in_full(rating)
+
+    if report.also:
+        st.subheader(ALSO)
+        st.caption(report.also_line)
+        for rating in report.also:
+            show_short(rating)
+            with st.expander(report.words.source):
+                st.caption(as_plain_text(rating.text))
 
     if report.not_checked:
         st.subheader(NOT_CHECKED)
@@ -344,8 +361,7 @@ if "saved" in st.session_state:
         st.subheader(REST)
         st.caption(report.rest_line)
         for rating in report.rest:
-            st.markdown(f"{paragraph_name(rating)} \u00b7 {LABEL_WORDS[rating.label]}  \n"
-                        f"{as_plain_text(reason_of(rating))}")
+            show_short(rating)
 
     for line in report.end_notes:
         st.warning(line)

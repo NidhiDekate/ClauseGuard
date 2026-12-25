@@ -1,8 +1,8 @@
 # raters.py
 # Rates every paragraph of a lease, and accounts for every one.
 #
-# Other agreements go the same way, with their own rules: prompt g1, its list of
-# harms, and no topics. See rate_agreement() and agreement_rules().
+# Other agreements go the same way, with their own rules: prompt g2, its list of
+# harms, what to read first, and no topics. See rate_agreement() and agreement_rules().
 #
 # Three ways, chosen by CLAUSEGUARD_RATER. None is the default, because nobody has
 # picked a winner:
@@ -37,7 +37,7 @@ HARMS = ("home", "open_cost", "right", "landlord_alone", "fixed_cost")
 LABELS = ("concerning", "neutral", "favorable")  # worst first too
 
 # the same for agreements that are not leases
-G1_PATH = RULES_PATH.with_name("agreement_classifier_g1.txt")
+AGREEMENT_RULES_PATH = RULES_PATH.with_name("agreement_classifier_g2.txt")
 AGREEMENT_HARMS = ("essential", "open_cost", "right", "they_decide", "fixed_cost")
 
 # a harm in both lists has the same place in both, so one ranking works for both
@@ -75,6 +75,7 @@ class Rating(NamedTuple):
     topics: tuple = ()         # one or more of TOPICS, or only OTHER
     reason: str | None = None
     common: str | None = None  # whether the term is common. only for saved results, never shown
+    first: bool | None = None  # only when concerning, and never for a lease. None means the AI did not say
 
     @property
     def complete(self):
@@ -97,9 +98,9 @@ def load_rules():
 
 
 def agreement_rules(document_type):
-    """Prompt g1 for this type. The type is one from our own list in document_types.py,
+    """Prompt g2 for this type. The type is one from our own list in document_types.py,
     never words from the document."""
-    text = G1_PATH.read_text(encoding="utf-8")
+    text = AGREEMENT_RULES_PATH.read_text(encoding="utf-8")
     text = text.replace("{document_type}", document_type.name).replace("{person}", document_type.person)
     return Rules(text, _as_agreement_rating)
 
@@ -233,19 +234,28 @@ def _as_rating(paragraph, row, harms=HARMS):
         reason=_sentence(row, "reason"), common=_sentence(row, "common"))
 
 
+def _yes_or_no(row, name):
+    """True or False, also when it is written as a word. Anything else is None."""
+    return {"true": True, "false": False}.get(str(row.get(name)).strip().lower())
+
+
 def _as_agreement_rating(piece, row):
-    """The same with the other harms. g1 has no topic list, so no rating can miss one."""
+    """The same with the other harms. g2 has no topic list, so no rating can miss one."""
     rating = _as_rating(piece, row, AGREEMENT_HARMS)
-    return rating and rating._replace(topics=(OTHER,))
+    return rating and rating._replace(
+        topics=(OTHER,), first=_yes_or_no(row, "first") if rating.label == "concerning" else None)
 
 
 def _worst(ratings):
     """The one to keep when a paragraph has more than one rating. The label decides
     first, so a second answer can never talk a concern away. The topics of all of
-    them count, so a topic that was found is not lost with the rating that named it."""
+    them count, so a topic that was found is not lost with the rating that named it.
+    One yes to "read this first" is enough, for the same reason."""
     worst = min(ratings, key=lambda r: (
         LABELS.index(r.label), not r.complete, HARM_RANK.get(r.harm, len(HARMS))))
-    return worst._replace(topics=_in_list_order({t for r in ratings for t in r.topics}))
+    said = [r.first for r in ratings if r.first is not None]
+    return worst._replace(topics=_in_list_order({t for r in ratings for t in r.topics}),
+                          first=any(said) if said else None)
 
 
 # ---------- what the report needs ----------
@@ -298,7 +308,7 @@ def rate_lease(paragraphs, way=None, on_wait=None):
 
 
 def rate_agreement(pieces, document_type, way=None, on_wait=None):
-    """The same for the pieces from split_agreement(), with prompt g1."""
+    """The same for the pieces from split_agreement(), with prompt g2."""
     return _rate(pieces, agreement_rules(document_type), way, on_wait)
 
 

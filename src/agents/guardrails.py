@@ -8,9 +8,10 @@ import re
 import threading
 from datetime import datetime, timezone
 
-# how much the app may be used. both numbers live here and nowhere else.
+# how much the app may be used. these numbers live here and nowhere else.
 MAX_ANALYSES_PER_VISIT = 5   # one visitor session
 MAX_ANALYSES_PER_DAY = 25    # everyone together, starts again at midnight UTC
+MAX_TYPE_CALLS_PER_VISIT = 10  # small AI calls that find out what kind of agreement it is
 
 MAX_DOCUMENT_CHARS = 50_000  # roughly 15-20 dense pages - past this, needs real pagination, not supported yet
 MAX_AGREEMENT_CHARS = 100_000  # the same for agreements that are not leases, only in streamlit_app.py
@@ -92,6 +93,15 @@ def start_analysis(used_this_visit=0):
         if _today() >= MAX_ANALYSES_PER_DAY:
             raise UsageLimitError(DAY_LIMIT_MESSAGE)
         _runs["started"] += 1
+
+
+def count_type_call(used_this_visit=0):
+    """The new count of type calls in this visit, or raise UsageLimitError when there are none left."""
+    if used_this_visit >= MAX_TYPE_CALLS_PER_VISIT:
+        raise UsageLimitError(
+            f"ClauseGuard has looked for the type {MAX_TYPE_CALLS_PER_VISIT} times in this visit, and that is the most "
+            "it can do. Choose what kind of agreement it is above, then click Analyze.")
+    return used_this_visit + 1
 
 
 def validate_document(text, most_chars=MAX_DOCUMENT_CHARS):

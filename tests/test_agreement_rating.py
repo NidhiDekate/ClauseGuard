@@ -1,5 +1,5 @@
 # What the AI is asked about an agreement that is not a lease: which kind of
-# document it is, and the ratings with prompt g1.
+# document it is, and the ratings with prompt g2. g1 is only kept as a record.
 #
 # Models are faked. No network, no cost.
 # Run: python -m pytest tests/test_agreement_rating.py
@@ -109,14 +109,18 @@ def test_the_prompt_names_every_answer(typist):
     assert listed == [t.choice.lower() for t in TYPES] + ["not an agreement"]
 
 
-# --- the prompt g1 ---
+# --- the prompts g1 and g2 ---
 
 def rules(kind=TERMS):
     return raters.agreement_rules(kind).text
 
 
+def agreement_prompt(version):
+    return (raters.RULES_PATH.parent / f"agreement_classifier_{version}.txt").read_text(encoding="utf-8")
+
+
 def test_g1_is_v9_with_only_these_changes():
-    v9, g1 = prompt_file("v9"), (raters.G1_PATH).read_text(encoding="utf-8")
+    v9, g1 = prompt_file("v9"), agreement_prompt("g1")
     lines = v9.splitlines()
     topics = v9[v9.index("Give every paragraph its topics:"):v9.index("Rules:\n")]
     harms = v9[v9.index("- home: "):v9.index("\n\nIf a paragraph is neutral")]
@@ -149,14 +153,46 @@ def test_g1_is_v9_with_only_these_changes():
     assert g1 == v9
 
 
+OPEN_COST = ("- open_cost: they could owe a fee, penalty, damage or repair bill with no upper limit. "
+             "Ordinary prices, and ordinary bills for what they use, do not count\n")
+NO_HARM = "If a paragraph is neutral or favorable, its harm is null."
+
+
+def test_g2_is_g1_with_only_these_changes():
+    g1, g2 = agreement_prompt("g1"), agreement_prompt("g2")
+    for old, new in (
+            (OPEN_COST,
+             "- open_cost: they could owe a fee, penalty, damage or repair bill that they cannot know or limit in advance. "
+             "Ordinary bills for what they use do not count. A set price, a renewal at a known price, or a deadline to "
+             "cancel is fixed_cost, not open_cost\n"),
+            ("- fixed_cost: they could owe a fixed amount",
+             "- fixed_cost: they could owe an amount that they can know in advance, like a set price, a renewal at a known "
+             "price, or a charge after a deadline to cancel"),
+            (NO_HARM,
+             'If a paragraph is concerning, also give "first": true or false. It is true only if a careful friend would warn '
+             "the person about this before they accept: it could cost them real money, their account, job, home or cover, "
+             "their data or work, or their right to a refund or to sue, or it lets the other side change the deal. It is false "
+             "for everyday limits, such as device limits, time limits on a rental, rules against copying, or a link to another "
+             "document.\n\n"
+             "If a paragraph is neutral or favorable, its harm and its first are null."),
+            ('"fixed_cost" | null, "common"', '"fixed_cost" | null, "first": true | false | null, "common"')):
+        assert g1.count(old) == 1, old
+        g1 = g1.replace(old, new)
+    assert g2 == g1
+
+
+def test_the_app_uses_g2():
+    assert rules() == agreement_prompt("g2").replace("{document_type}", TERMS.name).replace("{person}", TERMS.person)
+
+
 @pytest.mark.parametrize("kind", [t for t in TYPES if t is not LEASE], ids=lambda t: t.choice)
-def test_g1_says_which_document_and_for_whom(kind):
+def test_the_prompt_says_which_document_and_for_whom(kind):
     text = rules(kind)
     assert f"The document you are judging is: {kind.name}. Judge every paragraph for {kind.person}." in text
     assert "{" not in text.split("[{")[0], "a placeholder was left in"
 
 
-def test_nothing_about_a_lease_is_left_in_g1():
+def test_nothing_about_a_lease_is_left_in_the_prompt():
     left = [line for line in rules().splitlines() if re.search(r"rent\b|landlord|\blease|topic", line)]
     assert left == [rules().splitlines()[0]], "only the first line, which lists the documents ClauseGuard is for"
 
@@ -220,6 +256,52 @@ def test_a_repeated_piece_keeps_its_worst_rating(model):  # noqa: F811
     model.reply = lambda ids, attempt: [r for i in ids for r in (row(i, "concerning", "they_decide"),
                                                                  row(i, "concerning", "essential"))]
     assert {r.harm for r in rate().ratings} == {"essential"}
+
+
+# --- read this first, or not ---
+
+def firsts(model, *values):
+    """The "first" of a piece that got these answers in one reply. None is an answer without it."""
+    def reply(ids, attempt):
+        return [row(i, "concerning", "right", **({} if v is None else {"first": v})) for i in ids for v in values]
+    model.reply = reply
+    [first] = {r.first for r in rate().ratings}
+    return first
+
+
+@pytest.mark.parametrize("said, first", [
+    (True, True), (False, False), ("true", True), (" False ", False),
+    ("no", None), (0, None), (1, None), ([], None), ({}, None), ("", None), (None, None)])
+def test_only_a_clear_no_is_a_no(model, said, first):  # noqa: F811
+    assert firsts(model, said) is first
+
+
+def test_two_answers_about_first_keep_the_yes(model):  # noqa: F811
+    assert firsts(model, True, False) is True
+    assert firsts(model, False, True) is True
+    assert firsts(model, False, None) is False
+
+
+def test_a_neutral_answer_cannot_say_that_a_concern_can_wait(model):  # noqa: F811
+    model.reply = lambda ids, attempt: [r for i in ids for r in (row(i, "concerning", "right"), row(i, first=False))]
+    assert {(r.label, r.first) for r in rate().ratings} == {("concerning", None)}
+
+
+def test_first_is_nothing_for_a_paragraph_that_is_not_concerning(model):  # noqa: F811
+    model.reply = lambda ids, attempt: [row(i, "neutral", None, first=True) for i in ids]
+    assert {r.first for r in rate().ratings} == {None}
+
+
+def test_a_missing_first_is_not_asked_again(model):  # noqa: F811
+    """There is a safe place for it: with the ones to read first. A second call would cost money."""
+    model.reply = lambda ids, attempt: [row(i, "concerning", "right") for i in ids]
+    assert rate().problems == [] and len(model.calls) == 3
+
+
+def test_a_lease_never_has_a_first(model):  # noqa: F811
+    from splitter import split_lease
+    model.reply = lambda ids, attempt: [row(i, "concerning", "right", topics=["other"], first=False) for i in ids]
+    assert {r.first for r in raters.rate_lease(split_lease(FTC), "C").ratings} == {None}
 
 
 def test_a_skipped_piece_is_asked_once_more_and_then_not_checked(model):  # noqa: F811
