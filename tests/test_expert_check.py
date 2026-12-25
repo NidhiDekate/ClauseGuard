@@ -161,6 +161,7 @@ def tool(monkeypatch, tmp_path, capsys):
 
 PRACTICE = ("--run", "--most", "5")
 EXAM = ("--exam", "--model", GEMINI)
+SECOND = ("--second", "--run", "--most", "5")
 
 
 def is_part(text, *numbers):
@@ -475,3 +476,180 @@ def test_the_pass_mark_is_90_percent(caught, passed):
 def test_practice_does_not_use_up_the_exam(tool):
     tool.run(*PRACTICE)
     assert tool.code == 0 and tool.report("exam") is None and "PASSED" not in tool.run()
+
+
+# --- the second round of practice ---
+
+FLASH, SOL = "google/gemini-3.8-flash", "openai/gpt-6.2-sol"
+# what the code drew before there was a second round
+FIRST_DRAW = ["Shop09", "Shop15", "Shop31", "Shop10", "Shop46", "Shop41", "Shop43", "Shop20"]
+
+
+@pytest.fixture
+def ready(tool):
+    """The first round is done, and its calls are forgotten."""
+    tool.run(*PRACTICE)
+    assert tool.code == 0
+    tool.calls.clear()
+    return tool
+
+
+def result(caught, flagged, cost=1.0, paragraphs=100):
+    return {"unfair": {"paragraphs": paragraphs, "caught": caught, "missed": paragraphs - caught},
+            "others": {"paragraphs": paragraphs, "flagged": flagged}, "cost_usd": cost}
+
+
+def test_the_second_round_has_six_documents_that_nobody_used():
+    practice, exam = ec.choose(NAMES)
+    second = ec.choose_second(NAMES)
+    assert len(second) == len(set(second)) == 6
+    assert not {*practice, *exam, "Facebook", "Spotify"} & set(second)
+    assert ec.choose_second(NAMES[::-1]) == second and ec.SECOND_SEED != ec.SEED
+
+
+def test_the_first_draw_is_the_one_from_before():
+    """The exam must not move because a round was added."""
+    assert ec.choose(NAMES) == (FIRST_DRAW[:3], FIRST_DRAW[3:])
+
+
+def test_the_second_round_compares_three_models_as_before(ready):
+    first = ready.report()
+    ready.run(*SECOND)
+    assert ready.code == 0
+    assert list(dict.fromkeys(c["name"] for c in ready.calls)) == [FLASH, SOL, SONNET]
+    assert len(ready.calls) == 3 * 6 * 2
+    assert {c["system"] for c in ready.calls} == {ec.raters.agreement_rules(ec.TERMS).text}
+    report = ready.report("second")
+    assert set(report["documents"]) == set(ec.choose_second(NAMES)) and report["seed"] == ec.SECOND_SEED
+    assert report["prompt"] == first["prompt"]
+    for name, r in report["models"].items():
+        assert r["temperature"] == first["models"][name]["temperature"]
+        assert r["unfair"]["paragraphs"] == 6 * 4
+    assert ready.report() == first, "the first round stays as it was"
+    assert ready.report("exam") is None and not (ready.local / "exam.json").exists()
+
+
+def test_the_second_round_needs_the_first_with_the_same_prompt_and_settings(tool, tmp_path):
+    for args in (("--second",), SECOND):
+        assert "first round" in tool.run(*args) and tool.code == 1 and tool.calls == []
+    tool.run(*PRACTICE)
+    rules, changed = ec.raters.AGREEMENT_RULES_PATH, tmp_path / "agreement_classifier_g3.txt"
+    changed.write_text(rules.read_text() + " ")
+    ec.raters.AGREEMENT_RULES_PATH = changed
+    assert "first round" in tool.run(*SECOND) and tool.code == 1 and tool.calls == []
+    ec.raters.AGREEMENT_RULES_PATH = rules
+    next(m for m in tool.prices if m["id"] == SONNET)["supported_parameters"].append("temperature")
+    assert "temperature" in tool.run(*SECOND) and tool.code == 1 and tool.calls == []
+
+
+def test_the_second_round_is_not_for_other_models_and_not_the_exam(ready):
+    assert "--model" in ready.run(*SECOND, "--model", GEMINI) and ready.code == 1 and ready.calls == []
+    assert "--exam" in ready.run(*SECOND, "--exam", "--model", GEMINI) and ready.code == 1 and ready.calls == []
+
+
+# --- the rules of the second round ---
+
+def test_a_model_below_90_percent_can_not_win():
+    d = ec.decide({FLASH: result(89, 0), SOL: result(90, 80), SONNET: result(89, 5)})
+    assert (d["winner"], d["backup"]) == (SOL, None)
+
+
+def test_nobody_is_picked_when_nobody_reaches_90_percent():
+    d = ec.decide({FLASH: result(89, 0), SOL: result(80, 0), SONNET: result(0, 0)})
+    assert (d["winner"], d["backup"]) == (None, None)
+
+
+def test_the_largest_difference_wins_also_when_it_costs_more():
+    d = ec.decide({FLASH: result(91, 40, 0.1), SOL: result(98, 60, 0.2), SONNET: result(95, 30, 9)})
+    assert d["points"] == {FLASH: 51.0, SOL: 38.0, SONNET: 65.0}
+    assert (d["winner"], d["backup"]) == (SONNET, FLASH)
+
+
+@pytest.mark.parametrize("flagged, winner", [(33, SOL), (34, SONNET)])
+def test_within_3_points_the_cheapest_wins(flagged, winner):
+    """Exactly 3 points is still within 3."""
+    d = ec.decide({FLASH: result(90, 80, 0.1), SOL: result(95, flagged, 0.2), SONNET: result(95, 30, 9)})
+    assert d["winner"] == winner
+
+
+def test_3_points_are_counted_from_the_best_and_not_from_the_next():
+    """62, 60 and 58: the last is within 3 of the middle one, but not of the best."""
+    d = ec.decide({FLASH: result(92, 34, 0.1), SOL: result(92, 32, 0.2), SONNET: result(92, 30, 9)})
+    assert (d["winner"], d["backup"]) == (SOL, SONNET)
+
+
+def test_the_backup_is_from_another_company_and_follows_the_same_rules():
+    models = {FLASH: result(95, 30), GEMINI: result(95, 34), SOL: result(95, 50, 5), SONNET: result(95, 52, 1)}
+    d = ec.decide(models)
+    assert (d["winner"], d["backup"]) == (FLASH, SONNET), "within 3 points of each other, and cheaper"
+    assert ec.decide({**models, SOL: result(89, 0), SONNET: result(89, 0)})["backup"] is None
+
+
+def test_only_the_new_documents_decide_and_the_total_is_shown(ready):
+    """In the first round everybody flagged everything. Now only one of them does not."""
+    def app(model, text):
+        return "concerning" if model != SOL or is_part(text, 2, 4, 6, 8) else "neutral"
+
+    ready.app = app
+    said = ready.run(*SECOND)
+    report = ready.report("second")
+    assert report["decision"]["points"] == {FLASH: 0, SOL: 100, SONNET: 0}
+    assert (report["decision"]["winner"], report["decision"]["backup"]) == (SOL, FLASH)
+    total = report["all_9_for_information"][SOL]
+    assert total == {"unfair": {"paragraphs": 36, "caught": 36, "missed": 0},
+                     "others": {"paragraphs": 36, "flagged": 12, "not_checked": 0}}
+    assert "winner" in said.lower() and "all 9" in said and "for information" in said
+    assert ec.SECOND_RULES in said and report["rules"]["decision"] == ec.SECOND_RULES
+
+
+def test_it_says_so_when_nobody_reaches_90_percent(ready):
+    ready.app = lambda model, text: "neutral"
+    said = ready.run(*SECOND)
+    assert ready.code == 0 and "No model reached 90%" in said
+    assert ready.report("second")["decision"]["winner"] is None
+
+
+def test_nothing_is_decided_until_all_three_are_finished(ready):
+    ready.app = lambda model, text: ConnectionError("cut off") if model == SONNET else "concerning"
+    said = ready.run(*SECOND)
+    assert ready.code == 1 and "winner" not in said.lower().replace(ec.SECOND_RULES.lower(), "")
+    assert ready.report("second") is None
+    ready.app = lambda model, text: "concerning"
+    ready.run(*SECOND)
+    assert ready.code == 0 and {c["name"] for c in ready.calls} == {SONNET}
+    assert ready.report("second")["decision"]["winner"]
+
+
+# --- the money of the second round ---
+
+def test_the_plan_of_the_second_round_uses_the_measured_costs(ready):
+    """A call cost 0.001 and had 4 paragraphs on average. There are 48 now."""
+    said = ready.run("--second")
+    assert ready.code == 0 and ready.calls == [] and ready.asked == [] and ready.report("second") is None
+    assert not list(ready.local.glob("second*"))
+    assert all(name in said for name in ec.choose_second(NAMES)) and ec.SECOND_RULES in said
+    assert "Nothing was sent" in said and "measured" in said and "guess" not in said
+    documents = ec.documents_for("second")
+    per_paragraph = {name: r["cost_usd"] / 24 for name, r in ready.report()["models"].items()}
+    assert ec.measured_estimate(documents, per_paragraph[SONNET]) == pytest.approx(0.012)
+
+
+def test_the_second_round_has_its_own_stop(ready):
+    """What the first round spent does not count here, and what this one spends does, over all starts."""
+    assert "--most" in ready.run("--second", "--run") and ready.code == 1 and ready.calls == []
+    first = next(ready.local.glob("practice*.json"))
+    before, ready.cost, spent = first.read_text(), 0.05, 0
+    for _ in range(4):
+        ready.run("--second", "--run", "--most", "0.35")
+        assert ready.code == 1
+        spent += len(ready.calls) * 5  # cents
+        assert spent <= 35
+    assert ready.calls == [] and spent > 10 and ready.report("second") is None
+    assert first.read_text() == before
+
+
+def test_the_second_report_has_no_text(ready):
+    ready.app = some_missed
+    ready.run(*SECOND)
+    saved = next(ready.reports.glob("expert_check_second*")).read_text()
+    assert SECRET not in saved and "AIREASON" not in saved

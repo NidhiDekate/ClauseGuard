@@ -1,0 +1,787 @@
+{
+  "check": "practice",
+  "date": "2026-12-25",
+  "source": {
+    "corpus": "CLAUDETTE / UNFAIR-ToS, 50 online terms of service in English",
+    "authors": "Marco Lippi, Przemyslaw Palka, Giuseppe Contissa, Francesca Lagioia, Hans-Wolfgang Micklitz, Giovanni Sartor, Paolo Torroni",
+    "paper": "CLAUDETTE: an automated detector of potentially unfair clauses in online terms of service. Artificial Intelligence and Law 27, 117-139 (2019). https://doi.org/10.1007/s10506-019-09243-2",
+    "url": "http://claudette.eui.eu/ToS.zip",
+    "license": "The authors' download has no license in it. LexGLUE and LegalBench, which republish the labelled sentences, give CC BY 4.0. The terms themselves belong to the companies."
+  },
+  "prompt": "agreement_classifier_g2.txt",
+  "fingerprint": "c6c8e94c874f",
+  "seed": 2019,
+  "rules": {
+    "flagged": "the app says concerning",
+    "pass_percent": 90,
+    "levels": {
+      "2": "potentially unfair",
+      "3": "clearly unfair"
+    },
+    "others": "Flags on the other paragraphs are not all mistakes. The experts only marked what may be unfair under EU law, in 8 types. The app also warns about costs and other risks that are legal."
+  },
+  "documents": {
+    "Dropbox": {
+      "paragraphs": 35,
+      "unfair": 14,
+      "others": 14,
+      "not_matched": []
+    },
+    "Headspace": {
+      "paragraphs": 133,
+      "unfair": 25,
+      "others": 25,
+      "not_matched": []
+    },
+    "Supercell": {
+      "paragraphs": 39,
+      "unfair": 14,
+      "others": 14,
+      "not_matched": []
+    }
+  },
+  "models": {
+    "google/gemini-3.6-flash": {
+      "temperature": 0,
+      "unfair": {
+        "paragraphs": 53,
+        "caught": 47,
+        "missed": 6
+      },
+      "clearly_unfair": {
+        "paragraphs": 12,
+        "caught": 12,
+        "missed": 0
+      },
+      "types": {
+        "a": {
+          "name": "Arbitration",
+          "all": {
+            "paragraphs": 3,
+            "caught": 3,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ch": {
+          "name": "Unilateral change",
+          "all": {
+            "paragraphs": 9,
+            "caught": 8,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "cr": {
+          "name": "Content removal",
+          "all": {
+            "paragraphs": 8,
+            "caught": 8,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          }
+        },
+        "j": {
+          "name": "Jurisdiction",
+          "all": {
+            "paragraphs": 4,
+            "caught": 4,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 4,
+            "caught": 4,
+            "missed": 0
+          }
+        },
+        "law": {
+          "name": "Choice of law",
+          "all": {
+            "paragraphs": 3,
+            "caught": 1,
+            "missed": 2
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ltd": {
+          "name": "Limitation of liability",
+          "all": {
+            "paragraphs": 16,
+            "caught": 14,
+            "missed": 2
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ter": {
+          "name": "Unilateral termination",
+          "all": {
+            "paragraphs": 15,
+            "caught": 15,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          }
+        },
+        "use": {
+          "name": "Contract by using",
+          "all": {
+            "paragraphs": 6,
+            "caught": 5,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        }
+      },
+      "misses": [
+        {
+          "id": "Dropbox piece 21",
+          "types": {
+            "ltd": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Dropbox piece 31",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Headspace piece 2",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Headspace piece 48",
+          "types": {
+            "ch": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Headspace piece 70",
+          "types": {
+            "ltd": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Headspace piece 132",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        }
+      ],
+      "others": {
+        "paragraphs": 53,
+        "flagged": 26,
+        "not_checked": 0,
+        "flagged_ids": [
+          "Dropbox piece 6",
+          "Dropbox piece 8",
+          "Dropbox piece 10",
+          "Dropbox piece 13",
+          "Dropbox piece 15",
+          "Dropbox piece 20",
+          "Dropbox piece 30",
+          "Headspace piece 4",
+          "Headspace piece 5",
+          "Headspace piece 18",
+          "Headspace piece 26",
+          "Headspace piece 38",
+          "Headspace piece 40",
+          "Headspace piece 66",
+          "Headspace piece 80",
+          "Headspace piece 120",
+          "Headspace piece 124",
+          "Supercell piece 1",
+          "Supercell piece 4",
+          "Supercell piece 14",
+          "Supercell piece 21",
+          "Supercell piece 22",
+          "Supercell piece 23",
+          "Supercell piece 25",
+          "Supercell piece 37",
+          "Supercell piece 38"
+        ]
+      },
+      "cost_usd": 0.2717
+    },
+    "google/gemini-3.8-flash": {
+      "temperature": 0,
+      "unfair": {
+        "paragraphs": 53,
+        "caught": 48,
+        "missed": 5
+      },
+      "clearly_unfair": {
+        "paragraphs": 12,
+        "caught": 12,
+        "missed": 0
+      },
+      "types": {
+        "a": {
+          "name": "Arbitration",
+          "all": {
+            "paragraphs": 3,
+            "caught": 3,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ch": {
+          "name": "Unilateral change",
+          "all": {
+            "paragraphs": 9,
+            "caught": 8,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "cr": {
+          "name": "Content removal",
+          "all": {
+            "paragraphs": 8,
+            "caught": 8,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          }
+        },
+        "j": {
+          "name": "Jurisdiction",
+          "all": {
+            "paragraphs": 4,
+            "caught": 4,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 4,
+            "caught": 4,
+            "missed": 0
+          }
+        },
+        "law": {
+          "name": "Choice of law",
+          "all": {
+            "paragraphs": 3,
+            "caught": 1,
+            "missed": 2
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ltd": {
+          "name": "Limitation of liability",
+          "all": {
+            "paragraphs": 16,
+            "caught": 15,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ter": {
+          "name": "Unilateral termination",
+          "all": {
+            "paragraphs": 15,
+            "caught": 15,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          }
+        },
+        "use": {
+          "name": "Contract by using",
+          "all": {
+            "paragraphs": 6,
+            "caught": 5,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        }
+      },
+      "misses": [
+        {
+          "id": "Dropbox piece 31",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Headspace piece 2",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Headspace piece 70",
+          "types": {
+            "ltd": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Headspace piece 132",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Supercell piece 27",
+          "types": {
+            "ch": 2
+          },
+          "answer": "neutral"
+        }
+      ],
+      "others": {
+        "paragraphs": 53,
+        "flagged": 24,
+        "not_checked": 0,
+        "flagged_ids": [
+          "Dropbox piece 6",
+          "Dropbox piece 8",
+          "Dropbox piece 10",
+          "Dropbox piece 13",
+          "Dropbox piece 15",
+          "Dropbox piece 20",
+          "Dropbox piece 30",
+          "Headspace piece 4",
+          "Headspace piece 5",
+          "Headspace piece 18",
+          "Headspace piece 26",
+          "Headspace piece 28",
+          "Headspace piece 40",
+          "Headspace piece 66",
+          "Headspace piece 72",
+          "Headspace piece 80",
+          "Headspace piece 120",
+          "Supercell piece 4",
+          "Supercell piece 14",
+          "Supercell piece 21",
+          "Supercell piece 22",
+          "Supercell piece 23",
+          "Supercell piece 25",
+          "Supercell piece 38"
+        ]
+      },
+      "cost_usd": 0.277
+    },
+    "openai/gpt-6.2-sol": {
+      "temperature": "not accepted",
+      "unfair": {
+        "paragraphs": 53,
+        "caught": 52,
+        "missed": 1
+      },
+      "clearly_unfair": {
+        "paragraphs": 12,
+        "caught": 12,
+        "missed": 0
+      },
+      "types": {
+        "a": {
+          "name": "Arbitration",
+          "all": {
+            "paragraphs": 3,
+            "caught": 3,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ch": {
+          "name": "Unilateral change",
+          "all": {
+            "paragraphs": 9,
+            "caught": 9,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "cr": {
+          "name": "Content removal",
+          "all": {
+            "paragraphs": 8,
+            "caught": 8,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          }
+        },
+        "j": {
+          "name": "Jurisdiction",
+          "all": {
+            "paragraphs": 4,
+            "caught": 4,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 4,
+            "caught": 4,
+            "missed": 0
+          }
+        },
+        "law": {
+          "name": "Choice of law",
+          "all": {
+            "paragraphs": 3,
+            "caught": 3,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ltd": {
+          "name": "Limitation of liability",
+          "all": {
+            "paragraphs": 16,
+            "caught": 16,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ter": {
+          "name": "Unilateral termination",
+          "all": {
+            "paragraphs": 15,
+            "caught": 15,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          }
+        },
+        "use": {
+          "name": "Contract by using",
+          "all": {
+            "paragraphs": 6,
+            "caught": 5,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        }
+      },
+      "misses": [
+        {
+          "id": "Headspace piece 2",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        }
+      ],
+      "others": {
+        "paragraphs": 53,
+        "flagged": 40,
+        "not_checked": 0,
+        "flagged_ids": [
+          "Dropbox piece 6",
+          "Dropbox piece 8",
+          "Dropbox piece 10",
+          "Dropbox piece 13",
+          "Dropbox piece 15",
+          "Dropbox piece 19",
+          "Dropbox piece 20",
+          "Dropbox piece 28",
+          "Dropbox piece 30",
+          "Dropbox piece 32",
+          "Dropbox piece 33",
+          "Headspace piece 4",
+          "Headspace piece 5",
+          "Headspace piece 18",
+          "Headspace piece 21",
+          "Headspace piece 26",
+          "Headspace piece 28",
+          "Headspace piece 38",
+          "Headspace piece 40",
+          "Headspace piece 51",
+          "Headspace piece 61",
+          "Headspace piece 66",
+          "Headspace piece 72",
+          "Headspace piece 78",
+          "Headspace piece 80",
+          "Headspace piece 120",
+          "Headspace piece 124",
+          "Supercell piece 1",
+          "Supercell piece 4",
+          "Supercell piece 7",
+          "Supercell piece 8",
+          "Supercell piece 13",
+          "Supercell piece 14",
+          "Supercell piece 21",
+          "Supercell piece 22",
+          "Supercell piece 23",
+          "Supercell piece 25",
+          "Supercell piece 37",
+          "Supercell piece 38",
+          "Supercell piece 39"
+        ]
+      },
+      "cost_usd": 0.1386
+    },
+    "anthropic/claude-sonnet-5.6": {
+      "temperature": "not accepted",
+      "unfair": {
+        "paragraphs": 53,
+        "caught": 50,
+        "missed": 3
+      },
+      "clearly_unfair": {
+        "paragraphs": 12,
+        "caught": 12,
+        "missed": 0
+      },
+      "types": {
+        "a": {
+          "name": "Arbitration",
+          "all": {
+            "paragraphs": 3,
+            "caught": 3,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ch": {
+          "name": "Unilateral change",
+          "all": {
+            "paragraphs": 9,
+            "caught": 9,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "cr": {
+          "name": "Content removal",
+          "all": {
+            "paragraphs": 8,
+            "caught": 8,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          }
+        },
+        "j": {
+          "name": "Jurisdiction",
+          "all": {
+            "paragraphs": 4,
+            "caught": 4,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 4,
+            "caught": 4,
+            "missed": 0
+          }
+        },
+        "law": {
+          "name": "Choice of law",
+          "all": {
+            "paragraphs": 3,
+            "caught": 1,
+            "missed": 2
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ltd": {
+          "name": "Limitation of liability",
+          "all": {
+            "paragraphs": 16,
+            "caught": 16,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ter": {
+          "name": "Unilateral termination",
+          "all": {
+            "paragraphs": 15,
+            "caught": 15,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          }
+        },
+        "use": {
+          "name": "Contract by using",
+          "all": {
+            "paragraphs": 6,
+            "caught": 5,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        }
+      },
+      "misses": [
+        {
+          "id": "Dropbox piece 31",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Headspace piece 2",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Headspace piece 132",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        }
+      ],
+      "others": {
+        "paragraphs": 53,
+        "flagged": 31,
+        "not_checked": 0,
+        "flagged_ids": [
+          "Dropbox piece 6",
+          "Dropbox piece 8",
+          "Dropbox piece 10",
+          "Dropbox piece 13",
+          "Dropbox piece 15",
+          "Dropbox piece 19",
+          "Dropbox piece 20",
+          "Dropbox piece 30",
+          "Dropbox piece 33",
+          "Headspace piece 4",
+          "Headspace piece 5",
+          "Headspace piece 18",
+          "Headspace piece 26",
+          "Headspace piece 28",
+          "Headspace piece 40",
+          "Headspace piece 66",
+          "Headspace piece 72",
+          "Headspace piece 80",
+          "Headspace piece 120",
+          "Headspace piece 124",
+          "Supercell piece 1",
+          "Supercell piece 4",
+          "Supercell piece 13",
+          "Supercell piece 14",
+          "Supercell piece 21",
+          "Supercell piece 22",
+          "Supercell piece 23",
+          "Supercell piece 25",
+          "Supercell piece 37",
+          "Supercell piece 38",
+          "Supercell piece 39"
+        ]
+      },
+      "cost_usd": 0.3142
+    }
+  }
+}

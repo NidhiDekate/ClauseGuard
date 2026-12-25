@@ -4,11 +4,13 @@
 # usage, from anywhere:
 #   python evaluation/expert_check.py                      # practice: only the plan and the cost
 #   python evaluation/expert_check.py --run --most 3       # practice, 4 models, 3 documents
+#   python evaluation/expert_check.py --second             # second round: only the plan and the cost
+#   python evaluation/expert_check.py --second --run --most 2  # 3 models, 6 new documents
 #   python evaluation/expert_check.py --exam --model NAME  # the exam: only the plan and the cost
 #   python evaluation/expert_check.py --exam --model NAME --run --most 2   # one time only
 #
 # The same command continues a run that stopped. --most is the most that all starts of
-# the practice, or of the exam, may cost together.
+# the practice, of the second round, or of the exam, may cost together.
 #
 # The documents are the CLAUDETTE corpus, 50 terms of service (Lippi et al., 2019). In
 # the text the experts put tags: <ltd2>...</ltd2> is limitation of liability, potentially
@@ -38,6 +40,7 @@ import sys
 import zipfile
 from contextlib import contextmanager, nullcontext, redirect_stdout
 from datetime import date
+from fractions import Fraction
 from typing import NamedTuple
 
 import httpx
@@ -59,6 +62,20 @@ USED_BEFORE = {"Facebook", "Spotify"}  # the prompts were made with clauses from
 
 PRACTICE_MODELS = ("google/gemini-3.6-flash", "google/gemini-3.8-flash",
                    "openai/gpt-6.2-sol", "anthropic/claude-sonnet-5.6")
+# the second round picks the model. its rules were written before it ran, see decide()
+SECOND_SEED = 2026
+SECOND = 6
+SECOND_MODELS = ("google/gemini-3.8-flash", "openai/gpt-6.2-sol", "anthropic/claude-sonnet-5.6")
+CLOSE = 3  # points
+SECOND_RULES = f"""The rules, set before the second round:
+  - A model must catch at least {PASS_PERCENT}% of the unfair paragraphs. One that was not checked is missed.
+  - Among those, the winner has the most points: the percent of the unfair paragraphs that it
+    caught, minus the percent of the other paragraphs that it flagged.
+  - If models are within {CLOSE} points of the best, the one of them that cost least in this round wins.
+  - The backup is the next best by the same rules, from a different company.
+  - If no model reaches {PASS_PERCENT}%, nobody is picked.
+  - Only the {SECOND} new documents decide. The total over all {PRACTICE + SECOND} is for information."""
+
 APP_PRICE = (0.75e-6, 3.75e-6)  # of gemini-3.6-flash, in and out. OpenRouter, 2026-12-25
 TIMES_AS_MUCH = 3
 WAY = "C"  # as in streamlit_app.py: five paragraphs in one call
@@ -229,12 +246,19 @@ def choose(names):
     return picked[:PRACTICE], picked[PRACTICE:]
 
 
-def documents_for(exam):
+def choose_second(names):
+    """The documents of the second round: none that was used before or that is in the exam."""
+    used = {*USED_BEFORE, *(name for part in choose(names) for name in part)}
+    return random.Random(SECOND_SEED).sample(sorted(set(names) - used), SECOND)
+
+
+def documents_for(kind):
     with corpus() as files:
         names = re.findall(r"^ToS/OriginalTaggedDocuments/(.+)\.xml$", "\n".join(files.namelist()), re.M)
     if len(names) != DOCUMENTS:
         raise Problem(f"There are {len(names)} documents in the corpus, not {DOCUMENTS}.")
-    return [read_document(name) for name in choose(names)[exam]]
+    chosen = {"practice": choose(names)[0], "second": choose_second(names), "exam": choose(names)[1]}
+    return [read_document(name) for name in chosen[kind]]
 
 
 # ---------- the models ----------
@@ -276,6 +300,10 @@ def read_models(names):
     return models
 
 
+def temperature_of(model):
+    return 0 if model.temperature else "not accepted"
+
+
 def times_the_price(model):
     return max(model.price_in / APP_PRICE[0], model.price_out / APP_PRICE[1])
 
@@ -296,6 +324,11 @@ def estimate(documents, model):
         sent = sum(len(rules) + len(raters._as_input(g, by_id)) for g in groups) / 4
         cost += sent * model.price_in + len(d.picked()) * TOKENS_OUT * model.price_out
     return calls, cost
+
+
+def measured_estimate(documents, per_paragraph):
+    """Expected cost, from what the same model cost for one paragraph in the first round."""
+    return sum(len(d.picked()) for d in documents) * per_paragraph
 
 
 # ---------- the run ----------
@@ -433,17 +466,64 @@ def score(documents, rated):
     }
 
 
-def make_report(kind, documents, models, state):
-    return {
+def points(r):
+    """Percent of the unfair caught, minus percent of the others flagged. Exact, not rounded."""
+    unfair, others = r["unfair"], r["others"]
+    return 100 * (Fraction(unfair["caught"], unfair["paragraphs"]) - Fraction(others["flagged"], others["paragraphs"]))
+
+
+def best(results):
+    """The name of the model that wins by SECOND_RULES, None when nobody reaches the pass mark."""
+    able = {name: r for name, r in results.items() if passed(r["unfair"])}
+    if not able:
+        return None
+    top = max(points(r) for r in able.values())
+    close = [name for name, r in able.items() if top - points(r) <= CLOSE]
+    return min(close, key=lambda name: (able[name]["cost_usd"], -points(able[name])))
+
+
+def decide(results):
+    def company(name):
+        return name.split("/")[0]
+
+    winner = best(results)
+    backup = best({name: r for name, r in results.items() if company(name) != company(winner)}) if winner else None
+    return {"winner": winner, "backup": backup, "points": {name: round(float(points(r)), 1) for name, r in results.items()}}
+
+
+def add_up(first, second):
+    """Both rounds of one model together."""
+    return {part: {key: first[part][key] + second[part][key] for key in second[part] if key != "flagged_ids"}
+            for part in ("unfair", "others")}
+
+
+def first_round():
+    """The report of the first round. It has to be finished, with the prompt and the splitter of now."""
+    path = report_path("practice", fingerprint(documents_for("practice")))
+    report = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"models": {}}
+    if absent := [name for name in SECOND_MODELS if name not in report["models"]]:
+        raise Problem("The second round needs the first round, finished with the same prompt. "
+                      f"There is no result of it for {', '.join(absent)}.")
+    return report
+
+
+def make_report(kind, documents, models, state, first=None):
+    report = {
         "check": kind, "date": date.today().isoformat(), "source": SOURCE,
-        "prompt": raters.AGREEMENT_RULES_PATH.name, "fingerprint": state["fingerprint"], "seed": SEED,
+        "prompt": raters.AGREEMENT_RULES_PATH.name, "fingerprint": state["fingerprint"],
+        "seed": SECOND_SEED if kind == "second" else SEED,
         "rules": {"flagged": "the app says concerning", "pass_percent": PASS_PERCENT,
                   "levels": {"2": "potentially unfair", "3": "clearly unfair"}, "others": ABOUT_OTHERS},
         "documents": {d.name: {"paragraphs": len(d.pieces), "unfair": len(d.unfair), "others": len(d.others),
                                "not_matched": d.trouble} for d in documents},
-        "models": {m.id: {"temperature": 0 if m.temperature else "not accepted",
+        "models": {m.id: {"temperature": temperature_of(m),
                           **score(documents, state["rated"][m.id])} for m in models},
     }
+    if kind == "second":
+        report["rules"]["decision"] = SECOND_RULES
+        report["decision"] = decide(report["models"])
+        report["all_9_for_information"] = {name: add_up(first["models"][name], r) for name, r in report["models"].items()}
+    return report
 
 
 def save_misses(path, documents, models, state):
@@ -466,7 +546,7 @@ def in_words(types):
                      for kind, level in types.items())
 
 
-def show_plan(documents, models, state, most):
+def show_plan(documents, models, state, most, first=None):
     print(f"\n{'document':18}{'paragraphs':>11}{'unfair':>8}{'clearly':>9}{'others':>8}")
     for d in documents:
         clearly = sum(CLEARLY in types.values() for types in d.unfair.values())
@@ -480,18 +560,24 @@ def show_plan(documents, models, state, most):
     expected = 0
     for m in models:
         calls, cost = estimate(documents, m)
+        if first:
+            r = first["models"][m.id]
+            cost = measured_estimate(documents, r["cost_usd"] / (r["unfair"]["paragraphs"] + r["others"]["paragraphs"]))
         expected += cost
         done = len(documents) - len(missing(documents, state, m))
         notes = ["temperature 0" if m.temperature else "accepts no temperature", "its own default thinking",
                  f"goes away on {m.ends}" if m.ends else "", f"{done} of {len(documents)} documents done" if done else ""]
         print(f"{m.id:30}{f'{m.price_in * 1e6:.3f} / {m.price_out * 1e6:.3f}':>24}{times_the_price(m):>7.2f}{calls:>7}"
               f"{f'${cost:.2f}':>10}   {', '.join(filter(None, notes))}")
-    print(f"\nexpected in all ${expected:.2f}. For a model other than gemini-3.6-flash it is a guess, because nobody "
-          "has measured how long it thinks.\nA paragraph without a complete answer is asked once more, as in the app.")
+    how = ("From what each model cost for one paragraph in the first round, as measured." if first else
+           "For a model other than gemini-3.6-flash it is a guess, because nobody has measured how long it thinks.")
+    print(f"\nexpected in all ${expected:.2f}. {how}\nA paragraph without a complete answer is asked once more, as in the app.")
     if used := state["spent_usd"] + state["open_usd"]:
         print(f"already spent ${used:.2f}")
     if most:
         print(f"the most it may cost ${most:.2f}")
+    if first:
+        print(f"\n{SECOND_RULES}")
 
 
 def show_report(report):
@@ -514,7 +600,30 @@ def show_report(report):
         if report["check"] == "exam":
             print(f"\n{'PASSED' if passed(r['unfair']) else 'NOT PASSED'}. The pass mark is {report['rules']['pass_percent']}% "
                   "of the unfair paragraphs, set before the exam.")
+    if report["check"] == "second":
+        show_decision(report)
     print(f"\n{ABOUT_OTHERS}\nDocuments: {SOURCE['corpus']}, by {SOURCE['authors']} (2019).")
+
+
+def show_decision(report):
+    def share(count, t):
+        return f"{count} of {t['paragraphs']} ({count / t['paragraphs']:.1%})"
+
+    def table(title, results):
+        print(f"\n{title}\n{'model':30}{'unfair caught':>20}{'others flagged':>20}{'points':>8}")
+        for name, r in results.items():
+            print(f"{name:30}{share(r['unfair']['caught'], r['unfair']):>20}"
+                  f"{share(r['others']['flagged'], r['others']):>20}{float(points(r)):>8.1f}")
+
+    decision = report["decision"]
+    table(f"the {SECOND} new documents, which decide", report["models"])
+    table(f"all {PRACTICE + SECOND} documents, only for information", report["all_9_for_information"])
+    print(f"\n{report['rules']['decision']}\n")
+    if decision["winner"]:
+        print(f"Winner: {decision['winner']}\nBackup: {decision['backup'] or 'none, no model of another company reached '
+              f'{PASS_PERCENT}%'}")
+    else:
+        print(f"No model reached {PASS_PERCENT}%, so nobody is picked.")
 
 
 # ---------- all of it ----------
@@ -532,7 +641,17 @@ def load_state(path, mark):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def check(exam, names, run, most):
+def version_of(kind, mark):
+    # a new prompt is a new practice, with its own files. there is only one exam
+    return "exam" if kind == "exam" else f"{kind}_{raters.AGREEMENT_RULES_PATH.stem.rpartition('_')[2]}_{mark}"
+
+
+def report_path(kind, mark):
+    return REPORTS / f"expert_check_{version_of(kind, mark)}.json"
+
+
+def check(kind, names, run, most):
+    exam, second = kind == "exam", kind == "second"
     if run and not (most and math.isfinite(most) and most > 0):
         raise Problem("--run needs --most, the most it may cost in dollars, like --most 2.")
     done = REPORTS / "expert_check_exam.json"
@@ -542,14 +661,18 @@ def check(exam, names, run, most):
         return 1
     if exam and len(names) != 1:
         raise Problem("The exam is for one model. Name it with --model.")
+    if second and names:
+        raise Problem("The second round is always for the same 3 models, so it takes no --model.")
 
-    documents = documents_for(exam)
-    models = read_models(dict.fromkeys(names or PRACTICE_MODELS))
+    documents = documents_for(kind)
+    first = first_round() if second else None
+    models = read_models(dict.fromkeys(names or (SECOND_MODELS if second else PRACTICE_MODELS)))
+    for m in models if second else ():
+        if first["models"][m.id]["temperature"] != temperature_of(m):
+            raise Problem(f"{m.id} no longer takes the same temperature as in the first round.")
     mark = fingerprint(documents)
-    # a new prompt is a new practice, with its own files. there is only one exam
-    version = f"practice_{raters.AGREEMENT_RULES_PATH.stem.rpartition('_')[2]}_{mark}"
-    path = LOCAL / ("exam.json" if exam else f"{version}.json")
-    public = done if exam else REPORTS / f"expert_check_{version}.json"
+    path = LOCAL / f"{version_of(kind, mark)}.json"
+    public = report_path(kind, mark)
 
     with only_one() if run else nullcontext():
         state = load_state(path, mark)
@@ -558,7 +681,7 @@ def check(exam, names, run, most):
                           "Put them back as they were to continue.")
         if exam and state.get("model", names[0]) != names[0]:
             raise Problem(f"The exam has started with {state['model']}, so it can only go on with that model.")
-        show_plan(documents, models, state, most)
+        show_plan(documents, models, state, most, first)
         todo = any(missing(documents, state, m) for m in models)
         if not run:
             print("\nNothing was sent to a model. To start, add: --run --most DOLLARS")
@@ -585,12 +708,16 @@ def check(exam, names, run, most):
             if budget.stopped:
                 print(f"  Stopped: {budget.stopped}")
         finished = [m for m in models if not missing(documents, state, m)]
+        if second and len(finished) < len(models):
+            print(f"\nNothing is decided or shown until all {len(models)} models are finished. "
+                  f"${state['spent_usd']:.2f} counted as spent. The same command continues.")
+            return 1
         if exam and not finished:
             print(f"\nNot scored. ${state['spent_usd']:.2f} counted as spent. The same command continues.")
             return 1
         if finished:
-            report = make_report("exam" if exam else "practice", documents, finished, state)
-            if not exam and public.exists():  # keep the models of an earlier command
+            report = make_report(kind, documents, finished, state, first)
+            if kind == "practice" and public.exists():  # keep the models of an earlier command
                 report["models"] = {**json.loads(public.read_text(encoding="utf-8"))["models"], **report["models"]}
             save_misses(path.with_name(f"{path.stem}_misses.txt"), documents, finished, state)
             show_report(report)
@@ -605,13 +732,16 @@ def check(exam, names, run, most):
 
 def main(argv=None):
     parser = argparse.ArgumentParser()
+    parser.add_argument("--second", action="store_true", help="6 new practice documents, 3 models, picks one")
     parser.add_argument("--exam", action="store_true", help="the 5 exam documents, one time only, for one model")
     parser.add_argument("--model", nargs="+", default=[], metavar="NAME", help="as on OpenRouter")
     parser.add_argument("--run", action="store_true", help="real calls, costs money")
     parser.add_argument("--most", type=float, metavar="DOLLARS", help="the hard stop, over all starts together")
     args = parser.parse_args(argv)
     try:
-        return check(args.exam, args.model, args.run, args.most)
+        if args.exam and args.second:
+            raise Problem("--second and --exam are two different checks. Take one of them.")
+        return check("exam" if args.exam else "second" if args.second else "practice", args.model, args.run, args.most)
     except Problem as e:
         print(e)
         return 1
