@@ -1,0 +1,25 @@
+# everything in this project: the api, frontend/app.py, docker, the evaluation
+# scripts and the tests. streamlit_app.py alone only needs requirements.txt.
+#
+# pins captured 2026-08-24 from a clean venv on python 3.13. the full transitive
+# set is in requirements.lock.txt if an exact environment is ever needed.
+
+# the pins both lists share are only written there, so they cannot drift apart.
+-r requirements.txt
+
+langchain==1.3.16
+langchain-huggingface==1.2.2
+langchain-chroma==1.1.0
+langchain-pinecone==0.2.13
+langgraph==1.2.11
+sentence-transformers==6.0.0
+chromadb==1.5.9
+pinecone==7.3.0
+fastmcp==3.4.7
+fastapi==0.141.1
+uvicorn==0.52.4
+requests==2.34.2
+
+# only the tests. these were installed by hand before and never listed.
+pytest==9.2.0
+pypdf==7.4.2

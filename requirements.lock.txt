@@ -1,7 +1,7 @@
 # full transitive dependency set, captured 2026-08-24 from a clean venv on
-# python 3.13 (macOS arm64). requirements.txt pins the direct dependencies and
-# is what deployment installs. this file exists so an exact environment can be
-# reproduced when a result needs to be reproduced.
+# python 3.13 (macOS arm64). requirements-full.txt pins the direct dependencies.
+# this file exists so an exact environment can be reproduced when a result needs
+# to be reproduced.
 aiofile==3.12.3
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.3

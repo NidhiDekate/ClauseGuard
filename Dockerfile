@@ -11,9 +11,11 @@ RUN useradd -m -u 1000 user
 
 WORKDIR /app
 
-COPY --chown=user requirements.txt .
+# the full list, because this image runs the api and frontend/app.py. it includes
+# requirements.txt, so both files are needed.
+COPY --chown=user requirements.txt requirements-full.txt ./
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+    pip install --no-cache-dir -r requirements-full.txt
 
 COPY --chown=user . .
 RUN chmod +x start.sh
