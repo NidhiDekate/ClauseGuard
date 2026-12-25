@@ -33,7 +33,7 @@ All figures are scored on 53 labelled clauses from 5 real documents: 3 leases an
 | Correct, per run | 44, 44, 44 | 41, 41, 44 |
 | Missed concerning clauses | **0, 0, 0** | 1, 1, 1 |
 | Coverage | 100% | 100% |
-| Cost per 53 clauses | $0.14 | $0.014 |
+| Cost per 53 clauses | $0.15 | $0.014 |
 | Majority-class baseline | 67.9% | 67.9% |
 
 The three `gpt-oss-120b` runs in this table went through OpenRouter. The script and the report it saved at the time say Groq, but that is wrong for these runs.
@@ -95,12 +95,12 @@ That single finding invalidated every number in the project and produced `docs/0
 The app is `streamlit_app.py`. It works like this:
 
 1. It splits the lease into its own paragraphs (`src/rag/splitter.py`).
-2. It sends them to the model five at a time, and the model rates every one (`src/raters.py`).
+2. It sends them to the model five at a time, and asks it to rate each one (`src/raters.py`).
 3. If a paragraph comes back without a full rating, it asks for that one once more. A paragraph that still has no rating is shown as "not checked".
 4. It puts the concerning paragraphs first, with the worst harm at the top.
 5. It shows every paragraph on the screen and in a PDF.
 
-The order of harm is: you could lose your home, you could owe money with no upper limit, you give up a right, the landlord decides alone, you could owe a set amount. Home is first because losing it is the hardest thing to undo.
+The order of harm is: you could lose your home, you could owe money with no upper limit, you give up a right, the landlord decides alone, you could owe a set amount. Home is first because it is the place where you stay and operate from. If you lose your home, you lose stability, safety and peace of mind.
 
 The app uses `gemini-3.6-flash` through OpenRouter. If that fails, a backup model does the work, `gpt-oss-120b` on Groq. The backup is slower and can take up to 3 minutes. When it has to wait, the app says so on the screen. The report also says that a backup model was used.
 
