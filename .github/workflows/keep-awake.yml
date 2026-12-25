@@ -1,0 +1,58 @@
+name: keep the app awake
+
+# The free Streamlit server puts the app to sleep after 12 hours without a visitor.
+# This opens the page every 6 hours, and wakes it up if it is already asleep.
+# It never clicks Analyze, so it costs nothing.
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install a browser
+        run: |
+          python3 -m venv venv
+          venv/bin/pip install --quiet playwright
+          venv/bin/playwright install --with-deps chromium
+
+      - name: Open the app
+        env:
+          APP_URL: https://clauseguard-ai.streamlit.app
+        run: |
+          cat > visit.py <<'EOF'
+          import os
+          import re
+          import sys
+          import time
+
+          from playwright.sync_api import sync_playwright
+
+          MINUTES = 8
+
+          with sync_playwright() as p:
+              page = p.chromium.launch().new_page()
+              page.goto(os.environ["APP_URL"], timeout=90_000, wait_until="domcontentloaded")
+              woke = False
+              end = time.monotonic() + MINUTES * 60
+              while time.monotonic() < end:
+                  button = page.get_by_role("button", name=re.compile("get this app back up", re.I))
+                  if not woke and button.count():
+                      print("It was asleep. Waking it up.")
+                      button.first.click()
+                      woke = True
+                  # the app itself is inside a frame of the page
+                  if any(f.get_by_role("button", name="Analyze").count() for f in page.frames):
+                      page.wait_for_timeout(20_000)
+                      print("The app is awake.")
+                      sys.exit(0)
+                  page.wait_for_timeout(3_000)
+              sys.exit("The app did not open. Check it by hand.")
+          EOF
+          venv/bin/python visit.py
