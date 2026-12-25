@@ -1,0 +1,107 @@
+# The app now checks any agreement. A lease must not notice.
+#
+# lease_before.json was recorded with the code of commit dac6880, before the app
+# could check anything else. It has a fingerprint of every model call (the whole
+# prompt, the model and its settings) and of the whole report, on the screen and
+# in the PDF. If one character of any of them changes, a test here fails.
+#
+# Models are faked, see test_failures.py. No network, no cost.
+# Run: python -m pytest tests/test_lease_unchanged.py
+# Do not record again to make a test pass. Only when a lease is meant to change:
+#   python tests/test_lease_unchanged.py
+
+import hashlib
+import io
+import json
+import re
+from pathlib import Path
+
+import pytest
+import streamlit as st
+from langchain_core.messages import AIMessage
+from langchain_groq import ChatGroq
+from langchain_openai import ChatOpenAI
+from pypdf import PdfReader
+
+from test_failures import ROOT, click, models, rate_limit, rows  # noqa: F401
+from test_not_a_lease import PA, paste
+from test_screen import open_app, ranked
+from test_splitter import BOSTON, FTC
+
+BEFORE = Path(__file__).with_name("lease_before.json")
+
+LEASES = {"FTC": FTC, "PA": PA, "Boston": BOSTON}
+REPLIES = {
+    "normal": lambda provider, text: ranked(text),
+    "backup": lambda provider, text: rate_limit() if provider == "openrouter" else ranked(text),
+    "no usual topic": lambda provider, text: rows(text, topics=["other"]),
+    "nothing works": lambda provider, text: rate_limit(),
+}
+
+
+def fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def same_every_time(text):
+    text = re.sub(r"Analyzed in [\d.]+s", "Analyzed in 0s", text)
+    return re.sub(r"[A-Z][a-z]+ \d+, \d{4} \(UTC\)", "TODAY", text)
+
+
+def record(lease, reply, monkeypatch):
+    """What one lease does, from the click on Analyze to the last line of the PDF."""
+    calls, pdfs = [], []
+
+    def invoke_on(provider):
+        def invoke(self, prompt, config=None, **kwargs):
+            calls.append([provider, self.model_name, self.temperature, self.max_tokens,
+                          [[m.type, m.content] for m in prompt.to_messages()]])
+            answer = REPLIES[reply](provider, prompt.to_string())
+            if isinstance(answer, Exception):
+                raise answer
+            return AIMessage(content=answer)
+        return invoke
+
+    monkeypatch.setattr(ChatOpenAI, "invoke", invoke_on("openrouter"))
+    monkeypatch.setattr(ChatGroq, "invoke", invoke_on("groq"))
+    real = st.download_button
+    monkeypatch.setattr(st, "download_button",
+                        lambda label, data, **kwargs: pdfs.append(data) or real(label, data, **kwargs))
+
+    app = open_app() if lease == "FTC" else paste(LEASES[lease])
+    app = click(app, "Analyze")
+    assert not app.exception
+    shown = [[e.type, str(getattr(e, "value", getattr(e, "label", "")))] for e in app.main]
+    report = shown[shown.index(["subheader", "2. Your report"]):]
+    pdf = PdfReader(io.BytesIO(pdfs[-1]))
+    # which calls still try gemini after it fails depends on timing, so that is not compared
+    sent = sorted((c for c in calls if reply not in ("backup", "nothing works") or c[0] == "groq"),
+                  key=json.dumps)
+    return {
+        "calls": len(sent),
+        "sent": fingerprint(sent),
+        "screen": fingerprint([[kind, same_every_time(text)] for kind, text in report]),
+        "pdf": fingerprint([pdf.metadata.title, *(same_every_time(p.extract_text()) for p in pdf.pages)]),
+    }
+
+
+@pytest.mark.parametrize("reply", REPLIES)
+@pytest.mark.parametrize("lease", LEASES)
+def test_a_lease_is_the_same_as_before(models, monkeypatch, lease, reply):  # noqa: F811
+    before = json.loads(BEFORE.read_text(encoding="utf-8"))[f"{lease}, {reply}"]
+    assert record(lease, reply, monkeypatch) == before
+
+
+if __name__ == "__main__":
+    import guardrails
+    import logging_db
+
+    logging_db.log_request = lambda *args, **kwargs: None
+    out = {}
+    for lease in LEASES:
+        for reply in REPLIES:
+            guardrails._runs = {"day": None, "started": 0}
+            with pytest.MonkeyPatch.context() as patch:
+                patch.chdir(ROOT)
+                out[f"{lease}, {reply}"] = record(lease, reply, patch)
+    BEFORE.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")

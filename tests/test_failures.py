@@ -40,6 +40,7 @@ import logging_db  # noqa: E402
 from splitter import split_lease  # noqa: E402
 
 GOOD_REPLIES = {
+    "type": '{"type": "terms and conditions"}',
     "reviewer": '{"best": 1, "reason": "it matches"}',
     "calculator": '{"flat_fee": 25, "daily_fee": 5, "grace_period_days": 3}',
     "classifier": '{"label": "concerning", "reason": "This could cost you money."}',
@@ -70,6 +71,8 @@ def rows(prompt_text, special=None, **normal):
 
 
 def node_for(prompt_text):
+    if "You sort documents for ClauseGuard" in prompt_text:
+        return "type"
     if asked(prompt_text):
         return "rater"
     if "choosing which retrieved clause" in prompt_text:
@@ -95,7 +98,7 @@ def models(monkeypatch):
 
     def invoke_on(provider):
         def invoke(self, prompt, config=None, **kwargs):
-            text = prompt.to_string()
+            text = prompt.to_string() if hasattr(prompt, "to_string") else "\n".join(m.content for m in prompt)
             node = node_for(text)
             fake.calls.append((node, provider))
             answer = fake.reply(node, provider, text) or GOOD_REPLIES.get(node) or rows(text)

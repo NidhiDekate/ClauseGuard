@@ -1,0 +1,412 @@
+# The splitter for agreements that are not leases: no text is lost, two sections
+# never share a piece, a heading stays with its text, and every piece knows the
+# heading of its section.
+#
+# No models, no network. The documents are made up.
+# Run: python -m pytest tests/test_agreement_splitter.py
+
+import re
+
+import pytest
+
+from test_splitter import BOSTON, FTC, PA, PROSE, ROOT, squash
+
+from agreement_splitter import MOST_CHARS, split_agreement
+
+DOCUMENTS = {p.stem: p.read_text(encoding="utf-8") for p in (ROOT / "tests" / "documents").glob("*.txt")}
+SENTENCE = "You pay for the service and we do our best to keep it running every day. "
+
+
+def pieces(text):
+    """Split, and check what must hold for every text."""
+    out = split_agreement(text)
+    assert squash("".join(p.text for p in out)) == squash(text), "text was lost, repeated or moved"
+    assert all(p.text.strip() for p in out), "an empty piece"
+    assert [p.id for p in out] == [f"piece {n}" for n in range(1, len(out) + 1)]
+    known = {p.id for p in out}
+    assert all(p.parent is None or p.parent in known for p in out)
+    assert all(len(p.text) <= MOST_CHARS for p in out)
+    return out
+
+
+def outline(text):
+    return [(p.number, p.heading) for p in pieces(text)]
+
+
+def numbers(text):
+    return [p.number for p in pieces(text)]
+
+
+def find(text, words):
+    [piece] = [p for p in pieces(text) if words in p.text]
+    return piece
+
+
+# --- the made-up documents. written down by reading them, not by running the code ---
+
+ACCOUNT, PAYMENT = "YOUR ACCOUNT", "PRICE AND PAYMENT"
+EXPECTED = {
+    "terms": [
+        ("", "STREAMBOX TERMS AND CONDITIONS"), ("1.1", ACCOUNT), ("1.2", ACCOUNT), ("1.2(a)", ACCOUNT),
+        ("1.2(b)", ACCOUNT), ("1.2(c)", ACCOUNT), ("1.3", ACCOUNT), ("2.1", PAYMENT), ("2.2", PAYMENT),
+        ("2.3", PAYMENT), ("3", "Our responsibility"), ("4", "Changes to these terms"), ("5.1", "DISPUTES"),
+        ("5.2", "DISPUTES"), ("", "CONTACT US")],
+    "job": [
+        ("", "EMPLOYMENT AGREEMENT"), ("A.1", "THE JOB"), ("A.2", "THE JOB"), ("B.1", "PAY"), ("B.2", "PAY"),
+        ("B.3", "PAY"), ("C", "ENDING THE JOB"), ("D.1", "AFTER THE JOB"), ("D.2", "AFTER THE JOB"),
+        ("E", "GENERAL")],
+    "insurance": [("", h) for h in (
+        "GADGETSAFE PHONE INSURANCE POLICY", "WHAT IS COVERED", "WHAT IS NOT COVERED", "MAKING A CLAIM",
+        "CANCELLING", "COMPLAINTS")],
+    "privacy": [("", h) for h in (
+        "FitPal Privacy Policy", "What information do we collect?", "How we use your information",
+        "Who we share it with", "How long we keep it", "Your choices")],
+}
+
+
+@pytest.mark.parametrize("name", EXPECTED)
+def test_the_made_up_documents(name):
+    assert outline(DOCUMENTS[name]) == EXPECTED[name]
+
+
+@pytest.mark.parametrize("name", DOCUMENTS)
+def test_windows_line_ends_change_nothing(name):
+    text = DOCUMENTS[name]
+    assert outline(text.replace("\n", "\r\n")) == outline(text)
+
+
+def test_a_heading_stays_with_its_text():
+    assert find(DOCUMENTS["terms"], "1.1 You must").text.startswith("1. YOUR ACCOUNT\n1.1")
+    assert find(DOCUMENTS["job"], "starts on March 2").text.startswith("A. THE JOB\n1. The")
+    assert find(DOCUMENTS["privacy"], "to show you ads").text.startswith("How we use your information")
+
+
+def test_bullets_stay_with_the_line_above_them():
+    covered = find(DOCUMENTS["insurance"], "dropped or cracked").text
+    assert covered.startswith("WHAT IS COVERED") and covered.endswith("stolen by force")
+    not_covered = find(DOCUMENTS["insurance"], "without watching").text  # empty lines between the bullets
+    assert "We do not pay if:" in not_covered and not_covered.endswith("show us the receipt")
+
+
+def test_a_reference_is_not_a_new_section():
+    assert "See section\n2.3 for how to pay it." in find(DOCUMENTS["terms"], "a fee of $15").text
+
+
+def test_a_sub_section_knows_the_piece_that_leads_into_it():
+    text = DOCUMENTS["terms"]
+    by_id = {p.id: p for p in pieces(text)}
+    assert by_id[find(text, "share your password").parent].number == "1.2"
+    assert find(text, "The plan costs").parent is None  # section 2 is only a heading
+
+
+# --- numbered ---
+
+def join(*parts, gap="\n\n"):
+    return gap.join(parts)
+
+
+@pytest.mark.parametrize("style", ["{}. ", "{}) ", "{}: ", "Section {}. ", "Article {} - ", "Clause {}: ", "## {}. ",
+                                   "**{}.** ", "{}.0 ", "  {}. ", "{}.\t"])
+@pytest.mark.parametrize("gap", ["\n", "\n\n"])
+def test_ways_to_number_a_section(style, gap):
+    text = join(*[f"{style.format(n)}Part Number {w}. {SENTENCE}" for n, w in enumerate(("One", "Two", "Three"), 1)],
+                gap=gap)
+    assert numbers(text) == ["1", "2", "3"]
+
+
+def test_a_number_and_a_heading_with_no_full_stop():
+    text = join("1 Definitions\n1.1 " + SENTENCE + "\n1.2 " + SENTENCE, "2 Payment\n" + SENTENCE, "3 Law\n" + SENTENCE)
+    assert outline(text) == [("1.1", "Definitions"), ("1.2", "Definitions"), ("2", "Payment"), ("3", "Law")]
+
+
+def test_a_bare_number_with_letters_right_below():
+    text = join(*[f"{n} {h}\na) {SENTENCE}\nb) {SENTENCE}" for n, h in ((1, "Work"), (2, "Fees we ask"), (3, "Law"))])
+    assert numbers(text) == ["1(a)", "1(b)", "2(a)", "2(b)", "3(a)", "3(b)"]
+
+
+def test_a_number_alone_on_its_line():
+    text = join(*[f"{n}.\n{h}\n{SENTENCE}" for n, h in enumerate(("Payment", "Refunds", "Law"), 1)])
+    assert outline(text) == [("1", "Payment"), ("2", "Refunds"), ("3", "Law")]
+
+
+def test_clauses_that_start_with_a_small_letter():
+    text = "1. DUTIES\nThe Employee agrees:\n1.1 to work hard;\n1.2 to be on time; and\n1.3 to be kind.\n2. PAY\n" + SENTENCE
+    assert numbers(text) == ["1", "1.1", "1.2", "1.3", "2"]
+
+
+def test_only_numbers_with_a_dot():
+    text = "\n".join(f"{n} {SENTENCE}" for n in ("1.1", "1.2", "1.2.1", "1.2.2", "2.1", "2.2"))
+    assert numbers(text) == ["1.1", "1.2", "1.2.1", "1.2.2", "2.1", "2.2"]
+
+
+def test_three_levels_and_brackets():
+    text = ("1. FEES\n1.1 You pay:\n1.1.1 the price; and\n1.1.2 the fees below:\n(a) a late fee; and\n"
+            "(b) a card fee.\n1.2 " + SENTENCE + "\n2. LAW\n" + SENTENCE)
+    assert numbers(text) == ["1.1", "1.1.1", "1.1.2", "1.1.2(a)", "1.1.2(b)", "1.2", "2"]
+
+
+@pytest.mark.parametrize("style", ["({}) ", "{}) ", "{}. "])
+def test_small_letters_directly_under_a_number(style):
+    items = "\n".join(style.format(c) + SENTENCE for c in "abcdefghij")  # i is also a roman number
+    text = join("1. RULES. You agree:\n" + items, "2. LAW. " + SENTENCE)
+    assert numbers(text) == ["1"] + [f"1({c})" for c in "abcdefghij"] + ["2"]
+
+
+def test_small_letters_start_again_in_every_section():
+    part = "You agree:\n(a) one thing;\n(b) another thing."
+    assert numbers(join(*[f"{n}. PART {n}\n{part}" for n in (1, 2, 3)])) == [
+        "1", "1(a)", "1(b)", "2", "2(a)", "2(b)", "3", "3(a)", "3(b)"]
+
+
+def test_a_roman_list_stays_inside_its_section():
+    text = "1. RULES\n(a) You may not:\n(i) copy it;\n(ii) sell it.\n(b) You may use it.\n2. LAW\n" + SENTENCE
+    assert numbers(text) == ["1(a)", "1(b)", "2"]
+    assert "(ii) sell it." in find(text, "You may not:").text
+
+
+def test_letters_in_brackets_inside_a_sentence_are_not_sections():
+    text = join("1. DATA. We keep (a) your name, (b) your age and (c) your city.", "2. LAW. " + SENTENCE)
+    assert numbers(text) == ["1", "2"]
+
+
+def test_a_list_with_its_own_numbers_stays_in_its_section():
+    text = join("1. RULES. You may not:\n1. copy it,\n2. sell it,\n3. rent it.", "2. PAY. " + SENTENCE,
+                "3. LAW. " + SENTENCE)
+    assert numbers(text) == ["1", "2", "3"]
+
+
+@pytest.mark.parametrize("line", ["30 days is the limit.", "2. That is all we say about June", "12.50 dollars a month."])
+def test_a_line_that_happens_to_start_with_a_number(line):
+    text = join("1. ONE. " + SENTENCE, "2. TWO. " + SENTENCE, "3. THREE. This is a sentence that goes on\n" + line,
+                "4. FOUR. " + SENTENCE)
+    assert numbers(text) == ["1", "2", "3", "4"]
+
+
+def test_a_table_of_contents_does_not_swallow_the_sections():
+    names = ["Your Plan", "Payment", "Refunds", "Law", "Contact"]
+    contents = "\n".join(f"{n}. {name} ..... {n}" for n, name in enumerate(names, 1))
+    text = "CONTENTS\n" + contents + "\n\n" + join(*[f"{n}. {name}\n{SENTENCE * 2}" for n, name in enumerate(names, 1)])
+    assert outline(text)[-5:] == [(str(n), name) for n, name in enumerate(names, 1)]
+    assert len(outline(text)) == 6
+
+
+def test_the_parties_in_brackets_before_the_first_section():
+    text = ("SERVICE AGREEMENT\nThis agreement is between:\n(1) Brightline Ltd; and\n(2) Sam Reed.\n\n"
+            + join(*[f"{n}. PART {n}. {SENTENCE}" for n in range(1, 5)]))
+    assert numbers(text)[-4:] == ["1", "2", "3", "4"]
+
+
+# --- parts, letters, roman numbers ---
+
+def test_lettered_sections():
+    text = join(*[f"{c}. Part {c}\n{SENTENCE}" for c in "ABCD"])
+    assert outline(text) == [(c, f"Part {c}") for c in "ABCD"]
+
+
+def test_roman_sections_with_numbers_inside():
+    text = join(*[f"{r}. PART {r}\n1. {SENTENCE}\n2. {SENTENCE}" for r in ("I", "II", "III", "IV")])
+    assert numbers(text) == [f"{r}.{n}" for r in ("I", "II", "III", "IV") for n in (1, 2)]
+
+
+def test_numbers_that_go_on_in_the_next_part():
+    text = join("PART A - YOUR COVER", "1. FIRE. " + SENTENCE, "2. WATER. " + SENTENCE, "PART B - YOUR DUTIES",
+                "3. LOCKS. " + SENTENCE, "4. CARE. " + SENTENCE)
+    assert numbers(text) == ["1", "2", "3", "4"]
+    assert find(text, "3. LOCKS").text.startswith("PART B - YOUR DUTIES")
+
+
+def test_numbers_that_go_on_under_the_next_letter():
+    text = join("A. YOUR COVER", "1. FIRE. " + SENTENCE, "2. WATER. " + SENTENCE, "B. YOUR DUTIES",
+                "3. LOCKS. " + SENTENCE, "4. CARE. " + SENTENCE)
+    assert find(text, "3. LOCKS").text.startswith("B. YOUR DUTIES")
+    assert len(pieces(text)) == 4
+
+
+def test_numbers_that_start_again_under_every_heading():
+    text = join(*[f"{h}\n1. {SENTENCE}\n2. {SENTENCE}" for h in ("Your Plan", "Your Money", "Our Rights")])
+    assert outline(text) == [(n, h) for h in ("Your Plan", "Your Money", "Our Rights") for n in ("1", "2")]
+
+
+@pytest.mark.parametrize("counts", [(2, 3, 2), (3, 2, 4), (1, 2, 3), (2, 2), (5, 2), (2, 5)])
+@pytest.mark.parametrize("style", ["{}\n", "{}\n\n", "{}\nA short line first.\n"])
+def test_lists_of_any_length_under_headings_never_mix(counts, style):
+    names = ["Your Loan", "If you pay late", "Ending early"]
+    text = "Loan Agreement\n\nThis is a loan.\n\n" + join(*[
+        style.format(h) + "\n".join(f"{n}. {SENTENCE}" for n in range(1, count + 1)) for h, count in zip(names, counts)])
+    for piece in pieces(text):
+        assert sum(h in piece.text for h in names) <= 1
+        assert piece.text.count("You pay for") <= 1 or 1 in counts, "two numbers in one piece"
+    assert [h for h in dict.fromkeys(h for _, h in outline(text)) if h in names] == names[:len(counts)]
+
+
+def test_parts_with_small_letters_that_start_again():
+    text = join("SECTION I - DEFINITIONS\na. You means the customer.\nb. We means Safe Co.",
+                f"SECTION II - LIABILITY\na. {SENTENCE}\nb. {SENTENCE}", f"SECTION III - LAW\n{SENTENCE}")
+    assert outline(text) == [("I(a)", "DEFINITIONS"), ("I(b)", "DEFINITIONS"), ("II(a)", "LIABILITY"), ("II(b)", "LIABILITY"),
+                             ("III", "LAW")]
+
+
+def test_a_short_heading_above_a_line_that_starts_small():
+    text = join("1. Payment\n" + SENTENCE, "2. Contact\nlegal@zipp.example")
+    assert outline(text) == [("1", "Payment"), ("2", "Contact")]
+
+
+def test_a_title_and_a_date_are_not_a_piece():
+    text = join("TERMS OF USE\nLast updated: May 4, 2026", "1. Payment\n" + SENTENCE, "2. Law\n" + SENTENCE)
+    assert outline(text) == [("1", "Payment"), ("2", "Law")]
+
+
+def test_a_schedule_after_the_last_section():
+    text = join("1. ONE. " + SENTENCE, "2. TWO. " + SENTENCE, "SCHEDULE 1\n1. " + SENTENCE + "\n2. " + SENTENCE)
+    assert find(text, "SCHEDULE 1").text.startswith("SCHEDULE 1") and len(pieces(text)) == 4
+
+
+# --- headings with no numbers ---
+
+HEADINGS = {
+    "capitals": ("YOUR PLAN", "YOUR MONEY", "OUR RIGHTS"),
+    "title": ("Your Plan", "Your Money", "Our Rights"),
+    "sentence": ("How we use your data", "Cancelling your plan", "When we may close your account"),
+    "question": ("What do you pay?", "Can I get my money back?", "Who are we?"),
+    "colon": ("Your plan:", "Your money:", "Our rights:"),
+    "markdown": ("## Your plan", "## Your money", "## Our rights"),
+    "bold": ("**Your plan**", "**Your money**", "**Our rights**"),
+}
+
+
+@pytest.mark.parametrize("style", HEADINGS)
+@pytest.mark.parametrize("gap", ["\n", "\n\n"], ids=["tight", "empty line"])
+def test_headings_with_no_numbers(style, gap):
+    text = join(*[f"{h}{gap}{SENTENCE * 2}{gap}{SENTENCE}" for h in HEADINGS[style]])
+    found = outline(text)
+    assert [h for _, h in found] == [h.strip("#* :") for h in HEADINGS[style]]
+
+
+def test_a_numbered_list_under_one_heading():
+    text = join("Your Plan\n" + SENTENCE, "Your Duties\nYou must:\n1. pay\n2. be kind\n3. say sorry",
+                "Our Rights\n" + SENTENCE, "The Law\n" + SENTENCE)
+    headings = [h for _, h in outline(text)]
+    assert headings == sorted(headings, key=["Your Plan", "Your Duties", "Our Rights", "The Law"].index)
+    assert set(headings) == {"Your Plan", "Your Duties", "Our Rights", "The Law"}
+
+
+def test_headings_inside_a_numbered_section():
+    text = join("1. COVER", "What is covered\n" + SENTENCE, "What is not covered\n" + SENTENCE,
+                "2. CLAIMS", "How to claim\n" + SENTENCE, "When we refuse\n" + SENTENCE)
+    assert [h for _, h in outline(text)] == ["What is covered", "What is not covered", "How to claim", "When we refuse"]
+    assert numbers(text) == ["1", "1", "2", "2"]
+
+
+def test_a_list_that_lost_its_bullets_stays_where_it_is():
+    text = join("What We Collect\nWe collect:\nName\nEmail Address\nPhone Number\nDate Of Birth",
+                "How We Use It\n" + SENTENCE)
+    assert [h for _, h in outline(text)] == ["What We Collect", "How We Use It"]
+    assert "Date Of Birth" in find(text, "We collect:").text
+
+
+def test_capitals_in_running_text_are_not_a_heading():
+    text = join("LIABILITY", "EXCEPT WHERE THE LAW SAYS SOMETHING ELSE, WE ARE NOT\nRESPONSIBLE FOR ANY LOSS OF ANY KIND THAT\n"
+                             "YOU HAVE. " + SENTENCE, "LAW\n" + SENTENCE)
+    assert [h for _, h in outline(text)] == ["LIABILITY", "LAW"]
+
+
+# --- long text ---
+
+@pytest.mark.parametrize("text", [
+    SENTENCE * 60, "word " * 1500, "x" * 5000, "\n\n".join([SENTENCE * 3] * 20), "\n".join([SENTENCE * 3] * 20),
+], ids=["one block", "no sentences", "no spaces", "paragraphs", "lines"])
+def test_long_text_with_no_structure(text):
+    found = pieces(text)
+    assert len(found) >= len(text) / MOST_CHARS
+    assert len(found) <= len(text) / 350, "too many small pieces cost money and say little"
+    assert {p.heading for p in found} == {""}
+
+
+def test_long_text_is_cut_between_sentences():
+    assert all(p.text.startswith("You pay") and p.text.endswith("day.") for p in pieces(SENTENCE * 60))
+
+
+def test_every_part_of_a_long_section_has_its_number_and_heading():
+    text = join("1. YOUR PLAN\n" + SENTENCE, "2. LIABILITY\n\n" + "\n\n".join([SENTENCE * 4] * 8), "3. LAW\n" + SENTENCE)
+    parts = [p for p in pieces(text) if p.number == "2"]
+    assert len(parts) > 2 and {p.heading for p in parts} == {"LIABILITY"}
+    assert parts[0].text.startswith("2. LIABILITY\n\nYou pay"), "a heading is never alone"
+
+
+def test_a_long_list_is_cut_between_its_bullets():
+    text = "WHAT WE COLLECT\n\nWe collect:\n" + "\n".join(f"- thing number {n}, with a few more words about it" for n in range(80))
+    found = pieces(text)
+    assert len(found) > 2
+    assert all(p.text.startswith("- thing") for p in found[1:])
+
+
+# --- nothing is lost, whatever the text is ---
+
+@pytest.mark.parametrize("text", [FTC, PA, BOSTON], ids=["FTC", "PA", "Boston"])
+def test_real_leases_lose_nothing_here_either(text):
+    assert len(pieces(text)) > 10
+
+
+@pytest.mark.parametrize("text", ["", " \n\t "])
+def test_an_empty_text_gives_nothing(text):
+    assert split_agreement(text) == []
+
+
+@pytest.mark.parametrize("text", ["Hello", "1.", "1.\n2.\n3.", "A.\nB.", "TITLE", "TITLE\n\nOTHER TITLE", "(a)\n(b)", "- a\n- b",
+                                  "1. A\n1. B\n1. C", "9.\n8.\n7.", "I. A\nI. B", "\u2022", "1.1\n1.1.1\n1", "##", "****"])
+def test_odd_little_texts_lose_nothing(text):
+    pieces(text)
+
+
+def test_random_mixes_lose_nothing():
+    import random
+    dice = random.Random(7)
+    lines = ["1. ONE", "2. Two is here.", "3. " + SENTENCE, "1.1 " + SENTENCE, "1.2 to pay;", "2.1 x", "(a) this;", "(b) that.",
+             "A. PART", "B. PART", "I. ROMAN", "II. ROMAN", "- bullet", "\u2022 bullet", "", "", "", "HEADING", "Some Heading",
+             "What is this?", "PART A", "SCHEDULE 1", SENTENCE * 4, "lower case line", "x" * 1500, "\t", "(i) one", "Section 4",
+             "\x0c", "\u00a0", "4 Payment", "**Bold**", "# Head"]
+    for _ in range(1500):
+        pieces("\n".join(dice.choices(lines, k=dice.randint(1, 25))))
+
+
+WORDS = "you we pay the service fee account data time law claim cover money refund notice work party".split()
+ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
+MAIN = {"1.": lambda i: f"{i + 1}.", "1)": lambda i: f"{i + 1})", "A.": lambda i: f"{chr(65 + i)}.", "I.": lambda i: f"{ROMAN[i]}.",
+        "Section 1.": lambda i: f"Section {i + 1}.", "1": lambda i: f"{i + 1}", "no number": lambda i: ""}
+UNDER = {"none": None, "1.1": lambda i, j: f"{i + 1}.{j + 1}", "(a)": lambda i, j: f"({chr(97 + j)})", "a)": lambda i, j: f"{chr(97 + j)})",
+         "1.": lambda i, j: f"{j + 1}.", "A.": lambda i, j: f"{chr(65 + j)}.", "(1)": lambda i, j: f"({j + 1})"}
+
+
+@pytest.mark.parametrize("main, under", [(m, u) for m in MAIN for u in UNDER if not (
+    (m == "A." and u == "A.") or (m in ("1.", "1)", "Section 1.", "1") and u == "1.") or (m in ("A.", "I.", "no number") and u == "1.1"))])
+def test_two_sections_never_share_a_piece(main, under):
+    """40 agreements in every mix of numbering, with one marked sentence in every section."""
+    import random
+    dice = random.Random(f"{main} {under}")
+
+    def sentence():
+        return " ".join(dice.choices(WORDS, k=dice.randint(5, 22))).capitalize() + "."
+
+    for _ in range(40):
+        sections = ["THE BIG AGREEMENT\n\n" + sentence()] if dice.random() < .6 else []
+        for i in range(dice.randint(3, 8)):
+            style = dice.choice([str.upper, str.title, str.capitalize])
+            count = dice.choice([0, 2, 3, 5]) if UNDER[under] else 0
+            body = [f"{sentence()} MARK {sentence()}"] if not count or dice.random() < .4 else []
+            if dice.random() < .3:
+                body.append(sentence()[:-1] + ":\n- one thing\n- two things")
+            body += [f"{UNDER[under](i, j)} {sentence()} MARK {sentence()}" for j in range(count)]
+            head = f"{MAIN[main](i)} {style(' '.join(dice.choices(WORDS, k=dice.randint(1, 4))))}".strip()
+            sections.append(head + dice.choice(["\n", "\n\n"]) + dice.choice(["\n", "\n\n"]).join(body))
+        text = ("\n\n" if main == "no number" else dice.choice(["\n", "\n\n"])).join(sections)
+        assert all(p.text.count("MARK") <= 1 for p in pieces(text)), text
+
+
+def test_a_very_long_document_is_fast():
+    import time
+    text = "\n\n".join(f"{n}. PART {n}\n" + "\n".join(f"{n}.{m} {SENTENCE * 2}" for m in range(1, 7)) for n in range(1, 101))
+    start = time.monotonic()
+    found = pieces(text[:100_000])
+    assert time.monotonic() - start < 5
+    assert len({p.number for p in found}) == len(found)
+    assert re.match(r"\d+\.\d", found[-1].number)

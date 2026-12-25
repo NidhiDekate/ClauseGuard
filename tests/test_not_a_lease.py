@@ -1,5 +1,8 @@
-# Text that does not look like a lease is stopped before it costs anything, and
-# the visitor can still say that it is one.
+# The free word check that finds a lease, and what happens to text that is not one
+# when the AI says that it is no agreement either: it is stopped before the
+# expensive part, and the visitor can still have it checked.
+#
+# The cases where it is another kind of agreement are in test_any_agreement.py.
 #
 # Models are faked, see test_failures.py. No network, no cost.
 # Run: python -m pytest tests/test_not_a_lease.py
@@ -11,7 +14,8 @@ from test_failures import FTC, ROOT, analyze, assert_full_report, click, map_of,
 from test_screen import choose, open_app, upload
 
 import guardrails
-from splitter import split_lease
+import test_failures
+from agreement_splitter import split_agreement
 
 PA = (ROOT / "data/sample_docs/pa_lease_sample.txt").read_text(encoding="utf-8")
 MOVIE_TERMS = """STREAMBOX TERMS AND CONDITIONS
@@ -26,8 +30,8 @@ LESSOR_LEASE = """AGREEMENT
 """
 ONE_CLAUSE = "Tenant shall pay a late fee of $50 if the rent is not received by the fifth day of the month."
 
-NOT_A_LEASE = "This does not look like a lease. ClauseGuard only checks leases."
-TICK = "This is a lease. Check it anyway."
+NOT_AN_AGREEMENT = "This does not look like an agreement or a contract."
+TICK = "Check it anyway."
 MAY_BE_WRONG = "This may not be a lease, so these results may be wrong."
 VISIT_MESSAGE = "You have used your 5 checks for this visit."
 
@@ -35,6 +39,22 @@ VISIT_MESSAGE = "You have used your 5 checks for this visit."
 def paste(text, app=None):
     app = app or choose(open_app(), "Paste text")
     return app.text_area[0].set_value(text).run()
+
+
+@pytest.fixture(autouse=True)
+def the_ai_says_no(monkeypatch):
+    """Here the AI calls everything that is not a lease "not an agreement"."""
+    monkeypatch.setitem(test_failures.GOOD_REPLIES, "type", '{"type": "not an agreement"}')
+
+
+def rated(models):  # noqa: F811
+    """How many calls rated something. The small call about the type is not one."""
+    return sum(node == "rater" for node, _ in models.calls)
+
+
+def assert_whole_report(app, text):
+    assert not app.exception
+    assert [i for i, _ in map_of(app)] == [p.number for p in split_agreement(text)]
 
 
 def errors(app):
@@ -52,9 +72,9 @@ def tick(app):
 
 def assert_blocked(app, models):  # noqa: F811
     assert not app.exception
-    assert errors(app) == [NOT_A_LEASE]
+    assert errors(app) == [NOT_AN_AGREEMENT]
     assert ticks(app) == [(TICK, False)]
-    assert not map_of(app) and models.calls == []
+    assert not map_of(app) and rated(models) == 0
     assert guardrails._runs["started"] == 0
     assert "analyses_started" not in app.session_state
 
@@ -130,13 +150,13 @@ def test_other_text_is_blocked_until_the_box_is_ticked(models, downloads, text):
 
     app = tick(app)
     assert ticks(app) == [(TICK, True)]
-    assert models.calls == [], "the tick alone must not start a run"
+    assert rated(models) == 0, "the tick alone must not start a run"
 
     app = click(app, "Analyze")
     assert not app.exception
-    assert len(map_of(app)) == len(split_lease(text))
+    assert len(map_of(app)) == len(split_agreement(text))
     assert "We read" in page_text(app)
-    assert models.calls and guardrails._runs["started"] == 1
+    assert rated(models) and guardrails._runs["started"] == 1
     assert app.session_state["analyses_started"] == 1
 
 
@@ -191,12 +211,12 @@ def test_the_tick_is_gone_after_looking_at_a_sample(models):  # noqa: F811
 def test_the_tick_and_the_report_stay_while_the_document_does(models):  # noqa: F811
     app = click(tick(click(paste(MOVIE_TERMS), "Analyze")), "Analyze")
     app = app.download_button[0].click().run()
-    assert_full_report(app, MOVIE_TERMS)
+    assert_whole_report(app, MOVIE_TERMS)
     assert ticks(app) == [(TICK, True)]
     # without the tick it is blocked again, and the finished report stays
     calls = len(models.calls)
     app = click(app.checkbox[0].uncheck().run(), "Analyze")
-    assert_full_report(app, MOVIE_TERMS)
+    assert_whole_report(app, MOVIE_TERMS)
     assert len(models.calls) == calls and guardrails._runs["started"] == 1
 
 
@@ -206,16 +226,21 @@ def test_the_tick_stays_when_a_run_fails(models, monkeypatch):  # noqa: F811
     def refuse(*args, **kwargs):
         raise raters.TooManyParagraphs("too many")
 
-    monkeypatch.setattr(raters, "rate_lease", refuse)
+    monkeypatch.setattr(raters, "rate_agreement", refuse)
     app = click(tick(click(paste(MOVIE_TERMS), "Analyze")), "Analyze")
     assert "too many" in errors(app)
     assert ticks(app.run()) == [(TICK, True)]
 
 
-# --- the report says so, at the top ---
+# --- when only the visitor says that it is a lease, the lease report says so at the top ---
+
+def analyze_as_lease(text):
+    app = paste(text)
+    return click(app.selectbox(key="kind").set_value("Lease").run(), "Analyze")
+
 
 def test_the_screen_and_the_pdf_say_it_above_the_result(models, downloads):  # noqa: F811
-    app = click(tick(click(paste(MOVIE_TERMS), "Analyze")), "Analyze")
+    app = analyze_as_lease(MOVIE_TERMS)
     shown = [str(getattr(e, "value", "")) for e in app.main]
     report = shown.index("2. Your report")
     headline = next(n for n, value in enumerate(shown) if value.startswith("#### We read"))
@@ -229,7 +254,7 @@ def test_it_is_not_said_twice(models, downloads):  # noqa: F811
     """No usual topic was found either, which has a note of its own."""
     from test_failures import rows
     models.reply = lambda node, provider, text: rows(text, topics=["other"])
-    app = click(tick(click(paste(MOVIE_TERMS), "Analyze")), "Analyze")
+    app = analyze_as_lease(MOVIE_TERMS)
     for text in (page_text(app), pdf_text(downloads[-1])):
         assert MAY_BE_WRONG in text and "This document may not be a lease." not in text
 
@@ -238,8 +263,8 @@ def test_it_is_not_said_twice(models, downloads):  # noqa: F811
 
 @pytest.mark.parametrize("text, message", [
     ("Rent a movie.", "This text is empty or too short to check."),
-    ("rent a movie " * 5_000, "This document is too long. It has 65,000 characters, "
-                              "and ClauseGuard can read up to 50,000."),
+    ("rent a movie " * 8_000, "This document is too long. It has 104,000 characters, "
+                              "and ClauseGuard can read up to 100,000."),
 ], ids=["short", "long"])
 def test_the_length_messages_come_first(models, text, message):  # noqa: F811
     app = click(paste(text), "Analyze")

@@ -7,8 +7,9 @@
 import re
 from typing import NamedTuple
 
+from agreement_splitter import without_number
 from lease_topics import TOPICS, is_mentioned
-from raters import concerning_worst_first, topics_not_found
+from raters import Rating, concerning_worst_first, topics_not_found
 
 HARM_HEADINGS = {  # worst first, the order of HARMS in raters.py
     "home": "You could lose your home",
@@ -18,20 +19,54 @@ HARM_HEADINGS = {  # worst first, the order of HARMS in raters.py
     "fixed_cost": "You could owe a set amount",
     None: "Other concerns",  # the AI said concerning, but not why
 }
+AGREEMENT_HEADINGS = {  # worst first, the order of AGREEMENT_HARMS in raters.py
+    "essential": "You could lose something you depend on",
+    "open_cost": "You could owe money with no upper limit",
+    "right": "You give up a right",
+    "they_decide": "The other side decides alone",
+    "fixed_cost": "You could owe a set amount",
+    None: "Other concerns",
+}
 LABEL_WORDS = {"concerning": "Concerning", "neutral": "Neutral", "favorable": "Favorable", None: "Not checked"}
 
 CONCERNING_MEANS = ("means the paragraph could cost you money, your home, or a right you would want to keep. "
                     "A common term can still be concerning.")
+AGREEMENT_CONCERNING_MEANS = (
+    "means the paragraph could cost you money, something you depend on, like your home, job or account, "
+    "or a right you would want to keep. A common term can still be concerning.")
 MAY_NOT_BE_A_LEASE = "This may not be a lease, so these results may be wrong."
-MAP_LINE = "One box per paragraph, in lease order"
-FROM_THE_LEASE = "From the lease"
+
+# at the end of the report, and only for agreements that are not leases
+NOT_TESTED = ("We have tested ClauseGuard on leases. We have not tested it on this kind of document yet, "
+              "so check anything important yourself.")
+NOT_AN_AGREEMENT_LINE = "This does not look like an agreement or a contract."
+MAY_BE_WRONG = "These results may be wrong."
 
 WORST_FIRST = "Worst first"
 NOT_CHECKED = "Not checked"
 NOT_CHECKED_LINE = "The AI gave no rating for these, so we cannot say anything about them. Read them yourself."
 REST = "Everything else we read"
 REST_LINE = "Shorter, because we found nothing concerning here."
-NUMBERS_LINE = " The number is the paragraph in your lease."
+
+
+class Words(NamedTuple):
+    """The words that depend on what was read."""
+    thing: str
+    report_title: str
+    map_line: str
+    headings: dict
+    concerning_means: str
+    only_leases: str
+
+    @property
+    def source(self):
+        return f"From the {self.thing}"
+
+
+LEASE_WORDS = Words("lease", "Lease report", "One box per paragraph, in lease order", HARM_HEADINGS,
+                    CONCERNING_MEANS, ", and ClauseGuard only checks leases")
+AGREEMENT_WORDS = Words("agreement", "Agreement report", "One box per paragraph, in order",
+                        AGREEMENT_HEADINGS, AGREEMENT_CONCERNING_MEANS, "")
 
 
 class Notice(NamedTuple):
@@ -50,7 +85,12 @@ class Report(NamedTuple):
     rest_line: str
     not_found: list    # topics
     notices: list
-    top_line: str      # shown above everything else, or empty
+    numbers: dict      # {id: what stands in the box}
+    titles: dict       # {id: title}
+    words: Words
+    top_line: str = ""  # shown above everything else, or empty
+    read_as: str = ""  # what kind of agreement it was read as. empty for a lease
+    end_notes: tuple = ()  # the last lines of the report
 
 
 def _no_numbers(ratings):
@@ -109,24 +149,27 @@ def _headline(ratings, concerning, read):
     return f"{start}. {concerning} {'is' if concerning == 1 else 'are'} concerning."
 
 
-def _notices(ratings, not_checked, not_found, used_backup, checked_anyway):
+def _notices(ratings, not_checked, not_found, used_backup, checked_anyway, words, numbers, titles, own_numbers):
     out = []
+    names = [numbers[r.id] for r in not_checked]
+    if words is not LEASE_WORDS:  # a dash says nothing about which one it is
+        names = [titles[r.id] if name == "\u2013" else name for r, name in zip(not_checked, names)]
     if used_backup:
         out.append(Notice("warning", "One of the AI models was not available, so a backup model did its work.",
                           "Results may differ from a normal run."))
     # a paragraph that was not checked could be the one that shows it is a lease.
     # with checked_anyway, the line at the top already says this
-    if not checked_anyway and not not_checked and len(topics_not_found(ratings)) == len(TOPICS):
+    if (words is LEASE_WORDS and not checked_anyway and not not_checked
+            and len(topics_not_found(ratings)) == len(TOPICS)):
         out.append(Notice("warning", "This document may not be a lease.",
                           "We did not find any of the usual lease topics, and ClauseGuard only checks leases."))
     if len(not_checked) == len(ratings):
         out.append(Notice("error", "Nothing was checked.",
-                          "The AI models gave no usable answer. That says nothing about your lease."))
+                          f"The AI models gave no usable answer. That says nothing about your {words.thing}."))
     elif not_checked:
-        out.append(Notice("warning", "Not checked.",
-                          f"Read these yourself: {', '.join(number_of(r) for r in not_checked)}."))
-    if _no_numbers(ratings):
-        out.append(Notice("info", "About the numbers.", "We could not find paragraph numbers in this lease, "
+        out.append(Notice("warning", "Not checked.", f"Read these yourself: {', '.join(dict.fromkeys(names))}."))
+    if not own_numbers:
+        out.append(Notice("info", "About the numbers.", f"We could not find paragraph numbers in this {words.thing}, "
                                                         "so we numbered its parts ourselves."))
     if not_found:
         it, them = ("It", "it") if len(not_found) == 1 else ("They", "them")
@@ -135,8 +178,8 @@ def _notices(ratings, not_checked, not_found, used_backup, checked_anyway):
             body += " Some paragraphs were not checked, and they could be about this."
         out.append(Notice("info", "We did not find anything about:", body))
     out.append(Notice("info", "How to read this.",
-                      f"Concerning {CONCERNING_MEANS} AI can miss things or get them wrong. "
-                      "This is not legal advice, and ClauseGuard only checks leases."))
+                      f"Concerning {words.concerning_means} AI can miss things or get them wrong. "
+                      f"This is not legal advice{words.only_leases}."))
     return out
 
 
@@ -145,23 +188,51 @@ def build_report(ratings, lease_text, used_backup=False, checked_anyway=False):
 
     checked_anyway: the text did not look like a lease, and the visitor said it is one.
     """
-    not_checked = [r for r in ratings if r.label is None]
-    concerning = concerning_worst_first(ratings)
     # which topics a paragraph gets changes between runs, so the lease's own words
     # must agree before we say that nothing was found.
     not_found = [t for t in topics_not_found(ratings) if not is_mentioned(t, lease_text)]
-    if len(not_checked) == len(ratings):
+    if all(r.label is None for r in ratings):
         not_found = []  # nothing was read, so nothing was looked for
+    return _report(ratings, LEASE_WORDS, {r.id: number_of(r) for r in ratings}, {r.id: title_of(r) for r in ratings},
+                   not _no_numbers(ratings), used_backup, checked_anyway, not_found,
+                   top_line=MAY_NOT_BE_A_LEASE if checked_anyway else "")
+
+
+def _titles(piece):
+    """The heading of its section, and its own first words when the heading is not in it."""
+    words = title_of(Rating("", without_number(piece.text)))
+    if not piece.heading:
+        return words
+    return piece.heading if piece.heading in piece.text else f"{piece.heading}: {words}"
+
+
+def build_agreement_report(ratings, pieces, document_type, used_backup=False, checked_anyway=False):
+    """The same for the ratings of rate_agreement(). pieces is from split_agreement().
+
+    checked_anyway: the text did not look like an agreement, and the visitor ticked the box.
+    """
+    own_numbers = any(p.number for p in pieces)
+    numbers = {p.id: (p.number or "\u2013") if own_numbers else str(n) for n, p in enumerate(pieces, start=1)}
+    return _report(ratings, AGREEMENT_WORDS, numbers, {p.id: _titles(p) for p in pieces}, own_numbers, used_backup,
+                   checked_anyway, not_found=[],
+                   read_as=f"Read as: {document_type.name}, for {document_type.person}.",
+                   end_notes=(NOT_TESTED, *([f"{NOT_AN_AGREEMENT_LINE} {MAY_BE_WRONG}"] if checked_anyway else [])))
+
+
+def _report(ratings, words, numbers, titles, own_numbers, used_backup, checked_anyway, not_found, **more):
+    not_checked = [r for r in ratings if r.label is None]
+    concerning = concerning_worst_first(ratings)
     counts = [(label, sum(r.label == label for r in ratings)) for label in LABEL_WORDS]
     return Report(
         ratings=ratings,
         headline=_headline(ratings, len(concerning), len(ratings) - len(not_checked)),
         counts=[(label, n) for label, n in counts if n or label],
-        worst_first=[(heading, group) for harm, heading in HARM_HEADINGS.items()
+        worst_first=[(heading, group) for harm, heading in words.headings.items()
                      if (group := [r for r in concerning if r.harm == harm])],
         not_checked=not_checked,
         rest=[r for r in ratings if r.label not in (None, "concerning")],
-        rest_line=REST_LINE + ("" if _no_numbers(ratings) else NUMBERS_LINE),
+        rest_line=REST_LINE + (f" The number is the paragraph in your {words.thing}." if own_numbers else ""),
         not_found=not_found,
-        notices=_notices(ratings, not_checked, not_found, used_backup, checked_anyway),
-        top_line=MAY_NOT_BE_A_LEASE if checked_anyway else "")
+        notices=_notices(ratings, not_checked, not_found, used_backup, checked_anyway, words, numbers, titles,
+                         own_numbers),
+        numbers=numbers, titles=titles, words=words, **more)

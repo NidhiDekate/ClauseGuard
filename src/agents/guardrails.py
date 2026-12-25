@@ -13,6 +13,7 @@ MAX_ANALYSES_PER_VISIT = 5   # one visitor session
 MAX_ANALYSES_PER_DAY = 25    # everyone together, starts again at midnight UTC
 
 MAX_DOCUMENT_CHARS = 50_000  # roughly 15-20 dense pages - past this, needs real pagination, not supported yet
+MAX_AGREEMENT_CHARS = 100_000  # the same for agreements that are not leases, only in streamlit_app.py
 MIN_DOCUMENT_CHARS = 50  # basically empty, nothing worth analyzing
 
 # a lease uses words from at least 3 of these 10 groups. each group counts once,
@@ -57,6 +58,25 @@ class UsageLimitError(Exception):
 _runs = {"day": None, "started": 0}
 _runs_lock = threading.Lock()
 
+DAY_LIMIT_MESSAGE = "ClauseGuard has reached its limit for now. Please try again tomorrow."
+
+
+def _today():
+    """How many runs started today. Only call this with the lock."""
+    today = datetime.now(timezone.utc).date()
+    if _runs["day"] != today:
+        _runs.update(day=today, started=0)
+    return _runs["started"]
+
+
+def check_limits(used_this_visit=0):
+    """Raise UsageLimitError if a run may not start. Counts nothing."""
+    if used_this_visit >= MAX_ANALYSES_PER_VISIT:
+        raise UsageLimitError(f"You have used your {MAX_ANALYSES_PER_VISIT} checks for this visit.")
+    with _runs_lock:
+        if _today() >= MAX_ANALYSES_PER_DAY:
+            raise UsageLimitError(DAY_LIMIT_MESSAGE)
+
 
 def start_analysis(used_this_visit=0):
     """Count one run, or raise UsageLimitError if it may not start.
@@ -69,22 +89,19 @@ def start_analysis(used_this_visit=0):
 
     # checking and adding must be one step, or two people could both take the last run.
     with _runs_lock:
-        today = datetime.now(timezone.utc).date()
-        if _runs["day"] != today:
-            _runs.update(day=today, started=0)
-        if _runs["started"] >= MAX_ANALYSES_PER_DAY:
-            raise UsageLimitError("ClauseGuard has reached its limit for now. Please try again tomorrow.")
+        if _today() >= MAX_ANALYSES_PER_DAY:
+            raise UsageLimitError(DAY_LIMIT_MESSAGE)
         _runs["started"] += 1
 
 
-def validate_document(text):
+def validate_document(text, most_chars=MAX_DOCUMENT_CHARS):
     if not text or len(text.strip()) < MIN_DOCUMENT_CHARS:
         raise DocumentValidationError("This text is empty or too short to check.")
 
-    if len(text) > MAX_DOCUMENT_CHARS:
+    if len(text) > most_chars:
         raise DocumentValidationError(
             f"This document is too long. It has {len(text):,} characters, "
-            f"and ClauseGuard can read up to {MAX_DOCUMENT_CHARS:,}."
+            f"and ClauseGuard can read up to {most_chars:,}."
         )
 
 

@@ -1,6 +1,10 @@
 # streamlit_app.py
-# entry point for streamlit community cloud. splits the lease into its own
+# entry point for streamlit community cloud. splits the document into its own
 # paragraphs, rates every one, and shows all of them.
+#
+# a lease goes its own way: split_lease, rate_lease with prompt v9, build_report.
+# every other agreement: split_agreement, rate_agreement with prompt g1,
+# build_agreement_report.
 #
 # everything runs in this one process, because streamlit cloud only runs one.
 # api/main.py with frontend/app.py is the other way to host this. those two still
@@ -42,9 +46,11 @@ sys.path.append(str(_ROOT / "src" / "agents"))
 sys.path.append(str(_ROOT / "src" / "rag"))
 
 import report_pdf
-from raters import TooManyParagraphs, rate_lease
-from report_words import (CONCERNING_MEANS, FROM_THE_LEASE, LABEL_WORDS, MAP_LINE, NOT_CHECKED, NOT_CHECKED_LINE,
-                          REST, WORST_FIRST, build_report, number_of, reason_of, title_of)
+from agreement_splitter import split_agreement
+from document_types import FIND_OUT, LEASE, NOT_AN_AGREEMENT, OTHER, TYPES_BY_CHOICE, find_type
+from raters import TooManyParagraphs, rate_agreement, rate_lease
+from report_words import (AGREEMENT_CONCERNING_MEANS, LABEL_WORDS, NOT_AN_AGREEMENT_LINE, NOT_CHECKED,
+                          NOT_CHECKED_LINE, REST, WORST_FIRST, build_agreement_report, build_report, reason_of)
 from splitter import split_lease
 
 # The fallback banner is telemetry. It must never be able to stop the app from
@@ -55,8 +61,8 @@ try:
 except Exception:
     def fallback_run():
         return nullcontext([])
-from guardrails import (validate_document, looks_like_a_lease, start_analysis,
-                        DocumentValidationError, UsageLimitError)
+from guardrails import (MAX_AGREEMENT_CHARS, MAX_DOCUMENT_CHARS, validate_document, looks_like_a_lease,
+                        check_limits, start_analysis, DocumentValidationError, UsageLimitError)
 from logging_db import log_request
 
 # how the paragraphs are sent to the model, see src/raters.py. five in one call for
@@ -79,11 +85,12 @@ def as_plain_text(text):
 
 st.set_page_config(page_title="ClauseGuard", page_icon="📄")
 st.title("ClauseGuard")
-st.caption("Paste or upload a lease. ClauseGuard reads every paragraph, flags what could cost you, "
+st.caption("Paste or upload an agreement. ClauseGuard reads every paragraph, flags what could cost you, "
            "and shows you the words behind each flag.")
 st.caption("⚠️ Educational AI engineering project. Not legal advice.")
-st.write("ClauseGuard only checks leases. It uses AI, so it can miss things or get them wrong.")
-st.write(f"**Concerning** {CONCERNING_MEANS}")
+st.write("ClauseGuard checks leases, terms and conditions, privacy policies, job contracts, insurance policies, "
+         "loans, service contracts and other agreements. It uses AI, so it can miss things or get them wrong.")
+st.write(f"**Concerning** {AGREEMENT_CONCERNING_MEANS}")
 st.warning("The text you analyze is sent to outside AI providers. "
            "Remove names, addresses and other personal details first. "
            "Do not use client documents.")
@@ -101,7 +108,7 @@ if choice == "Try a sample":
     document_text = Path(SAMPLE_DOCS[sample_name]).read_text(encoding="utf-8")
     document_name = sample_name
 elif choice == "Upload my own":
-    uploaded = st.file_uploader("Upload a .txt lease document", type=["txt"])
+    uploaded = st.file_uploader("Upload your agreement as a .txt file", type=["txt"])
     if uploaded is not None:
         document_name = uploaded.name
         try:
@@ -112,9 +119,11 @@ elif choice == "Upload my own":
             st.error("This file is empty or could not be read as plain text. "
                      "Open it, copy the text, choose \"Paste text\" above, and paste the text there.")
 else:
-    document_text = st.text_area("Paste your lease here", height=250)
+    document_text = st.text_area("Paste your agreement here", height=250)
     document_name = "Pasted text"
     st.caption("After you paste, click outside the box to turn on the Analyze button.")
+
+kind_choice = st.selectbox("What kind of agreement is it?", [FIND_OUT, *TYPES_BY_CHOICE], key="kind")
 
 has_document = bool(document_text.strip())
 if has_document:
@@ -122,8 +131,9 @@ if has_document:
         st.text(document_text[:1000] + "...")
 
 # clicking any button, including the download, runs this file again. the report is
-# kept in session state so it stays on screen, and dropped when the document changes.
-document = (document_name, document_text)
+# kept in session state so it stays on screen, and dropped when the document or its
+# kind changes, so a report is never next to a kind it was not made for.
+document = (document_name, document_text, kind_choice)
 if "saved" in st.session_state and st.session_state.saved["document"] != document:
     del st.session_state.saved
 
@@ -136,10 +146,10 @@ if st.session_state.get("last_document") != document:
 document_number = st.session_state.document_number
 
 
-def right_length():
+def right_length(kind):
     """Return True, or show why this document cannot be checked."""
     try:
-        validate_document(document_text)
+        validate_document(document_text, MAX_DOCUMENT_CHARS if kind is LEASE else MAX_AGREEMENT_CHARS)
     except DocumentValidationError as e:
         st.error(str(e))
         return False
@@ -158,23 +168,52 @@ def start_run():
     return True
 
 
-run = st.button("Analyze", type="primary", disabled=not has_document) and right_length()
+def ask_the_ai():
+    """The kind of this document by one small AI call. None if the visitor has no checks left."""
+    try:
+        check_limits(st.session_state.get("analyses_started", 0))
+    except UsageLimitError as e:
+        st.error(str(e))
+        return None
+    with st.spinner("Finding out what kind of document this is."):
+        found = find_type(document_text)
+    if found is None:
+        return OTHER  # the call failed. not remembered, so the next click asks again
+    st.session_state.found_kind = (document_text, found)
+    return found
+
+
+# what the document is, from the surest and cheapest: what the visitor chose, the
+# free word check for leases, what the AI already said about this same text. None
+# means that the AI has to be asked, and that only happens after a click.
+looks_like_lease = looks_like_a_lease(document_text)
+kind = TYPES_BY_CHOICE.get(kind_choice)
+if kind is None and looks_like_lease:
+    kind = LEASE
+found_text, found_kind = st.session_state.get("found_kind", (None, None))
+if kind is None and found_text == document_text:
+    kind = found_kind
+
+run = st.button("Analyze", type="primary", disabled=not has_document) and right_length(kind)
+if run and kind is None:
+    kind = ask_the_ai()
+    # a lease has a lower limit, and only now we know that it is one
+    run = kind is not None and (kind is not LEASE or right_length(LEASE))
 
 # this comes before the run is counted, so a blocked try costs the visitor nothing.
 # the message stays until the document changes. if it did not, ticking the box would
 # make both of them disappear.
-is_a_lease = looks_like_a_lease(document_text)
-if run and not is_a_lease:
-    st.session_state.blocked_document = document_number
-if st.session_state.get("blocked_document") == document_number:
-    st.error("This does not look like a lease. ClauseGuard only checks leases.")
-    run = st.checkbox("This is a lease. Check it anyway.", key=f"check_anyway_{document_number}") and run
+if kind == NOT_AN_AGREEMENT:
+    st.error(NOT_AN_AGREEMENT_LINE)
+    run = st.checkbox("Check it anyway.", key=f"check_anyway_{document_number}") and run
 
 # over a limit, a report that is already on screen stays there.
 if run and start_run():
     st.session_state.pop("saved", None)
     with ExitStack() as spinner:
-        spinner.enter_context(st.spinner("Checking your lease. This can take about a minute."))
+        spinner.enter_context(st.spinner(
+            "Checking your lease. This can take about a minute." if kind is LEASE else
+            "Checking your agreement. This can take a minute, or a few if it is long."))
 
         def say_it_is_slower():
             spinner.pop_all().close()  # "about a minute" is no longer true
@@ -185,7 +224,13 @@ if run and start_run():
             with fallback_run() as fallbacks:
                 # what went wrong with a rating is printed there, for the server log only:
                 # the raw error can hold account details
-                ratings = rate_lease(split_lease(document_text), WAY, on_wait=say_it_is_slower).ratings
+                if kind is LEASE:
+                    ratings = rate_lease(split_lease(document_text), WAY, on_wait=say_it_is_slower).ratings
+                else:
+                    checked_anyway = kind == NOT_AN_AGREEMENT
+                    kind = OTHER if checked_anyway else kind
+                    pieces = split_agreement(document_text)
+                    ratings = rate_agreement(pieces, kind, WAY, on_wait=say_it_is_slower).ratings
         except TooManyParagraphs as e:
             st.error(str(e))
             st.stop()
@@ -197,7 +242,7 @@ if run and start_run():
     # (fresh filesystem every restart) - this is useful locally and under
     # docker, where data/ is a volume.
     # it stores counts only. num_categories is now the number of paragraphs.
-    log_request("lease", len(document_text), [{"label": r.label} for r in ratings], elapsed)
+    log_request(kind.name, len(document_text), [{"label": r.label} for r in ratings], elapsed)
 
     # the report says so when a backup model did the work. which one is for the log.
     if fallbacks:
@@ -205,7 +250,13 @@ if run and start_run():
         print(f"  [backup model used: {'; '.join(sorted(swapped))}]", flush=True)
 
     # the screen and the PDF both show this, so the words are only written once.
-    report = build_report(ratings, document_text, used_backup=bool(fallbacks), checked_anyway=not is_a_lease)
+    if kind is LEASE:
+        # the visitor can say that it is a lease when the words do not. then the report says so
+        report = build_report(ratings, document_text, used_backup=bool(fallbacks),
+                              checked_anyway=kind_choice == LEASE.choice and not looks_like_lease)
+    else:
+        report = build_agreement_report(ratings, pieces, kind, used_backup=bool(fallbacks),
+                                        checked_anyway=checked_anyway)
     now = datetime.now(timezone.utc)
     try:
         pdf = report_pdf.make_pdf(document_name, f"{now:%B} {now.day}, {now.year} (UTC)", elapsed, report)
@@ -223,13 +274,17 @@ BOX_COLORS = {"concerning": "#be3028", "neutral": "#687285", "favorable": "#187a
 
 
 def map_html(report):
-    """One box for each paragraph, in lease order, with the counts below it. The
+    """One box for each paragraph, in the order of the document, with the counts below it. The
     label is also in words, for anyone who cannot see the colours."""
     style = "color:#fff;border-radius:5px;min-width:2.6em;padding:.3em .4em;text-align:center;font-weight:600"
+
+    def name_of(rating):
+        return report.numbers[rating.id] if report.read_as else rating.id.removeprefix("piece ")
+
     boxes = "".join(
         f'<span style="background:{BOX_COLORS[r.label]};{style}" '
-        f'title="Paragraph {html.escape(r.id.removeprefix("piece "))}: {LABEL_WORDS[r.label]}">'
-        f"{html.escape(number_of(r))}</span> " for r in report.ratings)
+        f'title="Paragraph {html.escape(name_of(r))}: {LABEL_WORDS[r.label]}">'
+        f"{html.escape(report.numbers[r.id])}</span> " for r in report.ratings)
     legend = "".join(
         f'<span><span style="background:{BOX_COLORS[label]};border-radius:3px;display:inline-block;'
         f'width:.8em;height:.8em"></span> {n} {LABEL_WORDS[label].lower()}</span> ' for label, n in report.counts)
@@ -238,16 +293,16 @@ def map_html(report):
 
 
 def paragraph_name(rating):
-    return f"**{as_plain_text(number_of(rating))}\u2003{as_plain_text(title_of(rating))}**"
+    return f"**{as_plain_text(report.numbers[rating.id])}\u2003{as_plain_text(report.titles[rating.id])}**"
 
 
 def show_in_full(rating):
-    """A paragraph with its own words from the lease."""
+    """A paragraph with its own words from the document."""
     with st.container(border=True):
         st.markdown(paragraph_name(rating))
         if rating.label:
             st.write(as_plain_text(reason_of(rating)))
-        st.caption(f"**{FROM_THE_LEASE}**  \n{as_plain_text(rating.text)}")
+        st.caption(f"**{report.words.source}**  \n{as_plain_text(rating.text)}")
 
 
 if "saved" in st.session_state:
@@ -258,9 +313,11 @@ if "saved" in st.session_state:
     st.subheader("2. Your report")
     if report.top_line:
         st.warning(report.top_line)
+    if report.read_as:
+        st.markdown(report.read_as)
     st.markdown(f"#### {report.headline}")
     st.markdown(map_html(report), unsafe_allow_html=True)
-    st.caption(MAP_LINE)
+    st.caption(report.words.map_line)
     for kind, head, body in report.notices:
         {"error": st.error, "warning": st.warning, "info": st.info}[kind](f"**{head}** {body}")
 
@@ -289,3 +346,6 @@ if "saved" in st.session_state:
         for rating in report.rest:
             st.markdown(f"{paragraph_name(rating)} \u00b7 {LABEL_WORDS[rating.label]}  \n"
                         f"{as_plain_text(reason_of(rating))}")
+
+    for line in report.end_notes:
+        st.warning(line)

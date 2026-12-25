@@ -1,6 +1,9 @@
 # raters.py
 # Rates every paragraph of a lease, and accounts for every one.
 #
+# Other agreements go the same way, with their own rules: prompt g1, its list of
+# harms, and no topics. See rate_agreement() and agreement_rules().
+#
 # Three ways, chosen by CLAUSEGUARD_RATER. None is the default, because nobody has
 # picked a winner:
 #   A  one call for each paragraph
@@ -19,7 +22,7 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
@@ -32,6 +35,13 @@ RULES_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "c
 # worst first. the order is a product decision, and the prompt states the same one.
 HARMS = ("home", "open_cost", "right", "landlord_alone", "fixed_cost")
 LABELS = ("concerning", "neutral", "favorable")  # worst first too
+
+# the same for agreements that are not leases
+G1_PATH = RULES_PATH.with_name("agreement_classifier_g1.txt")
+AGREEMENT_HARMS = ("essential", "open_cost", "right", "they_decide", "fixed_cost")
+
+# a harm in both lists has the same place in both, so one ranking works for both
+HARM_RANK = {harm: n for harms in (HARMS, AGREEMENT_HARMS) for n, harm in enumerate(harms)}
 
 # the only thing that differs between the ways. None is the whole lease.
 PARAGRAPHS_PER_CALL = {"A": 1, "B": None, "C": 5}
@@ -76,9 +86,22 @@ class Result(NamedTuple):
     problems: list  # {"kind", "ids", "detail"}. detail can hold account details: log only
 
 
+class Rules(NamedTuple):
+    text: str  # the system prompt
+    read: Callable  # makes a Rating of one row of the reply
+
+
 def load_rules():
     topics = "\n".join(f"- {topic}" for topic in (*TOPICS, OTHER))
     return RULES_PATH.read_text(encoding="utf-8").replace("{topics}", topics)
+
+
+def agreement_rules(document_type):
+    """Prompt g1 for this type. The type is one from our own list in document_types.py,
+    never words from the document."""
+    text = G1_PATH.read_text(encoding="utf-8")
+    text = text.replace("{document_type}", document_type.name).replace("{person}", document_type.person)
+    return Rules(text, _as_agreement_rating)
 
 
 # ---------- what is sent ----------
@@ -102,10 +125,23 @@ def _plain(text):
     return text.replace("<", "&lt;").replace(">", "&gt;")
 
 
+def _piece_context(piece, asked, by_id):
+    """The heading of its section and the sentence that leads into it, without what
+    the AI can already see in this call."""
+    heading = "" if piece.heading in piece.text else piece.heading
+    lead_in = _lead_in(by_id[piece.parent]) if piece.parent and piece.parent not in asked else ""
+    return lead_in if heading in lead_in else "\n\n".join(filter(None, (heading, lead_in)))
+
+
 def _as_input(group, by_id):
     asked = {p.id for p in group}
     parts = []
     for p in group:
+        if hasattr(p, "heading"):  # a Piece from agreement_splitter.py, not a Paragraph of a lease
+            if context := _piece_context(p, asked, by_id):
+                parts.append(f"<context>{_plain(context)}</context>")
+            parts.append(f'<paragraph id="{p.id}">\n{_plain(p.text)}\n</paragraph>')
+            continue
         parent = _parent_id(p.id)
         # not every lease has one, and no need to repeat it when it is in this call too
         if parent in by_id and parent not in asked:
@@ -119,9 +155,9 @@ def reply_limit(count):
     return min(TOKENS_PER_CALL + TOKENS_PER_PARAGRAPH * count, MOST_OUTPUT_TOKENS)
 
 
-def _ask(group, by_id, slow_backup):
+def _ask(group, by_id, slow_backup, rules):
     """One call. Returns (reply text, None) or (None, error)."""
-    prompt = ChatPromptTemplate.from_messages([SystemMessage(load_rules()), ("human", "{paragraphs}")])
+    prompt = ChatPromptTemplate.from_messages([SystemMessage(rules.text), ("human", "{paragraphs}")])
     room = reply_limit(len(group))
     try:
         reply = invoke_with_fallback(
@@ -185,16 +221,22 @@ def _topics(row):
     return _in_list_order({v.strip().lower() for v in value if isinstance(v, str)})
 
 
-def _as_rating(paragraph, row):
+def _as_rating(paragraph, row, harms=HARMS):
     """None when the row has no usable label. Other gaps stay visible as None."""
     label = _word(row, "label", LABELS)
     if label is None:
         return None
     return Rating(
         paragraph.id, paragraph.text, label,
-        harm=_word(row, "harm", HARMS) if label == "concerning" else None,
+        harm=_word(row, "harm", harms) if label == "concerning" else None,
         topics=_topics(row),
         reason=_sentence(row, "reason"), common=_sentence(row, "common"))
+
+
+def _as_agreement_rating(piece, row):
+    """The same with the other harms. g1 has no topic list, so no rating can miss one."""
+    rating = _as_rating(piece, row, AGREEMENT_HARMS)
+    return rating and rating._replace(topics=(OTHER,))
 
 
 def _worst(ratings):
@@ -202,17 +244,17 @@ def _worst(ratings):
     first, so a second answer can never talk a concern away. The topics of all of
     them count, so a topic that was found is not lost with the rating that named it."""
     worst = min(ratings, key=lambda r: (
-        LABELS.index(r.label), not r.complete, HARMS.index(r.harm) if r.harm else len(HARMS)))
+        LABELS.index(r.label), not r.complete, HARM_RANK.get(r.harm, len(HARMS))))
     return worst._replace(topics=_in_list_order({t for r in ratings for t in r.topics}))
 
 
 # ---------- what the report needs ----------
 
 def concerning_worst_first(ratings):
-    """The concerning ones, by HARMS and then in lease order. One that still has no
+    """The concerning ones, by harm and then in the order of the document. One that still has no
     usable harm after the second try comes last, but it is always there."""
     return sorted((r for r in ratings if r.label == "concerning"),
-                  key=lambda r: HARMS.index(r.harm) if r.harm else len(HARMS))
+                  key=lambda r: HARM_RANK.get(r.harm, len(HARMS)))
 
 
 def topics_not_found(ratings):
@@ -252,6 +294,15 @@ def rate_lease(paragraphs, way=None, on_wait=None):
     on_wait() is called once if the backup model has to wait for its rate limit, on
     the thread that called this, because Streamlit only shows what that one writes.
     """
+    return _rate(paragraphs, Rules(load_rules(), _as_rating), way, on_wait)
+
+
+def rate_agreement(pieces, document_type, way=None, on_wait=None):
+    """The same for the pieces from split_agreement(), with prompt g1."""
+    return _rate(pieces, agreement_rules(document_type), way, on_wait)
+
+
+def _rate(paragraphs, rules, way, on_wait):
     way = way or os.environ.get("CLAUSEGUARD_RATER")
     if way not in PARAGRAPHS_PER_CALL:
         raise ValueError(f"CLAUSEGUARD_RATER must be one of {', '.join(PARAGRAPHS_PER_CALL)}, not {way!r}")
@@ -274,7 +325,7 @@ def rate_lease(paragraphs, way=None, on_wait=None):
             break
         groups = in_groups(waiting, way)
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-            ask = in_this_run(lambda group: _ask(group, by_id, slow_backup))
+            ask = in_this_run(lambda group: _ask(group, by_id, slow_backup, rules))
             calls = [pool.submit(ask, group) for group in groups]
             on_wait = _wait_for(calls, slow_backup, on_wait)
             replies = [call.result() for call in calls]
@@ -292,7 +343,7 @@ def rate_lease(paragraphs, way=None, on_wait=None):
                 if paragraph is None:
                     unknown.append(str(row["id"])[:40])
                     continue
-                rating = _as_rating(paragraph, row)
+                rating = rules.read(paragraph, row)
                 if rating:
                     got.setdefault(paragraph.id, []).append(rating)
             if unknown:

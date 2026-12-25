@@ -1,0 +1,74 @@
+{
+ "FTC, normal": {
+  "calls": 4,
+  "sent": "5c8bdb4e3e258c790771733bc5b19ee26c5b34f190a3853c67336114a0500498",
+  "screen": "3c0c23db3aea399319299cada888963cfb7a613e496d12167d7947139c2ee2b2",
+  "pdf": "526e1c070ac55dcbb38249a072f85eb7ba26decb23b38ffaa438415f265ab3b4"
+ },
+ "FTC, backup": {
+  "calls": 4,
+  "sent": "e56a4f2e115248f0eccea29119d8168cd690f409f750d15325899baf4b5ef5ec",
+  "screen": "b6700857dcd2c6b8c3765ebfe28b18a7456b201d18d866245d963abe66702402",
+  "pdf": "afae665b51f92c1d62983e7c3add0c4be628ecc28d97edbdb25788bda072074c"
+ },
+ "FTC, no usual topic": {
+  "calls": 3,
+  "sent": "d03c1a61f13eef2d63e148bd23e12efbb919e6d982ded09128f5b74b8c2e46b2",
+  "screen": "ac6cf05972a8a4a5ee674424e4c463c718f15a944db8bcd33112d719f832e907",
+  "pdf": "9f67661bb80a71959567d9cbc05aa35f1fa6445312f8465c7e76de6885eceaeb"
+ },
+ "FTC, nothing works": {
+  "calls": 6,
+  "sent": "e89ab82da82fc840fa42046a893f763520985ad817c8dbbadbaef2f99af54fd7",
+  "screen": "817e9578449105ad635e6bdda06951087db73703f11b432b9af4e3411ea3fcb8",
+  "pdf": "c87feab62943bfa28f16ccf788107f600c7ca5f0442b53fa04fb3378cb05e0f8"
+ },
+ "PA, normal": {
+  "calls": 11,
+  "sent": "95d0953f12995c064b36b54799ec17764b0e80a9c63d6fb0a5bd5a217291c539",
+  "screen": "01f225403e26d14bed49e7f6af37c44761ac1eafc637a04a0aef4dedb0554c35",
+  "pdf": "84a361fae10ab7f7bc035e216edc81dc2cc399991f7be98b951962f28ae48a58"
+ },
+ "PA, backup": {
+  "calls": 11,
+  "sent": "2649aa88779d23b42f88dd7bf0dc14c04f2a194b9184e74ac59791dff28bd518",
+  "screen": "b611274027bfd811ba0ca4715cdf1a6d5f2ca15caa00f39968595fca3af50c7c",
+  "pdf": "e169ce3115b3d9ffc9e85de1d577244a796cdeb4d5d0d91322b09b03eb1f97d9"
+ },
+ "PA, no usual topic": {
+  "calls": 11,
+  "sent": "95d0953f12995c064b36b54799ec17764b0e80a9c63d6fb0a5bd5a217291c539",
+  "screen": "27503d8f2ffb9ec93840e4d35bf8568cd7e7ddb20e58affd990d4345aaa02ee1",
+  "pdf": "77fb4ab799a81fda0d57cb66f0075f25553f0f36d6ebc89e731ce62712cbbb53"
+ },
+ "PA, nothing works": {
+  "calls": 22,
+  "sent": "9662e91e7b011c8c5703a4cfb97e4802608558982494e37760f0bb7fcc0997e2",
+  "screen": "afad159107dd81a0b44890a49825dc2594b9acc7974f39512c72899148cd6725",
+  "pdf": "3e433d30f94d2b22caf8ffd4269900a5de48da710dc096e0f280b75f088268f8"
+ },
+ "Boston, normal": {
+  "calls": 18,
+  "sent": "04d3d1e634ab482747831d4535962b85a2f94f150753772a56518b82637c0dd0",
+  "screen": "bc298b7043e9198936b408e06ff95b45191aadaf25965e48931c6f64aa347b8b",
+  "pdf": "73866cd496c938895b33dcc9bb1b217f46b177090430617990679fb225e2d27f"
+ },
+ "Boston, backup": {
+  "calls": 18,
+  "sent": "57a39cf7286ca5a1e17a9bd4e74dccbdb0ca136086a2be62e7dafcfb58f6c874",
+  "screen": "a06742562e66f04ce352a5345be2c4e4313b496ca19129c2e48b7c3a9f4aa433",
+  "pdf": "74cdeca26d90572ef68dbd2da8a4eb70a9fb5158954cacb223ff2709e015190a"
+ },
+ "Boston, no usual topic": {
+  "calls": 17,
+  "sent": "f92b84f06a1d4e8f70faf7ae9dc024ca2c991e712f12c68ad1b23c252068c26d",
+  "screen": "8c2d4eb69d8a1f649ff041d71baacaaeba257b4f0a910605ddd6d1a8ddd4d270",
+  "pdf": "c850484e00871cb8015b47cd5100a785564744d7dca09a440c2e5f3e5ff57582"
+ },
+ "Boston, nothing works": {
+  "calls": 34,
+  "sent": "e3f1b5c4e7d7b104162099b2dd33b9b05e7b54a131896f4c7ec9feb235c5dad8",
+  "screen": "d8e65f3a1e71871fe833a4648cad4d960d4c758b2d2e2bfc3272ce36df65704c",
+  "pdf": "35f85e8305000b3e085e0353d9dda10b3bb25bedeb0f48ffae9a99111a812c2d"
+ }
+}

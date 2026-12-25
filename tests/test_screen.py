@@ -83,10 +83,10 @@ def assert_money_is_escaped(app):
 
 
 def analyze_text(text):
-    """Some of these texts are too odd to look like a lease, so tick the box if it is there."""
+    """Some of these texts are too odd to look like a lease, so say that it is one."""
     app = choose(open_app(), "Paste text")
-    app = click(app.text_area[0].set_value(text).run(), "Analyze")
-    return click(app.checkbox[0].check().run(), "Analyze") if app.checkbox else app
+    app = app.selectbox(key="kind").set_value("Lease").run()
+    return click(app.text_area[0].set_value(text).run(), "Analyze")
 
 
 def test_money_and_markdown_show_as_plain_text(models):  # noqa: F811
@@ -152,7 +152,8 @@ def test_unreadable_file_gets_a_friendly_message(models, data):  # noqa: F811
 
 def test_first_screen_says_what_it_does(models):  # noqa: F811
     text = page_text(open_app())
-    for phrase in ("only checks leases", "reads every paragraph", "It uses AI, so it can miss things or get them wrong.",
+    for phrase in ("checks leases, terms and conditions, privacy policies, job contracts, insurance policies, "
+                   "loans, service contracts and other agreements.", "reads every paragraph", "It uses AI, so it can miss things or get them wrong.",
                    "The text you analyze is sent to outside AI providers. Remove names, addresses and "
                    "other personal details first. Do not use client documents.",
                    "**Concerning** means", "Not legal advice"):
@@ -192,8 +193,8 @@ def test_a_paragraph_that_was_not_checked_is_not_proof_of_a_wrong_document(model
 
 @pytest.mark.parametrize("text, message", [
     ("Too short.", "This text is empty or too short to check."),
-    ("x" * 60_000, "This document is too long. It has 60,000 characters, "
-                   "and ClauseGuard can read up to 50,000."),
+    ("x" * 110_000, "This document is too long. It has 110,000 characters, "
+                    "and ClauseGuard can read up to 100,000."),
 ])
 def test_wrong_length_message(models, text, message):  # noqa: F811
     app = choose(open_app(), "Paste text")

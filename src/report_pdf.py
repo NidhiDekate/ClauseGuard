@@ -13,8 +13,8 @@ from pathlib import Path
 
 from fpdf import FPDF
 
-from report_words import (FROM_THE_LEASE, LABEL_WORDS, MAP_LINE, NOT_CHECKED, NOT_CHECKED_LINE, REST,
-                          WORST_FIRST, Notice, number_of, reason_of, title_of)
+from report_words import (LABEL_WORDS, NOT_CHECKED, NOT_CHECKED_LINE, REST, WORST_FIRST, Notice,
+                          reason_of)
 
 # Carlito ("Sans") is for our words, Caladea ("Lease") for the lease's words.
 FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
@@ -55,7 +55,7 @@ class _Report(FPDF):
 
 
 def make_pdf(name, date, elapsed, report):
-    """report is a Report from report_words.build_report()."""
+    """report is a Report from report_words.py."""
     # the first pass finds the page each paragraph lands on, the second prints it
     _, pages, total = _draw(name, date, elapsed, report, {}, 0)
     return _draw(name, date, elapsed, report, pages, total)[0]
@@ -65,7 +65,7 @@ def _draw(name, date, elapsed, report, pages, total):
     pdf = _Report(format="letter", unit="mm")
     pdf.total_pages = total
     pdf.alias_nb_pages(None)
-    pdf.set_title("ClauseGuard lease report")
+    pdf.set_title(f"ClauseGuard {report.words.report_title.lower()}")
     pdf.set_margins(MARGIN, 16, MARGIN)
     pdf.set_auto_page_break(True, BOTTOM)
     pdf.c_margin = 0
@@ -89,7 +89,7 @@ def _draw(name, date, elapsed, report, pages, total):
     # everything is made printable before drawing, because page 1 has to say
     # whether a box shows up anywhere.
     name = " ".join(printable(name).split())
-    titles = {r.id: printable(title_of(r)) for r in report.ratings}
+    titles = {r.id: printable(report.titles[r.id]) for r in report.ratings}
     reasons = {r.id: printable(reason_of(r)) for r in report.ratings if r.label}
     concerning = [r for _, group in report.worst_first for r in group]
     texts = {r.id: printable(r.text.strip()) for r in concerning + report.not_checked}
@@ -134,7 +134,7 @@ def _draw(name, date, elapsed, report, pages, total):
 
     def tile(r, x, y, w, h, size=10.0):
         box(x, y, w, h, COLORS[r.label][0], 1.2)
-        s = number_of(r)
+        s = report.numbers[r.id]
         font(size, True)
         while pdf.get_string_width(s) > w - 1 and size > 4:
             size -= 0.5
@@ -174,13 +174,16 @@ def _draw(name, date, elapsed, report, pages, total):
     at(MARGIN, 8.5, 100, 5, "ClauseGuard", 11.5, True, SKY)
     at(MARGIN, 8.5, width, 5, "Not legal advice", 10.5, True, WHITE, "R")
     at(MARGIN, 13.5, width, 5, "Educational AI engineering project.", 9.5, False, SKY, "R")
-    at(MARGIN, 14, 120, 11, "Lease report", 26, True, WHITE)
+    at(MARGIN, 14, 120, 11, report.words.report_title, 26, True, WHITE)
     pdf.set_y(27.5)
     text(about, 11, 5, color=SKY)
 
     pdf.set_y(42 + about_h)
     if report.top_line:
         note("warning", report.top_line)
+        pdf.ln(2)
+    if report.read_as:
+        text(report.read_as, 12, 5.8, color=GREY)
         pdf.ln(2)
     text(report.headline, 17, 7.6, True)
     pdf.ln(3)
@@ -203,7 +206,7 @@ def _draw(name, date, elapsed, report, pages, total):
         s = f"{n} {LABEL_WORDS[label].lower()}"
         at(x + 4.4, y, 40, 5, s, 10.5)
         x += 4.4 + pdf.get_string_width(s) + 7
-    at(MARGIN, y, width, 5, MAP_LINE, 9.5, False, GREY, "R")
+    at(MARGIN, y, width, 5, report.words.map_line, 9.5, False, GREY, "R")
     pdf.set_y(y + 9)
 
     # a long lease has a taller map, so less of the list fits
@@ -267,7 +270,7 @@ def _draw(name, date, elapsed, report, pages, total):
         pdf.ln(2)
 
         first_page, top = pdf.page_no(), pdf.get_y()
-        text(FROM_THE_LEASE, 9, 4.6, True, GREY, x=MARGIN + INDENT + 4)
+        text(report.words.source, 9, 4.6, True, GREY, x=MARGIN + INDENT + 4)
         text(body, 10, 4.9, color=QUOTE, face="Lease", x=MARGIN + INDENT + 4)
         last_page, end = pdf.page_no(), pdf.get_y()
         for p in range(first_page, last_page + 1):  # the side line, on every page the text touches
@@ -322,5 +325,9 @@ def _draw(name, date, elapsed, report, pages, total):
         text(reason, 10.5, 5, color=GREY, x=MARGIN + INDENT)
         rule(MARGIN + INDENT, y + h - 1.6)
         pdf.set_y(y + h)
+
+    for line in report.end_notes:
+        pdf.ln(3)
+        note("warning", line)
 
     return bytes(pdf.output()), landed, pdf.pages_count
