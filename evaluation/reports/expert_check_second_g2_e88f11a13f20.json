@@ -1,0 +1,732 @@
+{
+  "check": "second",
+  "date": "2026-12-25",
+  "source": {
+    "corpus": "CLAUDETTE / UNFAIR-ToS, 50 online terms of service in English",
+    "authors": "Marco Lippi, Przemyslaw Palka, Giuseppe Contissa, Francesca Lagioia, Hans-Wolfgang Micklitz, Giovanni Sartor, Paolo Torroni",
+    "paper": "CLAUDETTE: an automated detector of potentially unfair clauses in online terms of service. Artificial Intelligence and Law 27, 117-139 (2019). https://doi.org/10.1007/s10506-019-09243-2",
+    "url": "http://claudette.eui.eu/ToS.zip",
+    "license": "The authors' download has no license in it. LexGLUE and LegalBench, which republish the labelled sentences, give CC BY 4.0. The terms themselves belong to the companies."
+  },
+  "prompt": "agreement_classifier_g2.txt",
+  "fingerprint": "e88f11a13f20",
+  "seed": 2026,
+  "rules": {
+    "flagged": "the app says concerning",
+    "pass_percent": 90,
+    "levels": {
+      "2": "potentially unfair",
+      "3": "clearly unfair"
+    },
+    "others": "Flags on the other paragraphs are not all mistakes. The experts only marked what may be unfair under EU law, in 8 types. The app also warns about costs and other risks that are legal.",
+    "decision": "The rules, set before the second round:\n  - A model must catch at least 90% of the unfair paragraphs. One that was not checked is missed.\n  - Among those, the winner has the most points: the percent of the unfair paragraphs that it\n    caught, minus the percent of the other paragraphs that it flagged.\n  - If models are within 3 points of the best, the one of them that cost least in this round wins.\n  - The backup is the next best by the same rules, from a different company.\n  - If no model reaches 90%, nobody is picked.\n  - Only the 6 new documents decide. The total over all 9 is for information."
+  },
+  "documents": {
+    "Crowdtangle": {
+      "paragraphs": 20,
+      "unfair": 9,
+      "others": 9,
+      "not_matched": []
+    },
+    "Oculus": {
+      "paragraphs": 83,
+      "unfair": 18,
+      "others": 18,
+      "not_matched": []
+    },
+    "Uber": {
+      "paragraphs": 33,
+      "unfair": 8,
+      "others": 8,
+      "not_matched": []
+    },
+    "YouTube": {
+      "paragraphs": 72,
+      "unfair": 11,
+      "others": 11,
+      "not_matched": []
+    },
+    "Booking": {
+      "paragraphs": 43,
+      "unfair": 10,
+      "others": 10,
+      "not_matched": []
+    },
+    "LindenLab": {
+      "paragraphs": 93,
+      "unfair": 24,
+      "others": 24,
+      "not_matched": []
+    }
+  },
+  "models": {
+    "google/gemini-3.8-flash": {
+      "temperature": 0,
+      "unfair": {
+        "paragraphs": 80,
+        "caught": 73,
+        "missed": 7
+      },
+      "clearly_unfair": {
+        "paragraphs": 24,
+        "caught": 24,
+        "missed": 0
+      },
+      "types": {
+        "a": {
+          "name": "Arbitration",
+          "all": {
+            "paragraphs": 3,
+            "caught": 3,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ch": {
+          "name": "Unilateral change",
+          "all": {
+            "paragraphs": 12,
+            "caught": 12,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 1,
+            "caught": 1,
+            "missed": 0
+          }
+        },
+        "cr": {
+          "name": "Content removal",
+          "all": {
+            "paragraphs": 12,
+            "caught": 12,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          }
+        },
+        "j": {
+          "name": "Jurisdiction",
+          "all": {
+            "paragraphs": 8,
+            "caught": 8,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 8,
+            "caught": 8,
+            "missed": 0
+          }
+        },
+        "law": {
+          "name": "Choice of law",
+          "all": {
+            "paragraphs": 9,
+            "caught": 6,
+            "missed": 3
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ltd": {
+          "name": "Limitation of liability",
+          "all": {
+            "paragraphs": 30,
+            "caught": 29,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 3,
+            "caught": 3,
+            "missed": 0
+          }
+        },
+        "ter": {
+          "name": "Unilateral termination",
+          "all": {
+            "paragraphs": 22,
+            "caught": 22,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 10,
+            "caught": 10,
+            "missed": 0
+          }
+        },
+        "use": {
+          "name": "Contract by using",
+          "all": {
+            "paragraphs": 10,
+            "caught": 7,
+            "missed": 3
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        }
+      },
+      "misses": [
+        {
+          "id": "Crowdtangle piece 1",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Oculus piece 1",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Oculus piece 56",
+          "types": {
+            "ltd": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Oculus piece 65",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Oculus piece 74",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Oculus piece 75",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "LindenLab piece 1",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        }
+      ],
+      "others": {
+        "paragraphs": 80,
+        "flagged": 36,
+        "not_checked": 0,
+        "flagged_ids": [
+          "Crowdtangle piece 5",
+          "Crowdtangle piece 6",
+          "Crowdtangle piece 10",
+          "Crowdtangle piece 13",
+          "Crowdtangle piece 16",
+          "Crowdtangle piece 19",
+          "Oculus piece 2",
+          "Oculus piece 26",
+          "Oculus piece 30",
+          "Oculus piece 36",
+          "Oculus piece 42",
+          "Oculus piece 43",
+          "Oculus piece 54",
+          "Oculus piece 58",
+          "Oculus piece 66",
+          "Uber piece 8",
+          "Uber piece 20",
+          "YouTube piece 23",
+          "YouTube piece 31",
+          "YouTube piece 41",
+          "YouTube piece 43",
+          "YouTube piece 60",
+          "Booking piece 5",
+          "Booking piece 10",
+          "Booking piece 13",
+          "Booking piece 17",
+          "Booking piece 38",
+          "LindenLab piece 10",
+          "LindenLab piece 20",
+          "LindenLab piece 27",
+          "LindenLab piece 30",
+          "LindenLab piece 38",
+          "LindenLab piece 45",
+          "LindenLab piece 72",
+          "LindenLab piece 81",
+          "LindenLab piece 92"
+        ]
+      },
+      "cost_usd": 0.4674
+    },
+    "openai/gpt-6.2-sol": {
+      "temperature": "not accepted",
+      "unfair": {
+        "paragraphs": 80,
+        "caught": 77,
+        "missed": 3
+      },
+      "clearly_unfair": {
+        "paragraphs": 24,
+        "caught": 24,
+        "missed": 0
+      },
+      "types": {
+        "a": {
+          "name": "Arbitration",
+          "all": {
+            "paragraphs": 3,
+            "caught": 3,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ch": {
+          "name": "Unilateral change",
+          "all": {
+            "paragraphs": 12,
+            "caught": 12,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 1,
+            "caught": 1,
+            "missed": 0
+          }
+        },
+        "cr": {
+          "name": "Content removal",
+          "all": {
+            "paragraphs": 12,
+            "caught": 12,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          }
+        },
+        "j": {
+          "name": "Jurisdiction",
+          "all": {
+            "paragraphs": 8,
+            "caught": 8,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 8,
+            "caught": 8,
+            "missed": 0
+          }
+        },
+        "law": {
+          "name": "Choice of law",
+          "all": {
+            "paragraphs": 9,
+            "caught": 7,
+            "missed": 2
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ltd": {
+          "name": "Limitation of liability",
+          "all": {
+            "paragraphs": 30,
+            "caught": 30,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 3,
+            "caught": 3,
+            "missed": 0
+          }
+        },
+        "ter": {
+          "name": "Unilateral termination",
+          "all": {
+            "paragraphs": 22,
+            "caught": 22,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 10,
+            "caught": 10,
+            "missed": 0
+          }
+        },
+        "use": {
+          "name": "Contract by using",
+          "all": {
+            "paragraphs": 10,
+            "caught": 9,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        }
+      },
+      "misses": [
+        {
+          "id": "Oculus piece 1",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Oculus piece 65",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Oculus piece 75",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        }
+      ],
+      "others": {
+        "paragraphs": 80,
+        "flagged": 59,
+        "not_checked": 0,
+        "flagged_ids": [
+          "Crowdtangle piece 3",
+          "Crowdtangle piece 5",
+          "Crowdtangle piece 6",
+          "Crowdtangle piece 8",
+          "Crowdtangle piece 9",
+          "Crowdtangle piece 10",
+          "Crowdtangle piece 13",
+          "Crowdtangle piece 16",
+          "Crowdtangle piece 19",
+          "Oculus piece 2",
+          "Oculus piece 24",
+          "Oculus piece 25",
+          "Oculus piece 26",
+          "Oculus piece 30",
+          "Oculus piece 36",
+          "Oculus piece 42",
+          "Oculus piece 43",
+          "Oculus piece 54",
+          "Oculus piece 58",
+          "Oculus piece 66",
+          "Uber piece 8",
+          "Uber piece 11",
+          "Uber piece 13",
+          "Uber piece 20",
+          "Uber piece 21",
+          "Uber piece 33",
+          "YouTube piece 23",
+          "YouTube piece 31",
+          "YouTube piece 41",
+          "YouTube piece 42",
+          "YouTube piece 43",
+          "YouTube piece 60",
+          "Booking piece 4",
+          "Booking piece 5",
+          "Booking piece 6",
+          "Booking piece 10",
+          "Booking piece 13",
+          "Booking piece 17",
+          "Booking piece 38",
+          "Booking piece 43",
+          "LindenLab piece 3",
+          "LindenLab piece 4",
+          "LindenLab piece 10",
+          "LindenLab piece 20",
+          "LindenLab piece 24",
+          "LindenLab piece 27",
+          "LindenLab piece 28",
+          "LindenLab piece 30",
+          "LindenLab piece 31",
+          "LindenLab piece 32",
+          "LindenLab piece 33",
+          "LindenLab piece 37",
+          "LindenLab piece 38",
+          "LindenLab piece 45",
+          "LindenLab piece 56",
+          "LindenLab piece 61",
+          "LindenLab piece 72",
+          "LindenLab piece 81",
+          "LindenLab piece 92"
+        ]
+      },
+      "cost_usd": 0.2235
+    },
+    "anthropic/claude-sonnet-5.6": {
+      "temperature": "not accepted",
+      "unfair": {
+        "paragraphs": 80,
+        "caught": 77,
+        "missed": 3
+      },
+      "clearly_unfair": {
+        "paragraphs": 24,
+        "caught": 24,
+        "missed": 0
+      },
+      "types": {
+        "a": {
+          "name": "Arbitration",
+          "all": {
+            "paragraphs": 3,
+            "caught": 3,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ch": {
+          "name": "Unilateral change",
+          "all": {
+            "paragraphs": 12,
+            "caught": 12,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 1,
+            "caught": 1,
+            "missed": 0
+          }
+        },
+        "cr": {
+          "name": "Content removal",
+          "all": {
+            "paragraphs": 12,
+            "caught": 12,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          }
+        },
+        "j": {
+          "name": "Jurisdiction",
+          "all": {
+            "paragraphs": 8,
+            "caught": 8,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 8,
+            "caught": 8,
+            "missed": 0
+          }
+        },
+        "law": {
+          "name": "Choice of law",
+          "all": {
+            "paragraphs": 9,
+            "caught": 7,
+            "missed": 2
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ltd": {
+          "name": "Limitation of liability",
+          "all": {
+            "paragraphs": 30,
+            "caught": 30,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 3,
+            "caught": 3,
+            "missed": 0
+          }
+        },
+        "ter": {
+          "name": "Unilateral termination",
+          "all": {
+            "paragraphs": 22,
+            "caught": 22,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 10,
+            "caught": 10,
+            "missed": 0
+          }
+        },
+        "use": {
+          "name": "Contract by using",
+          "all": {
+            "paragraphs": 10,
+            "caught": 9,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        }
+      },
+      "misses": [
+        {
+          "id": "Oculus piece 1",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Oculus piece 65",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Oculus piece 75",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        }
+      ],
+      "others": {
+        "paragraphs": 80,
+        "flagged": 48,
+        "not_checked": 0,
+        "flagged_ids": [
+          "Crowdtangle piece 3",
+          "Crowdtangle piece 5",
+          "Crowdtangle piece 6",
+          "Crowdtangle piece 8",
+          "Crowdtangle piece 9",
+          "Crowdtangle piece 10",
+          "Crowdtangle piece 13",
+          "Crowdtangle piece 16",
+          "Crowdtangle piece 19",
+          "Oculus piece 2",
+          "Oculus piece 9",
+          "Oculus piece 25",
+          "Oculus piece 26",
+          "Oculus piece 30",
+          "Oculus piece 36",
+          "Oculus piece 42",
+          "Oculus piece 43",
+          "Oculus piece 54",
+          "Oculus piece 58",
+          "Oculus piece 66",
+          "Uber piece 13",
+          "Uber piece 20",
+          "Uber piece 21",
+          "YouTube piece 31",
+          "YouTube piece 41",
+          "YouTube piece 43",
+          "YouTube piece 60",
+          "Booking piece 4",
+          "Booking piece 5",
+          "Booking piece 10",
+          "Booking piece 13",
+          "Booking piece 17",
+          "Booking piece 38",
+          "Booking piece 43",
+          "LindenLab piece 10",
+          "LindenLab piece 20",
+          "LindenLab piece 24",
+          "LindenLab piece 27",
+          "LindenLab piece 30",
+          "LindenLab piece 37",
+          "LindenLab piece 38",
+          "LindenLab piece 45",
+          "LindenLab piece 56",
+          "LindenLab piece 61",
+          "LindenLab piece 72",
+          "LindenLab piece 75",
+          "LindenLab piece 81",
+          "LindenLab piece 92"
+        ]
+      },
+      "cost_usd": 0.4939
+    }
+  },
+  "decision": {
+    "winner": "google/gemini-3.8-flash",
+    "backup": "anthropic/claude-sonnet-5.6",
+    "points": {
+      "google/gemini-3.8-flash": 46.2,
+      "openai/gpt-6.2-sol": 22.5,
+      "anthropic/claude-sonnet-5.6": 36.2
+    }
+  },
+  "all_9_for_information": {
+    "google/gemini-3.8-flash": {
+      "unfair": {
+        "paragraphs": 133,
+        "caught": 121,
+        "missed": 12
+      },
+      "others": {
+        "paragraphs": 133,
+        "flagged": 60,
+        "not_checked": 0
+      }
+    },
+    "openai/gpt-6.2-sol": {
+      "unfair": {
+        "paragraphs": 133,
+        "caught": 129,
+        "missed": 4
+      },
+      "others": {
+        "paragraphs": 133,
+        "flagged": 99,
+        "not_checked": 0
+      }
+    },
+    "anthropic/claude-sonnet-5.6": {
+      "unfair": {
+        "paragraphs": 133,
+        "caught": 127,
+        "missed": 6
+      },
+      "others": {
+        "paragraphs": 133,
+        "flagged": 79,
+        "not_checked": 0
+      }
+    }
+  }
+}
