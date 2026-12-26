@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #dde4ee; color: #16202e; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 24px; line-height: 1.25; margin: 0 0 12px; }
+h2 { font-size: 20px; line-height: 1.3; margin: 22px 0 10px; }
+p { margin: 0 0 12px; }
+.card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(15, 34, 64, .12); }
+.top { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 16px; color: #37445a; }
+.bar { height: 6px; border-radius: 3px; background: #c3cedd; margin-bottom: 16px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #c9500f; }
+.small { font-size: 15px; color: #4d5a6e; }
+.words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.lead { border-left: 4px solid #aab3c0; padding-left: 12px; color: #37445a; }
+.text { font-family: Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.6; margin: 0; }
+.reason { background: #fff3d6; border-radius: 8px; padding: 12px 14px; margin: 0; }
+.answers { display: grid; gap: 10px; }
+button { font: inherit; font-weight: 600; min-height: 50px; padding: 10px 16px; border-radius: 8px; border: 1px solid #7b8798; background: #fff; color: #16202e; cursor: pointer; }
+button:hover { background: #eef2f8; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #1c4a86; outline-offset: 2px; }
+button:disabled { opacity: .45; cursor: default; }
+.answers button { text-align: left; }
+.answers small { display: block; font-weight: 400; font-size: 15px; color: #4d5a6e; }
+.answers button.chosen { background: #0f2240; color: #fff; border-color: #0f2240; }
+.answers button.chosen small { color: #c3d1e6; }
+.main { background: #c9500f; border-color: #c9500f; color: #fff; }
+.main:hover { background: #ad430b; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.row .right { margin-left: auto; }
+label { display: block; font-weight: 600; margin: 16px 0 6px; }
+input, textarea { font: inherit; width: 100%; padding: 10px 12px; border: 1px solid #7b8798; border-radius: 8px; color: inherit; background: #fff; }
+textarea { min-height: 56px; resize: vertical; }
+.warn { background: #fde4e0; border: 1px solid #e6a79c; color: #5c1409; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+[hidden] { display: none !important; }
+@media (max-width: 480px) { main { padding: 12px 10px 40px; } .card { padding: 16px 14px; } }
+</style>
+</head>
+<body>
+<main>
+<noscript><p class="warn">This page needs JavaScript. Open the file in a browser, like Chrome, Safari or Firefox, and not in a preview.</p></noscript>
+<p class="warn" id="cannot-keep" hidden>This browser cannot keep your answers. Do not close or reload this page before you download them.</p>
+
+<section class="card" id="start" hidden>
+<h1></h1>
+<div id="intro"></div>
+<form id="begin">
+<label for="name">Your first name</label>
+<input id="name" autocomplete="given-name" maxlength="40" required>
+<p class="small" id="so-far" role="status" style="margin-top: 10px"></p>
+<div class="row"><button class="main" type="submit">Start</button></div>
+</form>
+</section>
+
+<section id="work" hidden>
+<div class="top"><span id="where"></span><span id="who"></span></div>
+<div class="bar" aria-hidden="true"><i></i></div>
+<div class="card">
+<div id="paragraph" tabindex="-1" style="outline: none">
+<p class="small" id="from"></p>
+<div id="heading"><p class="small" style="margin: 0">The section is called</p><p class="words"><b></b></p></div>
+<div id="lead"><p class="small" style="margin: 0">This comes before it</p><p class="words lead"></p></div>
+<div><p class="small" id="text-name" style="margin: 0">The paragraph</p><p class="words text"></p></div>
+<div id="reason"><p class="small" style="margin: 16px 0 4px">The explanation</p><p class="words reason"></p></div>
+</div>
+<h2 id="question"></h2>
+<div class="answers" role="group" aria-labelledby="question"></div>
+<label for="note">A note, if you want</label>
+<textarea id="note" maxlength="1000"></textarea>
+<div class="row"><button type="button" id="back">Back</button><button type="button" id="next" class="right">Next</button></div>
+</div>
+<div class="row"><button type="button" class="download">Download my answers</button></div>
+</section>
+
+<section class="card" id="end" hidden>
+<h1 tabindex="-1" style="outline: none">That was the last one. Thank you!</h1>
+<p id="done"></p>
+<p>Now download your answers, and send the file to the person who gave you this page.</p>
+<div class="row"><button type="button" class="main download">Download my answers</button><button type="button" id="end-back" class="right">Back</button></div>
+</section>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+"use strict";
+const page = JSON.parse(document.getElementById("data").textContent);
+const $ = (what) => document.querySelector(what);
+const place = "clauseguard " + page.page + " ";
+let person = "", at = 0, saved = {}, keeps = true;
+
+function store(key, value) {
+  try { localStorage.setItem(place + key, value); }
+  catch (e) { keeps = false; $("#cannot-keep").hidden = false; }
+}
+function stored(key) {
+  try { return localStorage.getItem(place + key); } catch (e) { return null; }
+}
+try {
+  localStorage.setItem(place + "test", "1");
+  if (localStorage.getItem(place + "test") !== "1") throw new Error();
+  localStorage.removeItem(place + "test");
+} catch (e) { keeps = false; $("#cannot-keep").hidden = false; }
+
+const nameKey = (name) => "answers " + name.trim().toLowerCase();
+function answersOf(name) {
+  try { return JSON.parse(stored(nameKey(name))) || {}; } catch (e) { return {}; }
+}
+const keep = () => store(nameKey(person), JSON.stringify(saved));
+const answered = (some) => page.items.filter((i) => some[i.id] && some[i.id].answer).length;
+
+function show(which) {
+  for (const id of ["start", "work", "end"]) $("#" + id).hidden = id !== which;
+  window.scrollTo(0, 0);
+}
+function fill(what, text) {
+  const box = $("#" + what);
+  box.hidden = !text;
+  box.querySelector(what === "heading" ? "b" : ".words").textContent = text || "";
+}
+function draw() {
+  if (at >= page.items.length) {
+    $("#done").textContent = "You answered " + answered(saved) + " of " + page.items.length + ".";
+    show("end");
+    $("#end h1").focus({ preventScroll: true });
+    return;
+  }
+  const item = page.items[at], mine = saved[item.id] || {};
+  $("#where").textContent = (at + 1) + " of " + page.items.length;
+  $("#who").textContent = person;
+  $(".bar i").style.width = (100 * answered(saved) / page.items.length) + "%";
+  $("#from").textContent = page.from;
+  fill("heading", item.heading);
+  fill("lead", item.lead);
+  fill("reason", item.reason);
+  $("#paragraph .text").textContent = item.text;
+  $("#question").textContent = page.question;
+  for (const button of document.querySelectorAll(".answers button")) {
+    const on = button.dataset.value === mine.answer;
+    button.classList.toggle("chosen", on);
+    button.setAttribute("aria-pressed", on);
+  }
+  $("#note").value = mine.note || "";
+  $("#back").disabled = at === 0;
+  $("#next").disabled = !mine.answer;
+  show("work");
+  $("#paragraph").focus({ preventScroll: true });
+}
+function change(what) {
+  const id = page.items[at].id;
+  saved[id] = Object.assign({}, saved[id], what);
+  keep();
+}
+function answer(value) { change({ answer: value }); at += 1; draw(); }
+
+page.answers.forEach((a, n) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.value = a.value;
+  button.textContent = (n + 1) + ". " + a.text;
+  if (a.more) {
+    const more = document.createElement("small");
+    more.textContent = a.more;
+    button.append(more);
+  }
+  button.addEventListener("click", () => answer(a.value));
+  $(".answers").append(button);
+});
+$("#start h1").textContent = page.title;
+for (const line of page.intro) {
+  const p = document.createElement("p");
+  p.textContent = line;
+  $("#intro").append(p);
+}
+function soFar() {
+  const count = $("#name").value.trim() ? answered(answersOf($("#name").value)) : 0;
+  $("#so-far").textContent = count ? "You answered " + count + " of " + page.items.length + ". You go on where you stopped." : "";
+  $("#begin button").textContent = count ? "Go on" : "Start";
+}
+$("#name").addEventListener("input", soFar);
+$("#begin").addEventListener("submit", (event) => {
+  event.preventDefault();
+  person = $("#name").value.trim();
+  if (!person) return;
+  store("name", person);
+  saved = answersOf(person);
+  const open = page.items.findIndex((i) => !(saved[i.id] && saved[i.id].answer));
+  at = open < 0 ? page.items.length : open;
+  draw();
+});
+$("#note").addEventListener("input", () => change({ note: $("#note").value }));
+$("#back").addEventListener("click", () => { if (at > 0) { at -= 1; draw(); } });
+$("#end-back").addEventListener("click", () => { at -= 1; draw(); });
+$("#next").addEventListener("click", () => { at += 1; draw(); });
+document.addEventListener("keydown", (event) => {
+  if ($("#work").hidden || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.matches("input, textarea")) return;
+  const chosen = page.answers[Number(event.key) - 1];
+  if (chosen) { event.preventDefault(); answer(chosen.value); }
+});
+const cell = (text) => '"' + String(text || "").replace(/"/g, '""') + '"';
+function download() {
+  const rows = page.items.filter((i) => saved[i.id] && (saved[i.id].answer || saved[i.id].note))
+    .map((i) => [page.page, i.id, saved[i.id].answer, saved[i.id].note].map(cell).join(","));
+  const url = URL.createObjectURL(new Blob(["\ufeffpage,id,answer,note\r\n" + rows.join("\r\n") + "\r\n"], { type: "text/csv" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = page.file + "_" + (person.replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "") || "me") + ".csv";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+for (const button of document.querySelectorAll(".download")) button.addEventListener("click", download);
+$("#name").value = stored("name") || "";
+soFar();
+show("start");
+</script>
+</body>
+</html>

@@ -670,3 +670,145 @@ def test_a_very_long_document_is_fast():
     assert time.monotonic() - start < 5
     assert len({p.number for p in found}) == len(found)
     assert re.match(r"\d+\.\d", found[-1].number)
+
+
+# --- more than one agreement in a file, each numbered from 1 ---
+# The shape is the one of a real document that was cut badly. The words are made up.
+
+CARE = "Be Kind and Treat Others With Care"
+REGIONS = {  # {section: its smaller sections}
+    "North": {1: 2, 2: 2, 3: 0, 4: 3, 5: 2, 6: 2, 7: 0, 8: 0, 9: 0, 10: 0, 11: 3, 12: 6, 13: 0, 14: 0, 15: 2, 16: 12, 17: 0},
+    "South": {1: 3, 2: 0, 3: 0, 4: 2, 5: 7, 6: 2, 7: 0, 8: 0, 9: 0, 10: 0, 11: 2, 12: 2, 13: 4, 14: 0, 15: 2, 16: 0, 17: 0, 18: 2, 19: 0},
+    "West": {1: 2, 2: 0, 3: 2, 4: 0, 5: 0, 6: 2, 7: 0, 8: 0, 9: 0, 10: 0, 11: 2, 12: 0, 13: 0, 14: 3},
+}
+CHAPTERS_OF = {1: "Rider Terms", 4: "Owner Terms", 8: "General Terms"}
+WORDS = ["Finding", "Ending", "Paying", "Sharing", "Listing", "Changing", "Reporting", "Reviewing", "Storing", "Helping"]
+
+
+def section_title(region, n):
+    return f"{WORDS[n % 10]} Bikes and other {region} Things" if n == 12 else f"{WORDS[n % 10]} Bikes {n} on Zipp"
+
+
+def three_agreements(stop=".", gap="\n\n", regions=REGIONS):
+    """(text, {words of a sentence: (number, section title or heading)})"""
+    out, expected = ["Help\n\nHome\n\nAll topics"], {}
+    for region, sections in regions.items():
+        out += [f"Terms of Service for {region} Users", f"These {region} terms are a contract. {SENTENCE}",
+                f"Table of Contents for {region} Users"]
+        for n in sections:
+            out += [CHAPTERS_OF.get(n)] * (n in CHAPTERS_OF) + [f"{n}. {section_title(region, n)}{stop}"]
+        out.append("Schedule 1 - Companies")
+        for n, smaller in sections.items():
+            out += [CHAPTERS_OF.get(n)] * (n in CHAPTERS_OF) + [f"{n}. {section_title(region, n)}{stop}"]
+            for m in range(1, smaller + 1):
+                words = f"{region} rule {n} dot {m}"
+                out += [f"{n}.{m} Part {WORDS[m % 10]}{stop}", f"This is {words}. {SENTENCE}"]
+                expected[words + "."] = (f"{n}.{m}", f"Part {WORDS[m % 10]}")
+                if (n, m) == (11, 1):
+                    out += [CARE, f"Do not lie in {region}. {SENTENCE}", f"Do not shout in {region}. {SENTENCE}"]
+                    expected[f"lie in {region}."] = expected[f"shout in {region}."] = ("11.1", CARE)
+            if not smaller:
+                words = f"{region} rule {n} alone"
+                out.append(f"This is {words}. {SENTENCE}")
+                # "Paying Bikes and other Things." can be a sentence, so there the chapter is the heading
+                expected[words + "."] = (str(n), "General Terms" if n == 12 and stop else section_title(region, n))
+        out += ["Schedule 1 - Companies", f"The company in {region} is Zipp. {SENTENCE}",
+                "25 North Example Quay, Dublin 1, D01 H104, Ireland"]
+        expected[f"company in {region} is"] = ("", "Schedule 1 - Companies")
+    return gap.join(out), expected
+
+
+def found(text, words):
+    """(number, heading) of the piece with these words"""
+    piece = find(text, words)
+    return piece.number, piece.heading
+
+
+@pytest.mark.parametrize("stop", [".", ""])
+@pytest.mark.parametrize("gap", ["\n", "\n\n"])
+def test_three_agreements_in_one_file(stop, gap):
+    text, expected = three_agreements(stop, gap)
+    assert {words: found(text, words) for words in expected} == expected
+
+
+def test_after_12_6_comes_13_and_its_heading_ends():
+    text, _ = three_agreements()
+    assert numbers(text)[numbers(text).index("12.6") + 1] == "13"
+    assert found(text, "North rule 13 alone.") == ("13", "Sharing Bikes 13 on Zipp")
+    assert found(text, "North rule 16 dot 12.")[0] == "16.12"
+    assert not any(p.heading == CARE for p in pieces(text) if p.number != "11.1")
+
+
+def test_one_agreement_alone_is_read_in_the_same_way():
+    for region in REGIONS:
+        text, expected = three_agreements(regions={region: REGIONS[region]})
+        # in the last section nobody can know where the agreement ends, so a schedule can keep its number
+        assert {w: found(text, w) for w in expected if "company" not in w} == {
+            w: e for w, e in expected.items() if "company" not in w}
+
+
+def test_the_lists_of_contents_are_left_out_and_nothing_else():
+    text, _ = three_agreements()
+    pieces(text)  # nothing is lost
+    left_out = read_agreement(text).left_out
+    assert [words.split("\n")[0] for _, words in left_out] == [f"Table of Contents for {r} Users" for r in REGIONS]
+    assert not any(SENTENCE.strip() in words or "rule" in words for _, words in left_out)
+
+
+@pytest.mark.parametrize("stop", [".", ""])
+def test_the_start_of_a_section_is_not_a_list_of_contents(stop):
+    """The same three titles start the section in every agreement of the file."""
+    part = f"Owner Terms\n4. Renting Bikes{stop}\n4.1 Owners{stop}\n"
+    text = "\n".join(f"Terms for {r} Users\nRider Terms\n1. Finding Bikes{stop}\nRiders in {r} pay. {SENTENCE}\n"
+                     f"2. Ending Rides{stop}\n{SENTENCE}\n3. Paying Zipp{stop}\n{SENTENCE}\n{part}Owners in {r} pay. {SENTENCE}\n"
+                     f"5. Closing Accounts{stop}\n{SENTENCE}" for r in ("North", "South", "West"))
+    assert not read_agreement(text).left_out
+    for region in ("North", "South", "West"):
+        assert found(text, f"Riders in {region}")[0] == "1"
+        assert found(text, f"Owners in {region}")[0] == "4.1"
+
+
+def test_rules_that_look_like_titles_are_not_left_out():
+    rules = "1. No Refunds.\n2. No Pets.\n3. No Smoking."
+    text = "\n\n".join(f"Rules for {r} Users\n{rules}" for r in ("North", "South", "West")) + "\n\nThe End\n" + SENTENCE
+    assert not read_agreement(text).left_out
+    assert "".join(p.text for p in pieces(text)).count("No Pets.") == 3
+
+
+def test_the_second_agreement_can_be_longer_than_the_first():
+    def one(region, count):
+        return f"Terms for {region} Users\n{SENTENCE}\n" + "\n".join(
+            f"{n}. Part {n} Rules\n{n}.1 Scope\n{region} rule {n} is here. {SENTENCE}" for n in range(1, count + 1))
+    text = one("North", 4) + "\n" + one("South", 9) + "\n" + one("West", 6)
+    for region, count in (("North", 4), ("South", 9), ("West", 6)):
+        assert [found(text, f"{region} rule {n} is")[0] for n in range(1, count + 1)] == [f"{n}.1" for n in range(1, count + 1)]
+
+
+def test_a_second_agreement_without_a_title():
+    one = "\n".join(f"{n}. Part {n} Rules\n{n}.1 Scope\nXX rule {n} is here. {SENTENCE}" for n in range(1, 6))
+    text = "\n".join(one.replace("XX", r) for r in ("North", "South"))
+    assert [found(text, f"South rule {n} is")[0] for n in range(1, 6)] == [f"{n}.1" for n in range(1, 6)]
+
+
+@pytest.mark.parametrize("item", ["do thing number {};", "Do Thing Number {}"])
+def test_a_list_in_a_section_is_not_a_new_agreement(item):
+    """Also when it counts further than the sections did, and there is a heading above it."""
+    items = "\n".join(f"{n}. {item.format(n)}" for n in range(1, 6))
+    text = join("1. Scope\n1.1 One\n" + SENTENCE, "2. Duties\n2.1 Two\n" + SENTENCE,
+                f"3. Rules\n3.1 Three\n{SENTENCE}\n{CARE}\nYou promise:\n{items}\n3.2 Later\nThis comes later. {SENTENCE}",
+                "4. Law\nThe law is here. " + SENTENCE)
+    assert found(text, "This comes later.")[0] == "3.2"
+    assert found(text, "The law is here.")[0] == "4"
+
+
+def test_a_house_number_is_not_a_section():
+    text = join("1. ONE\n" + SENTENCE, "2. TWO\n" + SENTENCE, "3. THREE\n" + SENTENCE + "\n\n5 North Example Quay, Dublin 1, D01 H104")
+    assert numbers(text)[:3] == ["1", "2", "3"] and "5" not in numbers(text)
+    bare = join(*[f"{n} Part {n}, Rules and Fees\n{SENTENCE}" for n in range(1, 5)])  # here all of them are written like that
+    assert numbers(bare) == ["1", "2", "3", "4"]
+
+
+def test_sections_under_a_chapter_have_its_name_until_the_next_chapter():
+    text = join("RIDERS\n1. You pay for every ride that you take with us. " + SENTENCE, "2. You park with care. " + SENTENCE,
+                "OWNERS\n3. You repair your bikes when they are broken. " + SENTENCE, "4. You answer to every rider. " + SENTENCE)
+    assert [(p.number, p.heading) for p in pieces(text)] == [("1", "RIDERS"), ("2", "RIDERS"), ("3", "OWNERS"), ("4", "OWNERS")]

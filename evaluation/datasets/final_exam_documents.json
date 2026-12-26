@@ -1,0 +1,51 @@
+{
+  "about": "The documents of the CLAUDETTE corpus that were not used in practice or in the first exam. Only names. Nobody reads one of the 10 before the last exam, and evaluation/exam_lock.py stops the code from doing it.",
+  "seed": 2027,
+  "new_documents": 33,
+  "final_exam": [
+    "9gag",
+    "Amazon",
+    "Deliveroo",
+    "Endomondo",
+    "Instagram",
+    "Masquerade",
+    "Skyscanner",
+    "TrueCaller",
+    "Vimeo",
+    "Vivino"
+  ],
+  "examples_and_training": [
+    "Academia",
+    "Airbnb",
+    "Atlas",
+    "Betterpoints_UK",
+    "Evernote",
+    "Facebook",
+    "Fitbit",
+    "Google",
+    "LinkedIn",
+    "Moves-app",
+    "Netflix",
+    "Nintendo",
+    "Onavo",
+    "PokemonGo",
+    "Rovio",
+    "Skype",
+    "Snap",
+    "Spotify",
+    "Syncme",
+    "Tinder",
+    "TripAdvisor",
+    "Twitter",
+    "Viber",
+    "WorldOfWarcraft",
+    "Zynga",
+    "musically"
+  ],
+  "not_new": [
+    "Airbnb",
+    "Facebook",
+    "Spotify"
+  ],
+  "not_new_because": "The prompts were made with clauses from Facebook and Spotify. Reports about the terms of Airbnb were read and learned from."
+}

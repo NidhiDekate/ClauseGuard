@@ -46,6 +46,7 @@ from typing import NamedTuple
 import httpx
 
 import compare_raters as cr
+import exam_lock
 import final_test as ft
 from agreement_splitter import read_agreement
 from document_types import TERMS
@@ -130,6 +131,14 @@ class Document(NamedTuple):
         return [p for p in self.pieces if p.id in self.unfair or p.id in self.others]
 
 
+class _Corpus(zipfile.ZipFile):
+    """The zip, without the documents that are locked for the last exam."""
+
+    def open(self, name, *args, **kwargs):  # read() comes through here too
+        exam_lock.stop_if_locked(getattr(name, "filename", name))
+        return super().open(name, *args, **kwargs)
+
+
 def corpus():
     """The zip of the authors. It is downloaded once, and never unpacked."""
     path = LOCAL / "ToS.zip"
@@ -147,7 +156,7 @@ def corpus():
     if not path.exists():
         LOCAL.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
-    return zipfile.ZipFile(io.BytesIO(content))
+    return _Corpus(io.BytesIO(content))
 
 
 def read_tags(raw):
@@ -252,11 +261,16 @@ def choose_second(names):
     return random.Random(SECOND_SEED).sample(sorted(set(names) - used), SECOND)
 
 
-def documents_for(kind):
+def document_names():
     with corpus() as files:
         names = re.findall(r"^ToS/OriginalTaggedDocuments/(.+)\.xml$", "\n".join(files.namelist()), re.M)
     if len(names) != DOCUMENTS:
         raise Problem(f"There are {len(names)} documents in the corpus, not {DOCUMENTS}.")
+    return names
+
+
+def documents_for(kind):
+    names = document_names()
     chosen = {"practice": choose(names)[0], "second": choose_second(names), "exam": choose(names)[1]}
     return [read_document(name) for name in chosen[kind]]
 
