@@ -20,7 +20,7 @@ import report_pdf
 from agreement_splitter import split_agreement
 from document_types import TERMS
 from raters import Rating
-from report_words import NOT_TESTED, build_agreement_report
+from report_words import TESTED_ON_TERMS, build_agreement_report
 
 FOOTER = r"ClauseGuard report\. Not legal advice\. ?Page \d+ of \d+"
 
@@ -38,9 +38,10 @@ def long_report(model, first=18, concerning=55, parts=15):  # noqa: F811
 
 def test_90_paragraphs_with_55_concerning(model):  # noqa: F811
     report = long_report(model)
-    assert report.headline == ("We read all 90 paragraphs. 55 are concerning: 12 to read first, and 43 also worth knowing.")
+    assert report.headline == "12 paragraphs to read first. All 90 were checked."
+    assert report.counts == [("first", 12), ("also", 43), ("neutral", 35), ("favorable", 0)]
     pages = pages_of(report)
-    assert len(pages) <= 9
+    assert len(pages) <= 10  # 9 before the big number was on page 1
     everything = " ".join(pages)
     [(_, first)] = report.worst_first
     for r in report.ratings:
@@ -52,16 +53,19 @@ def test_90_paragraphs_with_55_concerning(model):  # noqa: F811
 
 @pytest.mark.parametrize("parts", [15, 25, 40])
 @pytest.mark.parametrize("words", [8, 30], ids=["short reasons", "the longest reasons"])
-def test_page_1_has_every_reason_to_read_first(model, parts, words):  # noqa: F811
-    """Whole sentences, also with 12 of them and 30 words in each."""
+def test_the_list_starts_on_page_1_with_whole_sentences(model, parts, words):  # noqa: F811
+    """Also with 12 of them and 30 words in each. It may go on to page 2, but not further."""
     pieces = split_agreement(long_agreement(parts))
     reason = "Because of this rule number {} " + "something costly " * ((words - 8) // 2) + "always happens."
     ratings = [Rating(p.id, p.text, "concerning", "right", ("other",), reason.format(n), first=True)
                for n, p in enumerate(pieces, 1)]
-    page = pages_of(build_agreement_report(ratings, pieces, TERMS))[0]
-    page, position = page[page.index("Read these first"):], 0
-    for n in range(1, 13):
-        position = page.index(f"{n}. {reason.format(n)} Page ", position) + 1
+    pages = pages_of(build_agreement_report(ratings, pieces, TERMS))
+    page = pages[0][pages[0].index("Read these first"):]
+    assert f"1. {reason.format(1)} Page " in page
+    found = [next(i for i in (0, 1) if f"{n}. {reason.format(n)} Page " in pages[i]) for n in range(1, 13)]
+    assert found == sorted(found)
+    if words == 8 and parts <= 25:
+        assert found == [0] * 12
 
 
 def test_the_page_numbers_on_page_1_are_right(model):  # noqa: F811
@@ -69,7 +73,7 @@ def test_the_page_numbers_on_page_1_are_right(model):  # noqa: F811
     pages = pages_of(report)
     [(_, first)] = report.worst_first
     for n, r in enumerate(first, 1):
-        [page] = re.findall(re.escape(f"{n}. {squash(r.reason)}") + r" Page (\d+)", pages[0])
+        [page] = re.findall(re.escape(f"{n}. {squash(r.reason)}") + r" Page (\d+)", f"{pages[0]} {pages[1]}")
         assert f"{report.numbers[r.id]} {squash(report.titles[r.id])} {squash(r.reason)}" in pages[int(page) - 1]
 
 
@@ -78,8 +82,8 @@ def test_the_page_numbers_on_page_1_are_right(model):  # noqa: F811
 def ends_well(report):
     """The page with the last warning also has something of the agreement on it."""
     pages = pages_of(report)
-    assert NOT_TESTED in pages[-1]
-    assert len(pages[-1].split(NOT_TESTED)[0]) > 8, f"alone on page {len(pages)}: {pages[-1]!r}"
+    assert TESTED_ON_TERMS in pages[-1]
+    assert len(pages[-1].split(TESTED_ON_TERMS)[0]) > 8, f"alone on page {len(pages)}: {pages[-1]!r}"
     return " ".join(pages)
 
 

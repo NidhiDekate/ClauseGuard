@@ -15,6 +15,11 @@
 # works" (that, the screen and the PDF) changed. "normal" and "no usual topic", which are
 # the calls to the main model, stayed the same in every part.
 #
+# Recorded a third time on December 26, 2026, for the new look (design F). Only "screen" and
+# "pdf" are new. "calls" and "sent" are the old ones. "findings" was added, and recorded with
+# the code of commit a27c78d, from before the new look: every rating with its reason, the
+# headings with their order, the titles, and the topics that were not found.
+#
 # Models are faked, see test_failures.py. No network, no cost.
 # Run: python -m pytest tests/test_lease_unchanged.py
 # Do not record again to make a test pass. Only when a lease is meant to change:
@@ -33,9 +38,10 @@ from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
 from pypdf import PdfReader
 
-from test_failures import ROOT, click, models, provider_of, rate_limit, rows  # noqa: F401
+from test_failures import (ROOT, clauses_of, map_of, models, page_text, provider_of, rate_limit, rows,  # noqa: F401
+                           start)
 from test_not_a_lease import PA, paste
-from test_screen import open_app, ranked
+from test_screen import choose, open_app, ranked
 from test_splitter import BOSTON, FTC
 
 BEFORE = Path(__file__).with_name("lease_before.json")
@@ -58,8 +64,15 @@ def same_every_time(text):
     return re.sub(r"[A-Z][a-z]+ \d+, \d{4} \(UTC\)", "TODAY", text)
 
 
+def findings(report):
+    """What was found, without how it looks."""
+    return [[list(r) for r in report.ratings],
+            [[heading, [r.id for r in group]] for heading, group in report.worst_first],
+            [r.id for r in report.not_checked], [r.id for r in report.rest], report.not_found, report.titles]
+
+
 def record(lease, reply, monkeypatch):
-    """What one lease does, from the click on Analyze to the last line of the PDF."""
+    """What one lease does, from the click on Start review to the last line of the PDF."""
     calls, pdfs = [], []
 
     def invoke_on(provider_of):
@@ -79,11 +92,8 @@ def record(lease, reply, monkeypatch):
     monkeypatch.setattr(st, "download_button",
                         lambda label, data, **kwargs: pdfs.append(data) or real(label, data, **kwargs))
 
-    app = open_app() if lease == "FTC" else paste(LEASES[lease])
-    app = click(app, "Analyze")
+    app = start(choose(open_app(), "Use a sample") if lease == "FTC" else paste(LEASES[lease]))
     assert not app.exception
-    shown = [[e.type, str(getattr(e, "value", getattr(e, "label", "")))] for e in app.main]
-    report = shown[shown.index(["subheader", "2. Your report"]):]
     pdf = PdfReader(io.BytesIO(pdfs[-1]))
     # which calls still try gemini after it fails depends on timing, so that is not compared
     sent = sorted((c for c in calls if reply not in ("backup", "nothing works") or c[0] == "backup"),
@@ -91,7 +101,8 @@ def record(lease, reply, monkeypatch):
     return {
         "calls": len(sent),
         "sent": fingerprint(sent),
-        "screen": fingerprint([[kind, same_every_time(text)] for kind, text in report]),
+        "findings": fingerprint(findings(app.session_state.saved["report"])),
+        "screen": fingerprint([same_every_time(page_text(app)), map_of(app), clauses_of(app)]),
         "pdf": fingerprint([pdf.metadata.title, *(same_every_time(p.extract_text()) for p in pdf.pages)]),
     }
 

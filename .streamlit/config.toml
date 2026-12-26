@@ -9,3 +9,18 @@
 # anyway, so this only changes local dev.
 [server]
 fileWatcherType = "none"
+
+# The colours of design F. The rest of the look is in src/look.css.
+# With a theme here, a visitor whose computer is in dark mode sees the same page.
+[theme]
+base = "light"
+primaryColor = "#c9500f"
+backgroundColor = "#dde4ee"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#16202e"
+linkColor = "#1c4a86"
+borderColor = "#aab3c0"
+showWidgetBorder = true
+buttonRadius = "8px"
+baseRadius = "4px"
+font = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap, sans-serif"

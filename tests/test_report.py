@@ -130,12 +130,17 @@ def test_every_real_paragraph_has_a_title(text):
 
 # --- headline and order ---
 
+NOTHING = "Nothing concerning was found. The AI can miss things, so read the important parts yourself."
+
+
 @pytest.mark.parametrize("labels, headline", [
-    (["concerning"] * 2 + ["neutral"], "We read all 3 paragraphs. 2 are concerning."),
-    (["concerning", "favorable"], "We read all 2 paragraphs. 1 is concerning."),
-    (["neutral", None], "We read 1 of 2 paragraphs and found nothing concerning."),
-    (["concerning"], "We read 1 paragraph. 1 is concerning."),
+    (["concerning"] * 2 + ["neutral"], "2 paragraphs to read before signing. All 3 were checked."),
+    (["concerning", "favorable"], "1 paragraph to read before signing. All 2 were checked."),
+    (["neutral", None, None], f"0 paragraphs to read before signing. 1 of 3 was checked. {NOTHING}"),
+    (["neutral"] * 2, f"0 paragraphs to read before signing. All 2 were checked. {NOTHING}"),
+    (["concerning"], "1 paragraph to read before signing. It has only 1 paragraph, and that was checked."),
     ([None, None], "None of the 2 paragraphs could be checked."),
+    ([None], "The only paragraph could not be checked."),
 ])
 def test_headline(labels, headline):
     ratings = [Rating(str(n), "x", label, topics=("other",), reason="r") for n, label in enumerate(labels, 1)]

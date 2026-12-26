@@ -7,6 +7,7 @@
 # Both model clients are faked, so nothing here uses the network or costs money.
 # Run: python -m pytest tests/test_failures.py
 
+import html
 import json
 import os
 import re
@@ -133,36 +134,65 @@ def click(app, label):
     return next(b for b in app.button if b.label == label).click().run()
 
 
+def start(app):
+    return click(app, "Start review")
+
+
 def analyze():
+    """The report of the FTC lease, the first of the two samples."""
     app = AppTest.from_file(str(ROOT / "streamlit_app.py"), default_timeout=60).run()
-    return click(app, "Analyze")
+    return start(app.radio[0].set_value("Use a sample").run())
+
+
+def text_of(markup):
+    """What the visitor reads in our own html: every block and every span on its own line."""
+    markup = re.sub(r"<style>.*?</style>", "", markup, flags=re.DOTALL).replace("<br>", " ")
+    markup = re.sub(r"</?(?:div|p|span|a|details|summary)\b[^>]*>", "\n", markup)
+    markup = html.unescape(re.sub(r"<[^>]*>", "", markup))
+    return "\n".join(line.strip() for line in markup.split("\n") if line.strip())
+
+
+def page_html(app):
+    return "".join(e.value for e in app.markdown if e.allow_html)
 
 
 def page_text(app):
     """Everything the visitor can read, including crash messages."""
     parts = [e.label for e in app.expander]
-    # the map is html. its tags are not something the visitor reads
-    parts += [re.sub(r"<[^>]*>", " ", e.value) if e.allow_html else e.value for e in app.markdown]
-    for kind in ("caption", "warning", "info", "error", "code"):
-        parts += [e.value for e in app.get(kind)]
-    parts += [f"{e.message} {e.stack_trace}" for e in app.exception]
     # the app escapes markdown with backslashes, which the browser does not show
-    return re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", "\n".join(str(p) for p in parts))
+    parts += [text_of(e.value) if e.allow_html else re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", e.value) for e in app.markdown]
+    for kind in ("caption", "warning", "info", "error", "code"):
+        parts += [re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", str(e.value)) for e in app.get(kind)]
+    parts += [f"{e.message} {e.stack_trace}" for e in app.exception]
+    return "\n".join(str(p) for p in parts)
 
 
 def map_of(app):
-    """[(id, label)] of every box on the map, in the order shown."""
-    html = "".join(e.value for e in app.markdown if e.allow_html)
-    return re.findall(r'title="Paragraph (.*?): (.*?)"', html)
+    """[(number, level)] of every box on the map, in the order shown."""
+    return [(html.unescape(number), level) for number, level in
+            re.findall(r'title="Paragraph (.*?): (.*?)"', page_html(app))]
+
+
+def clauses_of(app):
+    """[(id, level, number, text)] of every paragraph in the agreement on the screen."""
+    return [(i, level, html.unescape(number), text_of(body)) for level, i, number, body in re.findall(
+        r'<div class="cg-para cg-(\w+)" id="(.*?)"><span class="cg-num">(.*?)</span><div class="cg-words">(.*?)</div>',
+        page_html(app))]
 
 
 def assert_full_report(app, lease=FTC):
-    """Every paragraph of the lease is on the map and in one of the lists."""
+    """Every paragraph of the lease is on the map and in the lease on the screen, with all its words."""
     assert not app.exception, app.exception[0].message
-    paragraphs = [p.id for p in split_lease(lease)]
-    assert [i for i, _ in map_of(app)] == paragraphs
-    listed = re.findall(r"^\*\*(\S+)\u2003", page_text(app), re.MULTILINE)
-    assert sorted(listed) == sorted("\u2013" if i == "intro" else i for i in paragraphs)
+    paragraphs = split_lease(lease)
+    numbers = ["Intro" if p.id == "intro" else p.id.removeprefix("piece ") for p in paragraphs]
+    assert [i for i, _ in map_of(app)] == numbers
+    clauses = clauses_of(app)
+    assert [(i, number) for i, _, number, _ in clauses] == [(f"p-{n}", number) for n, number in enumerate(numbers)]
+    for p, (_, _, _, text) in zip(paragraphs, clauses):
+        # the number at the start stands beside the text, and is not repeated in it
+        words = p.text.strip().removeprefix(f"{p.id}.").removeprefix(p.id)
+        shown = "".join(text.replace("Show the rest of this paragraph", "").split())
+        assert "".join(words.split()) in shown, p.id
 
 
 # --- 1. a paragraph without a rating ---
@@ -173,7 +203,7 @@ def test_a_paragraph_with_no_rating_is_still_in_the_report(models):
     assert_full_report(app)
     assert dict(map_of(app))["9"] == "Not checked"
     text = page_text(app)
-    assert "We read 14 of 15 paragraphs. 14 are concerning." in text
+    assert "14\nparagraphs to read before signing. 14 of 15 were checked." in text
     assert "Read these yourself: 9." in text
     assert "If anyone removes any property belonging to Landlord" in text
 

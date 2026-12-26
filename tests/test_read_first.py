@@ -15,7 +15,7 @@ from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
 
 from long_agreement import HARMS, long_agreement
-from test_any_agreement import check, everything
+from test_any_agreement import check
 from test_export import downloads, pdf_text, reader, squash  # noqa: F401
 from test_failures import analyze, map_of, models, page_text, provider_of, rate_limit, rows  # noqa: F401
 
@@ -207,7 +207,7 @@ def test_the_ones_that_were_not_picked_are_also_worth_knowing():
     assert [r.id for r in report.also] == [r.id for r in MANY if r.id not in first], "in the order of the document"
     assert report.same == {"piece 9": "The same point is also in: 2, 30."}
     assert report.reasons == ("Reason 9.", "Reason 4.")
-    assert report.headline == "We read all 30 paragraphs. 30 are concerning: 2 to read first, and 28 also worth knowing."
+    assert report.headline == "2 paragraphs to read first. All 30 were checked."
 
 
 def test_a_report_without_the_ai_is_the_same_as_when_it_failed():
@@ -249,12 +249,9 @@ def test_the_call_comes_once_and_last(long_run):
 
 
 def test_the_screen_starts_with_the_reasons(long_run):
-    app, screen, _, _ = long_run
-    shown = [text for _, text in everything(app)]
-    head = next(n for n, text in enumerate(shown) if text.startswith("#### We read"))
-    boxes = next(n for n, text in enumerate(shown) if "min-width" in text)
-    top = "\n".join(shown[head + 1:boxes]).replace("\\", "")
-    assert top.split("\n") == ["**Read these first**", *[f"{n}. {reason}" for n, reason in enumerate(REASONS, 1)]]
+    screen = long_run[1]
+    top = screen[screen.index("Read these first"):screen.index("Worth knowing: 17 paragraphs")]
+    assert [line for line in top.split("\n") if line.startswith("Because")] == REASONS
 
 
 def test_the_picks_are_in_full_and_the_others_are_below(long_run):
@@ -262,7 +259,7 @@ def test_the_picks_are_in_full_and_the_others_are_below(long_run):
     report = app.session_state.saved["report"]
     pdf = pdf_text(download)
     for text in (screen, pdf[pdf.index("How to read this."):]):
-        places = [text.rindex(part) for part in REASONS]
+        places = [text.index(part) for part in REASONS]
         assert places == sorted(places)
         assert "The same point is also in: 1.3, 1.4." in text and text.count("The same point is also in") == 1
         assert places[0] < text.index("The same point is also in") < places[1]
@@ -287,7 +284,7 @@ def test_what_is_not_concerning_is_a_number_and_a_title_in_the_pdf(long_run):
     rest = pdf[pdf.index("Everything else we read"):]
     for r in report.rest:
         assert f"{report.numbers[r.id]} {report.titles[r.id]}" in rest
-    assert "A plain reason." not in pdf and screen.count("A plain reason.") == 70, "the screen still has it"
+    assert "A plain reason." not in pdf and screen.count("No concern found. A plain reason.") == 70, "the screen still has it"
 
 
 def test_most_is_12():

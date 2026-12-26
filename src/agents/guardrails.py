@@ -24,7 +24,8 @@ MIN_PARTY_WORDS = 2  # for is_a_lease()
 _MOVE = r"move[-\u2010-\u2015]"  # a pasted lease can have another kind of hyphen
 LEASE_WORDS = (
     r"landlords?|lessors?",
-    r"tenants?|lessees?|renters?",
+    # not "renter's insurance": the terms of an app that sells it are not a lease
+    r"tenants?|lessees?|renters?(?!(?:['\u2019]s|s['\u2019]|['\u2019])?\s+insurance)",
     r"rents?",
     r"leases?|rental\s+agreements?|tenanc(?:y|ies)",
     r"premises|dwellings?|apartments?",
@@ -101,7 +102,7 @@ def count_type_call(used_this_visit=0):
     if used_this_visit >= MAX_TYPE_CALLS_PER_VISIT:
         raise UsageLimitError(
             f"ClauseGuard has looked for the type {MAX_TYPE_CALLS_PER_VISIT} times in this visit, and that is the most "
-            "it can do. Choose what kind of agreement it is above, then click Analyze.")
+            "it can do. Choose the agreement type above, then click Start review.")
     return used_this_visit + 1
 
 

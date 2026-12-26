@@ -15,8 +15,8 @@ import streamlit as st
 from pypdf import PdfReader
 
 from test_failures import (FTC, LATE_FEES, analyze, assert_full_report, click, map_of, models, page_text,  # noqa: F401
-                           rate_limit, rows)
-from test_screen import HARM_HEADINGS, MY_LEASE, analyze_text, choose, open_app, ranked, upload
+                           rate_limit, rows, start)
+from test_screen import HARM_HEADINGS, MY_LEASE, analyze_text, choose, new_review, open_app, ranked, upload
 
 import raters
 from splitter import split_lease
@@ -71,9 +71,10 @@ def test_pdf_has_every_section_in_order(models, downloads):  # noqa: F811
     now = datetime.now(timezone.utc)
     position = -1
     for part in ("Not legal advice", "FTC sample lease", f"{now:%B} {now.day}, {now.year} (UTC)", "Analyzed in",
-                 "We read 14 of 15 paragraphs. 5 are concerning.",
-                 "\u2013 1 2 3 4 5 6 7 8 9 10 11 12 13 14",
-                 "5 concerning", "8 neutral", "1 favorable", "1 not checked", "One box per paragraph, in lease order",
+                 "5 paragraphs to read before signing. 14 of 15 were checked.", "You could lose 1", "You could pay 2",
+                 "You give up 1", "They decide alone 1", "The whole lease, paragraph by paragraph",
+                 "Intro 1 2 3 4 5 6 7 8 9 10 11 12 13 14",
+                 "5 concerning", "8 no concern found", "1 in your favor", "1 not checked",
                  "Worst first", HARM_HEADINGS[0], "6 Bad-check servicing charge Page 2", HARM_HEADINGS[4], "2 Rent Page",
                  "Read these yourself: 8.", "We did not find anything about:", "How to read this.",
                  # the details
@@ -81,29 +82,45 @@ def test_pdf_has_every_section_in_order(models, downloads):  # noqa: F811
                  HARM_HEADINGS[1], "Reason 5.", HARM_HEADINGS[2], "Reason 4.", HARM_HEADINGS[3], "Reason 3.",
                  HARM_HEADINGS[4], "Reason 2.",
                  "Not checked", "8 Cleaning fee From the lease 8. CLEANING FEE Tenant hereby agrees",
-                 "Everything else we read", "Opening of the lease", "7 Security deposit Favorable Reason 7.",
-                 "14 Full disclosure Neutral A plain reason."):
+                 "Everything else we read", "Opening of the lease", "7 Security deposit In your favor Reason 7.",
+                 "14 Full disclosure No concern found A plain reason."):
         found = text.find(part, position + 1)
         assert found > position, f"{part!r} is missing or out of order"
         position = found
+
+
+# on the screen only, because it is about using the screen or is said in other words in the PDF
+ONLY_ON_SCREEN = r"Lease|Terms and conditions|Read for .*|New review|What we found|In the (lease|agreement)|Show the rest of this paragraph|(Not checked|Worth " \
+                 r"knowing|Everything else we read): \d+ paragraphs?|(Not checked\. )?Read this one yourself\."
+
+
+def assert_the_pdf_has_all_of_it(app, pdf, but=()):
+    """Every line on the screen, and every sentence of the report on both. But: lines that may be missing."""
+    report = app.session_state.saved["report"]
+    clauses = [squash(r.text) for r in report.ratings]
+    lines = [squash(line) for line in page_text(app).split("\n")]
+    assert len(lines) > 60
+    levels = "|".join(report.words.levels.values())
+    for line in lines:
+        # the level stands on the right in the PDF, and the harm on its own line
+        line = re.sub(rf"^({levels})\. (?=.)", "", line)
+        line = re.sub(r"^Paragraph (\S+), ", r"\1 ", re.sub(r", paragraph \S+$", "", line))
+        if re.fullmatch(ONLY_ON_SCREEN, line) or line in but or any(line in c for c in clauses):
+            continue
+        assert line in pdf, f"on screen but not in the PDF: {line!r}"
+    screen = squash(page_text(app))
+    for sentence in (report.big_line, report.top_line, *report.end_notes, *report.same.values(), *(n.head for n in report.notices),
+                     *(n.body for n in report.notices), *(f"{words} {n}" for _, words, n in report.groups),
+                     *(r.reason for r in report.ratings if r.label == "concerning")):
+        assert squash(sentence) in screen and squash(sentence) in pdf, sentence
 
 
 @pytest.mark.parametrize("backup", [True, False])
 def test_pdf_says_everything_the_screen_says(models, downloads, backup):  # noqa: F811
     models.reply = lambda node, provider, text: (
         rate_limit() if backup and provider == "openrouter" else ranked(text))
-    first_screen = set(page_text(open_app()).split("\n"))
     app = analyze()
-    text = pdf_text(downloads[-1])
-    shown = [line for line in page_text(app).split("\n") if line.strip() and line not in first_screen]
-    assert len(shown) > 40
-    for line in shown:
-        line = squash(line.replace("**", "").replace("#### ", "").lstrip("\U0001f534 "))
-        # the label stands on the right in the PDF, and after a dot on the screen
-        line = line.replace(" \u00b7 ", " ")
-        assert line in text, f"on screen but not in the PDF: {line!r}"
-    for heading in app.subheader[2:]:
-        assert heading.value in text
+    assert_the_pdf_has_all_of_it(app, pdf_text(downloads[-1]))
 
 
 def test_common_is_never_shown(models, downloads):  # noqa: F811
@@ -112,7 +129,7 @@ def test_common_is_never_shown(models, downloads):  # noqa: F811
         [{**r, "common": "Zebra is standard."} for r in json.loads(ranked(text))])
     app = analyze()
     assert {r.common for r in app.session_state.saved["report"].ratings if r.label} == {"Zebra is standard."}
-    everything = page_text(app) + "".join(m.value for m in app.markdown)  # with the html of the map
+    everything = page_text(app) + "".join(m.value for m in app.markdown)  # with the html around it
     assert "Reason 6." in everything and "zebra" not in everything.lower()
     assert "Reason 6." in pdf_text(downloads[-1]) and "zebra" not in pdf_text(downloads[-1]).lower()
 
@@ -207,7 +224,7 @@ def test_a_character_only_one_font_has_is_still_printed(models, downloads):  # n
 
 def test_long_document_name_is_not_cut_off(models, downloads):  # noqa: F811
     name = "my_lease_" * 25 + "END.txt"
-    click(upload(choose(open_app(), "Upload my own"), MY_LEASE.encode(), name), "Analyze")
+    start(upload(choose(open_app(), "Upload file"), MY_LEASE.encode(), name))
     assert name in pdf_text(downloads[-1]).replace(" ", "")
 
 
@@ -272,7 +289,7 @@ def test_nothing_concerning(models, downloads):  # noqa: F811
     models.reply = neutral
     app = analyze()
     for text in (pdf_text(downloads[-1]), page_text(app)):
-        assert "We read all 15 paragraphs and found nothing concerning." in text
+        assert "to read before signing. All 15 were checked. Nothing concerning was found. The AI can miss things" in squash(text)
         assert "AI can miss things or get them wrong." in text
     assert "Worst first" not in pdf_text(downloads[-1])
 
@@ -312,25 +329,27 @@ def test_report_stays_after_a_download(models, downloads):  # noqa: F811
     assert downloads[-1]["data"] == downloads[0]["data"]
 
 
-def test_changing_the_sample_clears_the_report(models):  # noqa: F811
+def test_a_new_review_clears_the_report(models):  # noqa: F811
     app = analyze()
-    assert map_of(app)
-    app = app.selectbox[0].set_value("PA lease template").run()
+    assert map_of(app) and not app.radio and not app.selectbox, "nothing to change next to a report"
+    app = new_review(app)
     assert not map_of(app) and not app.download_button
+    app = choose(app, "Use a sample")
+    app = app.selectbox[0].set_value("PA lease template").run()
     app = app.selectbox[0].set_value("FTC sample lease").run()
     assert not map_of(app) and not app.download_button, "an old report came back"
 
 
-def test_changing_the_file_or_text_clears_the_report(models, downloads):  # noqa: F811
-    app = click(upload(choose(open_app(), "Upload my own"), MY_LEASE.encode(), "mine.txt"), "Analyze")
-    assert "mine.txt" in pdf_text(downloads[-1])
-    app = upload(app, (MY_LEASE + " Extra.").encode(), "other.txt")
+def test_every_report_has_the_name_of_its_own_document(models, downloads):  # noqa: F811
+    app = start(upload(choose(open_app(), "Upload file"), MY_LEASE.encode(), "mine.txt"))
+    assert "mine.txt" in pdf_text(downloads[-1]) and "mine.txt" in page_text(app)
+    app = upload(choose(app, "Upload file"), (MY_LEASE + " Extra.").encode(), "other.txt")
     assert not map_of(app)
+    app = start(app)
+    assert "other.txt" in page_text(app) and "mine.txt" not in page_text(app)
     app = choose(app, "Paste text")
-    app = click(app.text_area[0].set_value(MY_LEASE).run(), "Analyze")
-    assert "Pasted text" in pdf_text(downloads[-1])
-    app = app.text_area[0].set_value(MY_LEASE + " Extra.").run()
-    assert not map_of(app) and not app.download_button
+    app = start(app.text_area[0].set_value(MY_LEASE).run())
+    assert "Pasted text" in pdf_text(downloads[-1]) and "Pasted text" in page_text(app)
 
 
 def test_a_failed_second_run_does_not_leave_the_old_report(models, monkeypatch):  # noqa: F811
@@ -340,7 +359,7 @@ def test_a_failed_second_run_does_not_leave_the_old_report(models, monkeypatch):
         raise raters.TooManyParagraphs("Too many paragraphs.")
 
     monkeypatch.setattr(raters, "rate_lease", too_many)
-    app = click(app, "Analyze")
+    app = start(choose(app, "Use a sample"))
     assert not app.exception
     assert [e.value for e in app.error] == ["Too many paragraphs."]
     assert not map_of(app) and not app.download_button

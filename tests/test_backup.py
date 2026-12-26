@@ -12,7 +12,7 @@ import openai
 import pytest
 
 from test_agreement_splitter import DOCUMENTS
-from test_any_agreement import READ_AS, check
+from test_any_agreement import read_as, check
 from test_export import downloads, pdf_text  # noqa: F401
 from test_failures import (FTC, analyze, assert_full_report, map_of, models, page_text, rate_limit,  # noqa: F401
                            rows)
@@ -246,5 +246,5 @@ def test_groq_is_not_used_by_the_app(models):  # noqa: F811
     models.reply = lambda node, provider, text: rate_limit() if provider == "openrouter" else None
     analyze()
     app = check(DOCUMENTS["privacy"])
-    assert READ_AS["Terms and conditions"] in page_text(app), "the fake type, from the backup"
+    assert read_as("Terms and conditions") in page_text(app), "the fake type, from the backup"
     assert {provider for _, provider in models.calls} == {"openrouter", "backup"}

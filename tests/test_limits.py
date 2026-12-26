@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
 
-from test_failures import ROOT, assert_full_report, click, map_of, models  # noqa: F401
+from test_failures import ROOT, assert_full_report, click, map_of, models, start  # noqa: F401
 from test_screen import choose, open_app
 
 import guardrails
@@ -120,21 +120,20 @@ def test_the_day_resets_at_midnight_utc(clock):
 def test_the_6th_check_of_a_visit_makes_no_model_calls(models):  # noqa: F811
     app = open_app()
     for _ in range(5):
-        app = click(app, "Analyze")
+        app = start(choose(app, "Use a sample"))
         assert_full_report(app)
         assert errors(app) == []
     before = len(models.calls)
-    app = click(app, "Analyze")
+    app = start(choose(app, "Use a sample"))
     assert errors(app) == [VISIT_MESSAGE]
-    assert len(models.calls) == before
-    assert_full_report(app)  # the report they already have stays on screen
+    assert len(models.calls) == before and not map_of(app)
     # another visitor is not affected
-    assert_full_report(click(open_app(), "Analyze"))
+    assert_full_report(start(choose(open_app(), "Use a sample")))
 
 
 def test_over_the_daily_limit_makes_no_model_calls(models):  # noqa: F811
     use_up_the_day()
-    app = click(open_app(), "Analyze")
+    app = start(choose(open_app(), "Use a sample"))
     assert errors(app) == [DAY_MESSAGE]
     assert not app.exception and not map_of(app)
     assert models.calls == []
@@ -145,11 +144,11 @@ def test_a_run_that_fails_still_counts(models, monkeypatch):  # noqa: F811
         raise raters.TooManyParagraphs("too many")
 
     monkeypatch.setattr(raters, "rate_lease", refuse)
-    app = open_app()
+    app = choose(open_app(), "Use a sample")
     for _ in range(5):
-        app = click(app, "Analyze")
+        app = start(app)
         assert errors(app) == ["too many"]
-    assert errors(click(app, "Analyze")) == [VISIT_MESSAGE]
+    assert errors(start(app)) == [VISIT_MESSAGE]
     for _ in range(20):
         guardrails.start_analysis()
     with pytest.raises(guardrails.UsageLimitError):
@@ -160,7 +159,7 @@ def test_a_document_that_cannot_run_does_not_count(models):  # noqa: F811
     app = choose(open_app(), "Paste text")
     app = app.text_area[0].set_value("Too short.").run()
     for _ in range(7):
-        app = click(app, "Analyze")
+        app = start(app)
         assert errors(app) == ["This text is empty or too short to check."]
     use_up_the_day()  # all 25 are still there
 

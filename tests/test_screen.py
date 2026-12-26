@@ -9,8 +9,8 @@ import re
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from test_failures import (FTC, ROOT, LATE_FEES, analyze, assert_full_report, click, map_of, models,  # noqa: F401
-                           page_text, rate_limit, rows)
+from test_failures import (FTC, ROOT, LATE_FEES, analyze, assert_full_report, clauses_of, click, map_of,  # noqa: F401
+                           models, page_html, page_text, rate_limit, rows, start)
 
 import raters
 import splitter
@@ -22,11 +22,18 @@ def open_app():
     return AppTest.from_file(str(ROOT / "streamlit_app.py"), default_timeout=60).run()
 
 
-def analyze_button(app):
-    return next(b for b in app.button if b.label == "Analyze")
+def kind_box(app):
+    return next(s for s in app.selectbox if s.label == "Agreement type")
+
+
+def new_review(app):
+    return click(app, "New review")
 
 
 def choose(app, source):
+    """Go to one of the three ways to give a document, also from a report."""
+    if map_of(app):
+        app = new_review(app)
     return app.radio[0].set_value(source).run()
 
 
@@ -85,22 +92,26 @@ def assert_money_is_escaped(app):
 def analyze_text(text):
     """Some of these texts are too odd to look like a lease, so say that it is one."""
     app = choose(open_app(), "Paste text")
-    app = app.selectbox(key="kind").set_value("Lease").run()
-    return click(app.text_area[0].set_value(text).run(), "Analyze")
+    app = kind_box(app).set_value("Lease").run()
+    return start(app.text_area[0].set_value(text).run())
 
 
 def test_money_and_markdown_show_as_plain_text(models):  # noqa: F811
     models.reply = lambda node, provider, text: rows(text, reason="You pay $25 now and $5 later.")
-    assert_money_is_escaped(analyze_text(CLAUSE))
+    app = analyze_text(CLAUSE)
+    [(_, _, number, text)] = clauses_of(app)
+    assert number == "1" and text.startswith("5. RENT: a $25 late fee, plus $5 per day. * [see] _above_")
+    assert "You pay $25 now and $5 later." in page_text(app)
+    # our own html is the only thing Streamlit gets, and it does not read markdown in that
+    assert all(m.allow_html and m.value.startswith("<div") and "\n\n" not in m.value for m in app.markdown)
 
 
 def test_a_title_and_a_neutral_reason_show_as_plain_text(models):  # noqa: F811
     models.reply = lambda node, provider, text: rows(
         text, label="neutral", harm=None, reason="You pay $25 now and $5 later.")
     app = analyze_text("Pay $5 or $6 <b>now</b> to me. " * 3)
-    shown = "".join(m.value for m in app.markdown if not m.allow_html)
-    assert r"Pay \$5 or \$6 \<b\>now\<\/b\>" in shown
-    assert r"\$25 now and \$5 later" in shown
+    assert "Pay $5 or $6 &lt;b&gt;now&lt;/b&gt;" in page_html(app) and "<b>now" not in page_html(app)
+    assert "Pay $5 or $6 <b>now</b>" in page_text(app) and "$25 now and $5 later" in page_text(app)
 
 
 def test_frontend_money_and_markdown_show_as_plain_text(monkeypatch):
@@ -111,60 +122,78 @@ def test_frontend_money_and_markdown_show_as_plain_text(monkeypatch):
 
 # --- 3, 6 and 7. the document analyzed is the one chosen ---
 
-def test_opens_on_the_ftc_lease(sent):
+def test_opens_empty_and_the_first_sample_is_the_ftc_lease(sent):
     app = open_app()
-    assert app.selectbox[0].value == "FTC sample lease"
-    click(app, "Analyze")
+    assert app.radio[0].options == ["Paste text", "Upload file", "Use a sample"]
+    assert app.radio[0].value == "Paste text" and app.text_area[0].value == ""
+    app = choose(app, "Use a sample")
+    assert app.selectbox[0].options == ["FTC sample lease", "PA lease template"]
+    start(app)
     assert sent == [FTC]
 
 
-@pytest.mark.parametrize("source", ["Upload my own", "Paste text"])
-def test_analyze_is_off_until_there_is_a_document(models, source):  # noqa: F811
-    app = choose(open_app(), source)
-    assert analyze_button(app).disabled
+@pytest.mark.parametrize("source", ["Upload file", "Paste text"])
+def test_start_without_a_document_says_what_to_do(models, source):  # noqa: F811
+    app = start(choose(open_app(), source))
+    assert [e.value for e in app.error] == ["There is no agreement yet. Paste the text, upload a file or use a sample."]
+    assert not map_of(app) and models.calls == [] and "analyses_started" not in app.session_state
 
 
 def test_upload_then_back_to_the_sample_analyzes_the_sample(sent):
-    app = upload(choose(open_app(), "Upload my own"), MY_LEASE.encode())
-    click(app, "Analyze")
-    app = choose(app, "Try a sample")
+    app = upload(choose(open_app(), "Upload file"), MY_LEASE.encode())
+    start(app)
+    app = choose(app, "Use a sample")
     assert not map_of(app), "the old report is still on screen"
-    click(app, "Analyze")
+    assert app.radio[0].value == "Use a sample"
+    start(app)
     assert sent == [MY_LEASE, FTC]
 
 
 def test_pasted_text_is_analyzed(sent):
     app = choose(open_app(), "Paste text")
     app = app.text_area[0].set_value(MY_LEASE).run()
-    click(app, "Analyze")
+    start(app)
     assert sent == [MY_LEASE]
 
 
 @pytest.mark.parametrize("data", ["Tenant\u2019s rent".encode("cp1252"), "rent".encode("utf-16"), b" \n"])
 def test_unreadable_file_gets_a_friendly_message(models, data):  # noqa: F811
-    app = upload(choose(open_app(), "Upload my own"), data)
+    app = upload(choose(open_app(), "Upload file"), data)
     assert not app.exception
     assert "paste the text" in app.error[0].value
-    assert analyze_button(app).disabled
+    assert not map_of(start(app)) and models.calls == []
 
 
 # --- 4. what the app does, on the first screen ---
 
 def test_first_screen_says_what_it_does(models):  # noqa: F811
     text = page_text(open_app())
-    for phrase in ("checks leases, terms and conditions, privacy policies, job contracts, insurance policies, "
-                   "loans, service contracts and other agreements.", "reads every paragraph", "It uses AI, so it can miss things or get them wrong.",
-                   "The text you analyze is sent to outside AI providers. Remove names, addresses and "
-                   "other personal details first. Do not use client documents.",
-                   "**Concerning** means", "Not legal advice"):
+    for phrase in ("Review an agreement", "Every paragraph is read and rated.", "Not legal advice",
+                   "Remove names, addresses and account numbers. The text is sent to outside AI providers.",
+                   "Do not use client documents.", "AI can miss things or get them wrong.",
+                   "This is an educational AI engineering project."):
         assert phrase in text, phrase
+
+
+@pytest.mark.parametrize("sample, words", [("FTC sample lease", "685"), ("PA lease template", "PENNSYLVANIA")])
+def test_a_sample_has_a_preview(models, sample, words):  # noqa: F811
+    app = choose(open_app(), "Use a sample")
+    app = app.selectbox[0].set_value(sample).run()
+    [preview] = app.expander
+    assert preview.label == "Preview document" and preview.text[0].value.endswith("...")
+    assert words in preview.text[0].value
+
+
+def test_a_file_has_a_preview_and_a_short_one_is_whole(models):  # noqa: F811
+    app = upload(choose(open_app(), "Upload file"), MY_LEASE.encode())
+    assert app.expander[0].text[0].value == MY_LEASE
 
 
 def test_nothing_says_8_topics_any_more(models):  # noqa: F811
     """The old frontend still checks 8 topics, so there it is still true."""
     assert "topics" not in page_text(open_app())
     assert "8 topics" not in page_text(analyze())
-    for name in ("streamlit_app.py", "src/report_pdf.py", "src/report_words.py"):
+    for name in ("streamlit_app.py", "src/report_pdf.py", "src/report_words.py", "src/screen_html.py"):
         source = (ROOT / name).read_text(encoding="utf-8")
         assert not re.search(r"\b(8|eight)( \w+)? topics", source), name
 
@@ -198,7 +227,7 @@ def test_a_paragraph_that_was_not_checked_is_not_proof_of_a_wrong_document(model
 ])
 def test_wrong_length_message(models, text, message):  # noqa: F811
     app = choose(open_app(), "Paste text")
-    app = click(app.text_area[0].set_value(text).run(), "Analyze")
+    app = start(app.text_area[0].set_value(text).run())
     assert [e.value for e in app.error] == [message]
 
 
@@ -218,17 +247,15 @@ def test_the_report_is_worst_first_then_everything_else(models):  # noqa: F811
     models.reply = lambda node, provider, text: ranked(text)
     app = analyze()
     assert_full_report(app)
-    text = "\n".join(m.value.replace("**", "") for m in app.markdown if not m.allow_html)
-    text += "".join(f"\n@{s.value}" for s in app.subheader)
-    position = -1
-    for part in (HARM_HEADINGS[0], "6\u2003Bad\\-check servicing charge", "Reason 6", HARM_HEADINGS[1], "Reason 5",
-                 HARM_HEADINGS[2], "Reason 4", HARM_HEADINGS[3], "Reason 3", HARM_HEADINGS[4], "Reason 2",
-                 "8\u2003Cleaning fee", "\u2013\u2003Opening of the lease", "1\u2003Fixed", "7\u2003Security deposit",
-                 "Favorable", "Reason 7", "14\u2003Full disclosure"):
+    text, position = page_text(app), -1
+    for part in ("Worst first", HARM_HEADINGS[0], "Reason 6", "Paragraph 6, Bad-check servicing charge", HARM_HEADINGS[1],
+                 "Reason 5", HARM_HEADINGS[2], "Reason 4", HARM_HEADINGS[3], "Reason 3", HARM_HEADINGS[4], "Reason 2",
+                 "Not checked: 1 paragraph", "8\u2002Cleaning fee", "Everything else we read: 9 paragraphs",
+                 "Opening of the lease", "1\u2002Fixed", "7\u2002Security deposit", "In your favor. Reason 7",
+                 "14\u2002Full disclosure", "How to read this.", "In the lease"):
         found = text.find(part, position + 1)
         assert found > position, f"{part!r} is missing or out of order"
         position = found
-    assert {"Worst first", "Not checked", "Everything else we read"} <= {s.value for s in app.subheader}
     assert "\u2014" not in page_text(app)
 
 
@@ -236,18 +263,18 @@ def test_the_map_has_every_paragraph_in_lease_order(models):  # noqa: F811
     models.reply = lambda node, provider, text: ranked(text)
     app = analyze()
     boxes = map_of(app)
-    assert [i for i, _ in boxes] == ["intro"] + [str(n) for n in range(1, 15)]
-    assert [label for _, label in boxes][:9] == ["Neutral"] * 2 + ["Concerning"] * 5 + ["Favorable", "Not checked"]
+    assert [i for i, _ in boxes] == ["Intro"] + [str(n) for n in range(1, 15)]
+    assert [label for _, label in boxes][:9] == (
+        ["No concern found"] * 2 + ["Concerning"] * 5 + ["In your favor", "Not checked"])
     text = " ".join(page_text(app).split())
-    assert "5 concerning 8 neutral 1 favorable 1 not checked" in text
-    assert "One box per paragraph, in lease order" in text
+    assert "The whole lease, paragraph by paragraph 5 concerning 8 no concern found 1 in your favor 1 not checked" in text
 
 
 def test_no_heading_for_a_harm_that_nobody_has(models):  # noqa: F811
     text = page_text(analyze())
     assert HARM_HEADINGS[4] in text
     assert not any(h in text for h in (*HARM_HEADINGS[:4], "Other concerns"))
-    assert "Not checked" not in text and "Everything else we read" not in [s.value for s in analyze().subheader]
+    assert "Not checked" not in text and "Everything else we read" not in text
 
 
 def test_a_topic_is_only_listed_when_the_words_are_not_there_either(models):  # noqa: F811
@@ -265,10 +292,6 @@ def test_the_app_rates_five_paragraphs_at_a_time(models, monkeypatch):  # noqa: 
     analyze()
     assert models.calls == [("rater", "openrouter")] * 3
     assert (ROOT / "streamlit_app.py").read_text(encoding="utf-8").count('"C"') == 1
-
-
-def test_report_heading(models):  # noqa: F811
-    assert "2. Your report" in [s.value for s in analyze().subheader]
 
 
 def test_frontend_wording(monkeypatch):

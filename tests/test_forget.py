@@ -18,8 +18,8 @@ import clause_search_server as server  # noqa: E402
 import guardrails  # noqa: E402
 import retriever  # noqa: E402
 from test_export import downloads, pdf_text  # noqa: E402, F401
-from test_failures import assert_full_report, click, models, page_text, rate_limit  # noqa: E402, F401
-from test_screen import FTC, open_app  # noqa: E402
+from test_failures import assert_full_report, click, models, page_text, rate_limit, start  # noqa: E402, F401
+from test_screen import FTC, choose, open_app  # noqa: E402
 
 OTHER = FTC.replace("$685", "$990")
 
@@ -89,7 +89,7 @@ def test_forgotten_after_a_run_and_built_once(stores):
 
 def test_the_app_puts_nothing_in_a_store(stores, downloads):  # noqa: F811
     """It rates the paragraphs directly, so no copy of the lease goes to Chroma."""
-    app = click(open_app(), "Analyze")
+    app = start(choose(open_app(), "Use a sample"))
     assert_forgotten(stores, builds=0)
     for _ in range(2):  # the second time is the page redrawing, as a download click does
         assert_full_report(app)

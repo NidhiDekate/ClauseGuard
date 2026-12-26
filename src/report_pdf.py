@@ -5,8 +5,8 @@
 # People will forward the PDF without the app, so it must say everything the
 # screen says. The words come from report_words.py, which the screen uses too.
 # tests/test_export.py checks this. Two things are not in it, both only for agreements that
-# are not leases: the text of what is "also worth knowing", which is behind a click on the
-# screen, and the reasons of what is not concerning.
+# are not leases: the text of what is "worth knowing", and the reasons of what is not
+# concerning. The screen has the whole agreement next to them.
 #
 # Nothing here rates or scores anything.
 
@@ -15,20 +15,24 @@ from pathlib import Path
 
 from fpdf import FPDF
 
-from report_words import (ALSO, LABEL_WORDS, LEASE_WORDS, NOT_CHECKED, NOT_CHECKED_LINE, REST, Notice,
-                          reason_of)
+from report_words import ALSO, LEASE_WORDS, NOT_CHECKED, NOT_CHECKED_LINE, REST, Notice, reason_of
 
 # Carlito ("Sans") is for our words, Caladea ("Lease") for the lease's words.
 FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 
 INK, GREY, LINE, PANEL = (24, 32, 46), (92, 100, 114), (216, 220, 227), (244, 246, 249)
-NAVY, SKY, WHITE = (20, 40, 74), (178, 200, 232), (255, 255, 255)
-BLUE, QUOTE = (38, 92, 170), (60, 68, 82)
-COLORS = {  # strong, pale
-    "concerning": ((190, 48, 40), (252, 233, 231)),
-    "neutral": ((128, 138, 155), (236, 239, 244)),
-    "favorable": ((24, 122, 78), (226, 244, 234)),
-    None: ((176, 116, 12), (253, 242, 217)),
+NAVY, SKY, WHITE = (15, 34, 64), (180, 196, 220), (255, 255, 255)
+BLUE, QUOTE = (28, 74, 134), (60, 68, 82)
+ORANGE, BRIGHT, RUST, PEACH = (201, 80, 15), (255, 143, 77), (154, 58, 8), (252, 229, 214)
+AMBER = (255, 243, 214)  # behind a warning
+# the same colours as in look.css, for each level in report_words.py:
+# the box, its number, the word beside a paragraph, and how high the box is on the map
+LEVELS = {
+    "first": (ORANGE, WHITE, RUST, 1),
+    "also": ((245, 189, 151), (74, 31, 8), RUST, 0.8),
+    "neutral": ((198, 210, 227), (38, 54, 77), GREY, 0.62),
+    "favorable": ((43, 103, 181), WHITE, (43, 103, 181), 0.62),
+    "unchecked": (WHITE, INK, INK, 0.62),  # with a broken line around it
 }
 MARGIN, BOTTOM = 18, 20  # mm
 REASONS = ((11.5, 5.3, 2.4), (10.5, 4.8, 1.8), (9.5, 4.4, 1.4))  # letters, line and space on page 1, if it fits
@@ -93,10 +97,11 @@ def _draw(name, date, elapsed, report, pages, total):
     # whether a box shows up anywhere.
     name = " ".join(printable(name).split())
     titles = {r.id: printable(report.titles[r.id]) for r in report.ratings}
+    level = report.levels
     reasons = {r.id: printable(reason_of(r)) for r in report.ratings if r.label}
     top_reasons = [printable(reason) for reason in report.reasons]
     same = {i: printable(line) for i, line in report.same.items()}
-    concerning = [r for _, group in report.worst_first for r in group]  # the ones in full
+    concerning = report.first  # the ones in full
     last = (concerning + report.also + report.not_checked + report.rest)[-1]
     texts = {r.id: printable(r.text.strip()) for r in concerning + report.not_checked}
 
@@ -138,14 +143,24 @@ def _draw(name, date, elapsed, report, pages, total):
             s = s[:-1]
         return s.rstrip(" .,") + "..."
 
+    def swatch(name, x, y, w, h, r=1.2):
+        box(x, y, w, h, LEVELS[name][0], r)
+        if name == "unchecked":
+            pdf.set_draw_color(*GREY)
+            pdf.set_line_width(0.35)
+            pdf.set_dash_pattern(dash=1, gap=0.7)
+            pdf.rect(x + 0.2, y + 0.2, w - 0.4, h - 0.4, style="D", round_corners=True, corner_radius=r)
+            pdf.set_dash_pattern()
+            pdf.set_line_width(0.2)
+
     def tile(r, x, y, w, h, size=10.0):
-        box(x, y, w, h, COLORS[r.label][0], 1.2)
+        swatch(level[r.id], x, y, w, h)
         s = report.numbers[r.id]
         font(size, True)
         while pdf.get_string_width(s) > w - 1 and size > 4:
             size -= 0.5
             font(size, True)
-        at(x, y, w, h, s, size, True, WHITE, "C", links[r.id])
+        at(x, y, w, h, s, size, True, LEVELS[level[r.id]][1], "C", links[r.id])
 
     def rule(x, y):
         pdf.set_draw_color(*LINE)
@@ -166,7 +181,7 @@ def _draw(name, date, elapsed, report, pages, total):
         h = note_height(head, body)
         make_room(h)
         y = pdf.get_y()
-        box(MARGIN, y, width, h, PANEL if kind == "info" else COLORS[None][1])
+        box(MARGIN, y, width, h, PANEL if kind == "info" else AMBER)
         pdf.set_left_margin(MARGIN + 4.5)
         pdf.set_right_margin(MARGIN + 4.5)
         pdf.set_xy(MARGIN + 4.5, y + 2.5)
@@ -181,49 +196,71 @@ def _draw(name, date, elapsed, report, pages, total):
     # ---------- page 1: the whole report at a glance
 
     about = f"{name}   |   {date}   |   Analyzed in {elapsed:.1f}s"
-    about_h = height(about, 11, 5)
-    box(0, 0, pdf.w, 35 + about_h, NAVY, 0)
+    about_h = height(about, 11, 5) + (5.4 if report.read_as else 0)
+    # the big number, its words on the right of it, and the counts on the far right
+    font(58, True)
+    number_w = pdf.get_string_width(report.big) + 5 if report.big else 0
+    counts_w = 56 if report.groups else 0
+    line_w = width - number_w - (counts_w and counts_w + 8)
+    top_h = height(report.top_line, 12, 5.6, bold=True) + 3 if report.top_line else 0
+    number_h = max(19 if report.big else 0, height(report.big_line, 14, 6.2, w=line_w), 6.2 * len(report.groups))
+    band_h = 33 + about_h + top_h + number_h + 6
+
+    box(0, 0, pdf.w, band_h, NAVY, 0)
     at(MARGIN, 8.5, 100, 5, "ClauseGuard", 11.5, True, SKY)
     at(MARGIN, 8.5, width, 5, "Not legal advice", 10.5, True, WHITE, "R")
     at(MARGIN, 13.5, width, 5, "Educational AI engineering project.", 9.5, False, SKY, "R")
     at(MARGIN, 14, 120, 11, report.words.report_title, 26, True, WHITE)
     pdf.set_y(27.5)
     text(about, 11, 5, color=SKY)
-
-    pdf.set_y(42 + about_h)
-    if report.top_line:
-        note("warning", report.top_line)
-        pdf.ln(2)
     if report.read_as:
-        text(report.read_as, 12, 5.8, color=GREY)
-        pdf.ln(2)
-    text(report.headline, 17, 7.6, True)
-    pdf.ln(3)
+        text(report.read_as, 11, 5.4, color=SKY)
+    y = 33 + about_h
+    if report.top_line:
+        pdf.set_y(y)
+        text(report.top_line, 12, 5.6, True, AMBER)
+        y += top_h
+    if report.big:
+        at(MARGIN, y, number_w, 17, report.big, 58, True, BRIGHT if report.first else WHITE)
+    pdf.set_y(y + 1)
+    text(report.big_line, 14, 6.2, color=WHITE, x=MARGIN + number_w, w=line_w)
+    for n, (_, words, count) in enumerate(report.groups):
+        row = y + 6.2 * n
+        at(right - counts_w, row, counts_w, 6, words, 11.5, False, WHITE)
+        at(right - counts_w, row, counts_w, 6, str(count), 12, True, WHITE, "R")
 
-    short = len(report.ratings) <= 45
+    pdf.set_y(band_h + 6)
+
+    total_boxes = len(report.ratings)
+    short = total_boxes <= 45
+    per_row, tile_h, tile_size = (15, 9.2, 10.5) if short else (20, 7, 8) if total_boxes <= 160 else (25, 5.6, 7)
 
     def the_map():
         """One box for each paragraph, in the order of the document."""
-        per_row, tile_h, tile_size = (15, 8.2, 10.5) if short else (20, 6.6, 8)
+        text(report.words.map_title, 13, 6, True, NAVY)
+        pdf.ln(1.5)
         gap = 1.4
         tile_w = (width - gap * (per_row - 1)) / per_row
-        for start in range(0, len(report.ratings), per_row):
+        for start in range(0, total_boxes, per_row):
             make_room(tile_h + gap)
             y = pdf.get_y()
             for i, r in enumerate(report.ratings[start:start + per_row]):
-                tile(r, MARGIN + i * (tile_w + gap), y, tile_w, tile_h, tile_size)
+                h = tile_h * LEVELS[level[r.id]][3]
+                tile(r, MARGIN + i * (tile_w + gap), y + tile_h - h, tile_w, h, tile_size)
             pdf.set_y(y + tile_h + gap)
         make_room(10)
         y, x = pdf.get_y() + 1, MARGIN
-        for label, n in report.counts:
-            box(x, y + 1, 3, 3, COLORS[label][0], 0.7)
-            s = f"{n} {LABEL_WORDS[label].lower()}"
+        for name, n in report.counts:
+            s = f"{n} {report.words.levels[name].lower()}"
+            font(10.5)
+            if x + 4.4 + pdf.get_string_width(s) > right:
+                x, y = MARGIN, y + 5.5
+            swatch(name, x, y + 1, 3, 3, 0.7)
             at(x + 4.4, y, 40, 5, s, 10.5)
-            x += 4.4 + pdf.get_string_width(s) + 7
-        at(MARGIN, y, width, 5, report.words.map_line, 9.5, False, GREY, "R")
+            x += 4.4 + pdf.get_string_width(s) + 6
         pdf.set_y(y + 9)
 
-    red = COLORS["concerning"][0]
+    red = RUST
 
     def the_list(most):
         """The concerning ones that are in full on the next pages, with their page."""
@@ -251,13 +288,14 @@ def _draw(name, date, elapsed, report, pages, total):
         pdf.ln(4)
 
     def the_reasons():
-        """What to read first, in whole sentences, with the page where the rest of it is."""
-        make_room(24)
+        """What to read first, in whole sentences, with the page where the rest of it is. It
+        may go on to the next page, but a sentence is never cut in two."""
+        make_room(8.5 + height(top_reasons[0], REASONS[1][0], REASONS[1][1], w=width - 28))
         text(report.words.worst_first, 15, 7, True, NAVY)
         pdf.ln(1.5)
         room = pdf.h - BOTTOM - pdf.get_y()
         size, h, space = next((s for s in REASONS if sum(height(reason, s[0], s[1], w=width - 28) + s[2]
-                                                         for reason in top_reasons) <= room), REASONS[-1])
+                                                         for reason in top_reasons) <= room), REASONS[1])
         for n, (r, reason) in enumerate(zip(concerning, top_reasons), start=1):
             make_room(height(reason, size, h, w=width - 28) + space)
             y, page = pdf.get_y(), pdf.page_no()
@@ -269,16 +307,11 @@ def _draw(name, date, elapsed, report, pages, total):
             pdf.set_y(end + space)
         pdf.ln(3)
 
-    if report.words is LEASE_WORDS:
-        the_map()
-        if concerning:
-            the_list(12 if short else 8)  # a long lease has a taller map, so less of the list fits
-    else:
-        if concerning:
-            the_reasons()
-        rows = -(-len(report.ratings) // (15 if short else 20))
-        make_room(min(rows * (9.6 if short else 8) + 10, 200))  # all of the map on one page
-        the_map()
+    the_map()
+    if concerning and report.words is LEASE_WORDS:
+        the_list(12 if short else 8)  # a long lease has a taller map, so less of the list fits
+    elif concerning:
+        the_reasons()
 
     for kind, head, body in report.notices + ([UNPRINTABLE] if boxes else []):
         note(kind, head, body)
@@ -294,13 +327,17 @@ def _draw(name, date, elapsed, report, pages, total):
         """What has to fit below this one on the same page."""
         return closing if r is last else 0
 
+    def harm_of(r):
+        """In a lease the harm is the heading above it."""
+        return "" if report.words is LEASE_WORDS or level[r.id] not in ("first", "also") else report.words.headings[r.harm]
+
     def in_full(r, reason, before=0, draw_before=None):
         """A paragraph with its text from the lease. before is the height of a
         heading that has to stay on the same page as this."""
         title, body = titles[r.id], texts[r.id]
         head = height(title, 13.5, 6.6, w=width - INDENT, bold=True) + 8
         if reason:
-            head += height(reason, 12, 5.8, w=width - INDENT)
+            head += height(reason, 12, 5.8, w=width - INDENT) + (4.8 if harm_of(r) else 0)
         body_h = height(body, 10, 4.9, "Lease", width - INDENT - 4)
         if r.id in same:
             body_h += 2 + height(same[r.id], 10.5, 5, w=width - INDENT)
@@ -325,6 +362,8 @@ def _draw(name, date, elapsed, report, pages, total):
         pdf.ln(0.6)
         if reason:
             text(reason, 12, 5.8, x=MARGIN + INDENT)
+            if harm_of(r):
+                text(harm_of(r), 10, 4.8, color=GREY, x=MARGIN + INDENT)
         pdf.ln(2)
 
         first_page, top = pdf.page_no(), pdf.get_y()
@@ -340,7 +379,7 @@ def _draw(name, date, elapsed, report, pages, total):
             y1 = top if p == first_page else pdf.t_margin
             y2 = end if p == last_page else pdf.h - BOTTOM
             pdf.set_fill_color(*WHITE)  # forces the colour to be written again on this page
-            box(MARGIN + INDENT, y1, 0.9, y2 - y1, COLORS[r.label][0], 0)
+            box(MARGIN + INDENT, y1, 0.9, y2 - y1, ORANGE if r.label else GREY, 0)
         pdf.set_y(end)
         if r.id in same:
             pdf.ln(2)
@@ -361,17 +400,17 @@ def _draw(name, date, elapsed, report, pages, total):
         def band(heading=heading or report.words.worst_first):
             pdf.start_section(heading)
             y = pdf.get_y()
-            box(MARGIN, y, width, 9, COLORS["concerning"][1])
+            box(MARGIN, y, width, 9, PEACH)
             at(MARGIN + 4, y, width, 9, heading, 13, True, red)
             pdf.set_y(y + 13)
 
         for i, r in enumerate(group):
             in_full(r, reasons[r.id], 0 if i else 14, None if i else band)
 
-    label_w = 26
 
     def in_short(title, line, group):
-        """Only the title, the label and the reason of each."""
+        """Only the title, what it is, and the reason of each."""
+        label_w = 32 if report.words is LEASE_WORDS else 66
         make_room(40 + below(group[0]))
         section(title, line)
         for r in group:
@@ -384,7 +423,7 @@ def _draw(name, date, elapsed, report, pages, total):
             tile(r, MARGIN, y + 0.3, 13.5, 5.8, 9.5)
             pdf.set_y(y)
             text(title, 11.5, 5.8, True, x=MARGIN + INDENT, w=width - INDENT - label_w)
-            at(MARGIN, y, width, 5.8, LABEL_WORDS[r.label], 9.5, True, COLORS[r.label][0], "R")
+            at(MARGIN, y, width, 5.8, harm_of(r) or report.words.levels[level[r.id]], 9.5, True, LEVELS[level[r.id]][2], "R")
             pdf.set_y(y + title_h)
             text(reason, 10.5, 5, color=GREY, x=MARGIN + INDENT)
             rule(MARGIN + INDENT, y + h - 1.6)

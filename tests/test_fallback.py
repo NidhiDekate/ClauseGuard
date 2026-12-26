@@ -9,8 +9,8 @@ import pytest
 from streamlit.runtime import Runtime
 
 from test_failures import (ROOT, FTC, analyze, asked, assert_full_report, click, models,  # noqa: F401
-                           page_text, rate_limit)
-from test_screen import open_app
+                           page_text, rate_limit, start)
+from test_screen import choose, open_app
 
 import classify_clause as cc
 import raters
@@ -45,9 +45,9 @@ def two_visitors(models, monkeypatch):  # noqa: F811
         # AppTest clears this global when a session ends. A is still open, so put it back.
         runtime_of_a = Runtime._instance
         try:
-            app = open_app()
+            app = choose(open_app(), "Use a sample")
             app = app.selectbox[0].set_value("PA lease template").run()
-            Visitors.b = click(app, "Analyze")
+            Visitors.b = start(app)
         except BaseException as e:
             Visitors.b = e
         finally:
@@ -112,7 +112,7 @@ def test_the_next_run_starts_clean(models):  # noqa: F811
     assert BACKUP in page_text(app)
     models.reply = lambda node, provider, text: None
     models.calls.clear()
-    app = click(app, "Analyze")
+    app = start(choose(app, "Use a sample"))
     assert BACKUP not in page_text(app)
     assert models.calls == [("rater", "openrouter")] * 3
 
