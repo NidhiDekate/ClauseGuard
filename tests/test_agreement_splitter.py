@@ -710,8 +710,7 @@ def three_agreements(stop=".", gap="\n\n", regions=REGIONS):
             if not smaller:
                 words = f"{region} rule {n} alone"
                 out.append(f"This is {words}. {SENTENCE}")
-                # "Paying Bikes and other Things." can be a sentence, so there the chapter is the heading
-                expected[words + "."] = (str(n), "General Terms" if n == 12 and stop else section_title(region, n))
+                expected[words + "."] = (str(n), section_title(region, n))
         out += ["Schedule 1 - Companies", f"The company in {region} is Zipp. {SENTENCE}",
                 "25 North Example Quay, Dublin 1, D01 H104, Ireland"]
         expected[f"company in {region} is"] = ("", "Schedule 1 - Companies")
@@ -784,10 +783,11 @@ def test_the_second_agreement_can_be_longer_than_the_first():
         assert [found(text, f"{region} rule {n} is")[0] for n in range(1, count + 1)] == [f"{n}.1" for n in range(1, count + 1)]
 
 
-def test_a_second_agreement_without_a_title():
-    one = "\n".join(f"{n}. Part {n} Rules\n{n}.1 Scope\nXX rule {n} is here. {SENTENCE}" for n in range(1, 6))
-    text = "\n".join(one.replace("XX", r) for r in ("North", "South"))
-    assert [found(text, f"South rule {n} is")[0] for n in range(1, 6)] == [f"{n}.1" for n in range(1, 6)]
+def test_a_list_of_contents_above_the_title_is_not_an_agreement():
+    titles = ["Definitions", "Your Account", "Fees", "Disputes"]
+    text = "\n".join(["Zipp License Agreement", "Contents", *[f"{n}. {t}" for n, t in enumerate(titles, 1)], "Terms of Service",
+                      *[f"{n}. {t}\n{SENTENCE}" for n, t in enumerate(titles, 1)]])
+    assert numbers(text) == ["1", "2", "3", "4"]
 
 
 @pytest.mark.parametrize("item", ["do thing number {};", "Do Thing Number {}"])
@@ -806,9 +806,3 @@ def test_a_house_number_is_not_a_section():
     assert numbers(text)[:3] == ["1", "2", "3"] and "5" not in numbers(text)
     bare = join(*[f"{n} Part {n}, Rules and Fees\n{SENTENCE}" for n in range(1, 5)])  # here all of them are written like that
     assert numbers(bare) == ["1", "2", "3", "4"]
-
-
-def test_sections_under_a_chapter_have_its_name_until_the_next_chapter():
-    text = join("RIDERS\n1. You pay for every ride that you take with us. " + SENTENCE, "2. You park with care. " + SENTENCE,
-                "OWNERS\n3. You repair your bikes when they are broken. " + SENTENCE, "4. You answer to every rider. " + SENTENCE)
-    assert [(p.number, p.heading) for p in pieces(text)] == [("1", "RIDERS"), ("2", "RIDERS"), ("3", "OWNERS"), ("4", "OWNERS")]

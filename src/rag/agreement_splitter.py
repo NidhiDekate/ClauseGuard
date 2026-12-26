@@ -11,8 +11,7 @@
 #   - a list with bullets or (i) (ii) stays with the line above it, if it fits.
 #   - every piece knows the heading of its section.
 #   - points (a) to (i) of one agreement keep its name, whatever is between them.
-#   - a file can hold more than one agreement, each numbered from 1. the numbers of one
-#     agreement count on across its headings, so after 12.6 comes 13.
+#   - a file can hold more than one agreement, each numbered from 1. each is read on its own.
 
 import re
 from collections import Counter
@@ -63,7 +62,7 @@ _BULLET = re.compile(r"^\s*(?:[-*\u2022\u00b7\u25cf\u25cb\u25aa\u2013\u2014]\s|\
 _TITLE_CHARS, _TITLE_WORDS = 100, 12
 _NOT_IN_A_TITLE = re.compile(r"_{3}|\.{3}|\b(?:19|20)\d\d\b")
 _STREET = (r"(?i:street|st|avenue|ave|road|rd|way|lane|ln|drive|dr|boulevard|blvd|court|ct|place|pl|square|sq|parkway|pkwy"
-           r"|highway|hwy|loop|terrace|circle)")
+           r"|highway|hwy|loop|terrace|circle|quay)")
 # a place where a letter can go
 _POSTAL = "|".join((
     r"\b(?:\d{1,6}[A-Za-z]?|(?i:one|two|three|four|five|six|seven|eight|nine|ten))\s+(?:[A-Z][\w.'-]*\s+){1,4}"
@@ -167,17 +166,6 @@ def _title_of_a_number(text, after):
     return kind
 
 
-def _title_with_a_stop(text, weak=False):
-    """The title in "4. Hosting on Zipp.", without the full stop. "" when it is a sentence.
-    weak: also for "Ending and other steps", which can be a sentence as well."""
-    said = text.strip().rstrip("*_").rstrip()
-    title = said[:-1]
-    if not said.endswith(".") or title.endswith(".") or re.search(r"[.!?;]\s", quiet(title)):
-        return ""
-    kind = _title(title, "")
-    return _plain(title) if kind == "strong" or (weak and kind) else ""
-
-
 def _text_of(lines, i, end):
     """The text of line i, or nothing when a list or another section starts there."""
     return lines[i].text if i < end and not lines[i].marks and not lines[i].bullet else ""
@@ -202,16 +190,12 @@ def _read_lines(text):
                 else:
                     value = _VALUE[kind](name)
                 line.marks[kind] = (value, name)
-    bare = {i: m for i, line in enumerate(lines) if not line.marks and not line.address
-            and (m := _BARE_NUMBER.match(line.text))}
-    values = {int(m.group(1)) for m in bare.values()}
+        rest = line.rest.rstrip()
+        if line.marks and quiet(rest).endswith(".") and _title_of_a_number(rest[:-1], ""):
+            line.rest = rest[:-1]  # "8. Reviews." is a title too
     for i, line in enumerate(lines):  # after the rest, because it looks at the next line
-        if m := bare.get(i):
+        if not line.marks and not line.address and not is_contact(line.text) and (m := _BARE_NUMBER.match(line.text)):
             rest = line.text[m.end():]
-            # "25 North Wall Quay, Dublin 1" is a house, when no other number near it is written like this
-            if "," in rest and re.search(r"\d", rest) and not {int(m.group(1)) - 1, int(m.group(1)) + 1} & values:
-                line.address = True
-                continue
             if _title(rest, right_after(i)) or not rest.strip():
                 line.marks["number"], line.rest = (int(m.group(1)), m.group(1)), rest
 
@@ -225,9 +209,11 @@ def _read_lines(text):
                    and not re.search(r"(?:[.;:,!?)]|\band|\bor)$", said))
         if (_MENTION.search(said) and not _title(before.rest, "")) or goes_on:
             line.marks, line.rest = {}, line.text
-    _find_contents(lines)
+    agreements = _agreements(lines)
+    for first, end in agreements:
+        _find_contents(lines[first:end])
     _find_points(lines)
-    return lines
+    return lines, agreements
 
 
 def _find_headings(lines, right_after):
@@ -260,24 +246,15 @@ def _find_headings(lines, right_after):
         run = []
 
 
-_CONTENTS_NAMES = {"contents", "table of contents", "index"}
+_CONTENTS_NAMES = re.compile(r"contents|table of contents.*|index", re.IGNORECASE)
 
 
 def _find_contents(lines):
     """Mark the lines of a table of contents: titles with no text between them, that
     all come again later, in the same order, as the titles of the sections. A list of
     rules or of data must never be taken for one, because it would not be rated."""
-    _mark_contents(lines)
-    _mark_contents(lines, many=True)
-
-
-def _mark_contents(lines, many=False):
-    """many: also in a file with more than one agreement, where a title comes again in each
-    of them. Then the next time counts and not the last. And "8. Reviews." is a title too."""
-    filled = [line for line in lines if not line.blank and not line.contents]
+    filled = [line for line in lines if not line.blank]
     names = [_plain(_BULLET.sub("", line.text) if line.bullet else line.rest) for line in filled]
-    if many:
-        names = [line.marks and _title_with_a_stop(line.rest, weak=True) or name for line, name in zip(filled, names)]
     times = Counter(name.casefold() for name in names)
 
     def title(line, name):
@@ -287,55 +264,29 @@ def _mark_contents(lines, many=False):
         return name.casefold() if _title(name, "") and not leads_in else ""
 
     titles = [title(line, name) for line, name in zip(filled, names)]
-    places = {}  # where each title is the title of a section
-    for n, (t, line) in enumerate(zip(titles, filled)):
-        # with many, the line above can be the last title of a list, and then this one is not a heading
-        if t and (line.marks or line.heading or many) and not line.bullet:
-            places.setdefault(t, []).append(n)
+    # where each title is the title of a section. 3 counts and not 5.4, when they have the same title
+    places = sorted(enumerate(zip(titles, filled)), key=lambda place: "dotted" not in place[1][1].marks)
+    last = {t: n for n, (t, line) in places if t and (line.marks or line.heading) and not line.bullet}
 
     def comes_later(n):
-        return n < len(titles) and places.get(titles[n], [-1])[-1] > n
-
-    def other_words(n):
-        """One title may be written in another way in the section itself. "3. No pets." may not."""
-        return titles[n] and not (many and filled[n].text.rstrip().endswith(".") and _IS_A_RULE.search(names[n]))
-
-    def is_named(name):
-        return name in _CONTENTS_NAMES or (many and name.startswith("table of contents") and len(name) <= _TITLE_CHARS
-                                             and not name.endswith((".", ",", ";", ":")))
-
-    def is_a_list(some):
-        """"HOST TERMS, 4. Hosting, 4.1 Hosts" is the start of a real section, also when all of it
-        comes again in the next agreement. So two of the numbers must be next to each other, like
-        4 and 5, or 4.1 and 4.2. With many it takes three, like 4, 5, 6."""
-        for kind in _NUMBERING:
-            values = [line.marks[kind][0] for line in some if kind in line.marks]
-            values = [v if isinstance(v, tuple) else (v,) for v in values]
-            follows = [a[:-1] == b[:-1] and b[-1] == a[-1] + 1 for a, b in zip(values, values[1:])]
-            if (any(a and b for a, b in zip(follows, follows[1:])) if many else any(follows)):
-                return True
-        return not many and sum(not line.marks for line in some) >= 3
+        return n < len(titles) and last.get(titles[n], -1) > n
 
     n = 0
     while n < len(filled):
-        named = is_named(names[n].casefold())
+        named = bool(_CONTENTS_NAMES.fullmatch(names[n]))
         first = end = n + named
         seen = set()
         while end < len(filled) and titles[end] not in seen:
-            if not comes_later(end) and not (other_words(end) and seen and comes_later(end + 1)
+            # one title may be written in another way in the section itself
+            if not comes_later(end) and not (titles[end] and seen and comes_later(end + 1)
                                              and titles[end + 1] not in seen):
                 break
             seen.add(titles[end])
             end += 1
-        found = []
-        for t in titles[first:end]:
-            later = [place for place in places.get(t, []) if place >= end]
-            if later:
-                found.append(next((place for place in later if place > max(found, default=0)), later[-1]) if many else later[-1])
+        found = [last[t] for t in titles[first:end] if last.get(t, -1) >= end]
         # in a section there is text, maybe below another title. in a list that comes twice there is none
         with_text = sum(any(not t for t in titles[a + 1:b]) for a, b in zip(found, [*found[1:], None]))
-        if (len(found) >= (2 if named else 3) and found == sorted(found) and with_text * 2 >= len(found)
-                and ((named and not many) or is_a_list(filled[first:end]))):
+        if len(found) >= (2 if named else 3) and found == sorted(found) and with_text * 2 >= len(found):
             for line in lines[lines.index(filled[n]):lines.index(filled[end - 1]) + 1]:
                 line.contents, line.marks, line.rest, line.heading = True, {}, line.text, ""
         n = max(end, n + 1)
@@ -343,6 +294,23 @@ def _mark_contents(lines, many=False):
 
 # a heading that is the name of an agreement, not of a part of one
 _AGREEMENT = re.compile(r"\b(?:agreement|licen[sc]e|eula|terms|conditions|contract|policy|addendum)\b", re.IGNORECASE)
+
+
+def _agreements(lines):
+    """[(first line, end)] of every agreement in the file. A new one starts at a heading that names
+    an agreement and was not there before, when the numbers begin again from 1 below it."""
+    starts, names, numbered, rules = [0], set(), False, False
+    for i, line in enumerate(lines):
+        name = _plain(line.text)
+        if name not in names and not line.marks and _AGREEMENT.search(name) and _title(name, ""):
+            names.add(name)
+            following = next((below.marks["number"][0] for below in lines[i:] if "number" in below.marks), None)
+            if rules and following == 1:
+                starts.append(i)
+                numbered = rules = False
+        numbered = numbered or "number" in line.marks
+        rules = rules or (numbered and not line.blank and not line.marks and not _title(line.text, ""))
+    return list(zip(starts, [*starts[1:], len(lines)]))
 
 
 def _find_points(lines):
@@ -399,19 +367,6 @@ def _steps_up(cuts, last):
     return kept
 
 
-def _without_lists(cuts, lines):
-    """The numbers without the lists in small letters: "1. do this; 2. do that;" under a
-    section like "4. Your Duties". A list can count further than the sections did."""
-    kept = []
-    for cut in cuts:
-        small = lines[cut.line].rest.lstrip()[:1].islower()
-        in_list = small and kept and (cut.value == 1 or (dropped and cut.value == dropped + 1))
-        dropped = cut.value if in_list else 0
-        if not in_list:
-            kept.append(cut)
-    return kept
-
-
 class _Splitter:
     def __init__(self, lines):
         self.lines, self.sections = lines, []
@@ -425,8 +380,6 @@ class _Splitter:
             cuts = _steps_up([c for c in cuts if c.value[:len(key)] == key], key)
             shortest = min((len(c.value) for c in cuts), default=0)
             return [c for c in cuts if len(c.value) == shortest], cuts
-        if kind == "number":
-            cuts = _without_lists(cuts, self.lines)
         values = [c.value for c in cuts]
         kept = [cuts[i] for i in _main_sequence(values)]
         if go_on and kind == "number" and self.last_number:
@@ -434,70 +387,6 @@ class _Splitter:
             longer = [cuts[i - before] for i in _main_sequence([*range(1, before + 1), *values]) if i >= before]
             kept = max(kept, longer, key=len)
         return kept, cuts
-
-    def _agreements(self, kind, first, end, headings):
-        """Where the agreements in this range start, when the numbers begin again from 1 in the
-        next one. A heading between two numbers of one agreement is a part of it, and starts
-        nothing. [] when there is only one, or when no heading is between its numbers."""
-        cuts = [_Cut(i, kind, *self.lines[i].marks[kind]) for i in range(first, end) if kind in self.lines[i].marks]
-        if kind == "dotted":  # only 1 of 1.1, 1.2 and 1.3
-            cuts = [c._replace(value=c.value[0]) for c in cuts]
-            cuts = [c for before, c in zip([None, *cuts], cuts) if not before or before.value != c.value]
-        elif kind == "number":
-            cuts = _without_lists(cuts, self.lines)
-        values = [c.value for c in cuts]
-        titles = [h.line for h in headings]
-
-        def titled(a, b):
-            return any(a < line < b for line in titles)
-
-        def with_dot(value, lines):
-            """The first of these lines that has a number like 5.1, when the value is 5."""
-            return next((i for i in lines if self.lines[i].marks.get("dotted", ((0,),))[0][0] == value), None)
-
-        def another(start, new):
-            """True when the 1 at this place is not a list inside the agreement that starts at start."""
-            old = [start + i for i in _main_sequence(values[start:])]
-            before, later = [i for i in old if i < new], [i for i in old if i > new]
-            count = [new + i for i in _main_sequence(values[new:])]
-            if len(before) < 2:
-                return False
-            above, line = cuts[new - 1].line, cuts[new].line
-            has_title = titled(above, line)
-            next_line = cuts[count[1]].line if len(count) > 1 else end
-            has_dotted = kind == "number" and with_dot(1, range(line + 1, next_line)) is not None
-            # 5.3, a list, 5.4: the section goes on after it, so it is a list
-            now = values[before[-1]]
-            again, so_far = with_dot(now, range(line + 1, end)), with_dot(now, range(line - 1, first - 1, -1))
-            if again and (not any(cuts[i].line < again for i in count if values[i] == now) or (
-                    so_far and self.lines[again].marks["dotted"][0] > self.lines[so_far].marks["dotted"][0])):
-                return False
-            if not has_title and any({"roman", "capital"} & set(self.lines[i].marks) for i in range(above + 1, line)):
-                return False  # the next one of A, B, C
-            if not later:
-                return has_title or has_dotted
-            # "2. [1. 2.] 3." or a new agreement that is longer than the one before it
-            goes_past = now in [values[i] for i in count] and set(later) <= set(count)
-            return goes_past and (has_dotted or (has_title and titled(line, cuts[count[-1]].line)))
-
-        starts = [i for i, value in enumerate(values) if value == 1][:1]
-        for i in range(starts[0] + 1 if starts else 0, len(values)):
-            if values[i] == 1 and another(starts[-1], i):
-                starts.append(i)
-        if len(starts) < 2:
-            return []
-
-        counts, untitled = [], []  # the first and the last line of each count
-        for start, stop in zip(starts, [*starts[1:], len(cuts)]):
-            last = cuts[start + _main_sequence(values[start:stop])[-1]]
-            below = range(last.line, cuts[stop].line if stop < len(cuts) else end)
-            if counts and not titled(counts[-1][1], cuts[start].line):
-                untitled.append(_Cut(cuts[start].line, "agreement", None, ""))
-            counts.append((cuts[start].line, with_dot(last.value, reversed(below)) or last.line))
-        outside = [h for h in headings if not any(a < h.line < b for a, b in counts)]
-        if len(outside) == len(headings) and not untitled:
-            return []
-        return sorted([h._replace(kind="agreement") for h in outside] + untitled)
 
     def _is_around(self, outer, inner, all_inner):
         """True when these numbers or headings are the sections, and the inner
@@ -548,10 +437,6 @@ class _Splitter:
         # a heading between (c) and (d) only counts inside (c)
         headings = [_Cut(i, "heading", None, "") for i in range(first, end) if self.lines[i].heading
                     and ("small" in used if self.lines[i].inside else "heading" not in used)]
-        if not used and (counted := [k for k in found if k in ("number", "dotted", "roman", "capital")]):
-            outermost = min(counted, key=lambda k: found[k][0].line)
-            if agreements := self._agreements(outermost, first, end, headings):
-                return agreements, False
         if headings:
             found["heading"] = headings
         if not found:
@@ -567,15 +452,13 @@ class _Splitter:
                 kind, goes_on = other, True
         return found[kind], goes_on
 
-    def _only_titles(self, first, end, inside=False):
-        """inside: these lines are above the first number inside a section, like "4. Hosting
-        on Zipp." above 4.1."""
+    def _only_titles(self, first, end):
         filled = [line for line in self.lines[first:end] if not line.blank and not line.contents]
         # "Last updated: May 4, 2026" under the title says nothing on its own either
         filled = [line for line in filled if not re.fullmatch(r"[^.]{0,40}\b(?:19|20)\d\d\s*", line.text)]
         return len(filled) <= 4 and all(
             line.heading or _title_of_a_number(line.rest, "") or (line.marks and not line.rest.strip())
-            or (inside and line.marks and _title_with_a_stop(line.rest, weak=True)) for line in filled)
+            for line in filled)
 
     def _own_heading(self, i, end):
         """The title of the numbered section that starts on line i."""
@@ -588,8 +471,6 @@ class _Splitter:
             below = self._next_filled(i)
         if below is not None and below < end and _title_of_a_number(rest, after):
             return _plain(rest)
-        if below is not None and below < end and (title := _title_with_a_stop(rest)):
-            return title  # "4. Hosting on Zipp." with the text below it
         # "Late Fees. You pay" or "LAW: this"
         if m := re.match(r"\s*([^.:;\n]{2,60})[.:](?:\*\*)?(?=\s*\S)", quiet(rest)):
             title = rest[m.start(1):m.end(1)]
@@ -606,11 +487,10 @@ class _Splitter:
             self.sections.append(_Section(start, number, heading, parent))
             return
         kind = cuts[0].kind
-        by_title = kind in ("heading", "agreement")
         starts = []
         for before, cut in zip([None, *cuts], cuts):
             line = cut.line
-            if not by_title:  # a heading right above a number belongs to it
+            if kind != "heading":  # a heading right above a number belongs to it
                 above = [i for i in range(starts[-1] + 1 if starts else first, line) if not self.lines[i].blank]
                 if before and above and not self.lines[before.line].rest.strip():
                     above = above[1:]  # but this one is the title of the number before it, alone on its line
@@ -621,7 +501,7 @@ class _Splitter:
         lead = None
         opening = range(start, starts[0])
         if any(not self.lines[i].blank for i in opening):
-            if self._only_titles(start, starts[0], inside=bool(number) and kind == "dotted"):
+            if self._only_titles(start, starts[0]):
                 starts[0] = start  # a title alone is nothing to rate
             else:
                 self.walk(start, first, starts[0], number, heading, parent, used | {kind},
@@ -632,25 +512,19 @@ class _Splitter:
         for cut, line, stop in zip(cuts, starts, [*starts[1:], end]):
             begin = line if carried is None else carried
             carried = None
-            if by_title:
+            if kind == "heading":
                 if stop != end and self._only_titles(cut.line, stop):
                     carried = begin
                     continue
-                if kind == "agreement":
-                    self.last_number = 0
-                title = self.lines[cut.line].heading  # an agreement can start with its 1 and no title
-                self.walk(begin, cut.line + bool(title), stop, "" if self.lines[cut.line].inside else number,
-                          title, None, used | {kind}, key, go_on)
+                self.walk(begin, cut.line + 1, stop, "" if self.lines[cut.line].inside else number,
+                          self.lines[cut.line].heading, None,
+                          used | {kind}, key, go_on)
                 continue
             if kind == "number":
                 self.last_number = cut.value
             pulled = next((above.heading for above in reversed(self.lines[line:cut.line]) if above.heading), "")
             # which numbers with a dot may come inside: 4.1 in section 4, any in section A, none in 4(a)
             next_key = {"number": (cut.value,), "dotted": cut.value}.get(kind, None if number else ())
-            # 4 and 5 are both under the heading above 4, until the next one. above 1 it can be the
-            # name of the whole agreement, which says nothing about 5
-            if pulled and kind == "number" and not (cut is cuts[0] and _AGREEMENT.search(pulled)):
-                heading = pulled
             title = self._own_heading(cut.line, stop) or pulled or heading
             if kind == "small" and _AGREEMENT.search(heading):
                 title = heading  # whose point it is says more than its own title, which is in its text
@@ -717,7 +591,8 @@ def _nothing_to_rate(lines):
     """True for a section title with nothing under it. An item of a list is not one."""
     filled = [line for line in lines if not line.blank]
     return len(filled) <= 3 and not filled[0].bullet and not {"small", "bracket", "dotted"} & set(filled[0].marks) and all(
-        not line.rest.strip() or (_title_of_a_number(line.rest, "") == "strong" and not _IS_A_RULE.search(line.rest))
+        not line.rest.strip() or (_title_of_a_number(line.rest, "") == "strong" and not _IS_A_RULE.search(line.rest)
+                                  and not quiet(line.text).rstrip().endswith("."))
         for line in filled)
 
 
@@ -725,9 +600,16 @@ def read_agreement(text):
     """Split(pieces, left_out). Every character of the agreement is in one of the two."""
     if not text or not text.strip():
         return Split([], [])
-    lines = _read_lines(text)
+    lines, agreements = _read_lines(text)
     splitter = _Splitter(lines)
-    splitter.walk(0, 0, len(lines))
+    for first, end in agreements:
+        after = end
+        if len(agreements) > 1:  # a heading below the last number, like "Schedule 1", is not in that section
+            last = max((i for i in range(first, end) if {"number", "dotted"} & set(lines[i].marks)), default=end)
+            after = next((i for i in range(last, end) if lines[i].heading), end)
+        splitter.walk(first, first, after)
+        if after < end:
+            splitter.walk(after, after, end)
     sections = splitter.sections
 
     chunks = []  # (position in the list of sections, first line, end)
