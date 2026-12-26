@@ -1,0 +1,282 @@
+{
+  "check": "exam",
+  "date": "2026-12-25",
+  "source": {
+    "corpus": "CLAUDETTE / UNFAIR-ToS, 50 online terms of service in English",
+    "authors": "Marco Lippi, Przemyslaw Palka, Giuseppe Contissa, Francesca Lagioia, Hans-Wolfgang Micklitz, Giovanni Sartor, Paolo Torroni",
+    "paper": "CLAUDETTE: an automated detector of potentially unfair clauses in online terms of service. Artificial Intelligence and Law 27, 117-139 (2019). https://doi.org/10.1007/s10506-019-09243-2",
+    "url": "http://claudette.eui.eu/ToS.zip",
+    "license": "The authors' download has no license in it. LexGLUE and LegalBench, which republish the labelled sentences, give CC BY 4.0. The terms themselves belong to the companies."
+  },
+  "prompt": "agreement_classifier_g2.txt",
+  "fingerprint": "b9ce675b0593",
+  "seed": 2019,
+  "rules": {
+    "flagged": "the app says concerning",
+    "pass_percent": 90,
+    "levels": {
+      "2": "potentially unfair",
+      "3": "clearly unfair"
+    },
+    "others": "Flags on the other paragraphs are not all mistakes. The experts only marked what may be unfair under EU law, in 8 types. The app also warns about costs and other risks that are legal."
+  },
+  "documents": {
+    "Duolingo": {
+      "paragraphs": 43,
+      "unfair": 12,
+      "others": 12,
+      "not_matched": []
+    },
+    "eBay": {
+      "paragraphs": 58,
+      "unfair": 15,
+      "others": 15,
+      "not_matched": []
+    },
+    "WhatsApp": {
+      "paragraphs": 29,
+      "unfair": 9,
+      "others": 9,
+      "not_matched": []
+    },
+    "Yahoo": {
+      "paragraphs": 46,
+      "unfair": 14,
+      "others": 14,
+      "not_matched": []
+    },
+    "Microsoft": {
+      "paragraphs": 128,
+      "unfair": 22,
+      "others": 22,
+      "not_matched": [
+        "sentence 543 (marked): tagged nothing, label file ltd"
+      ]
+    }
+  },
+  "models": {
+    "google/gemini-3.8-flash": {
+      "temperature": 0,
+      "unfair": {
+        "paragraphs": 72,
+        "caught": 65,
+        "missed": 7
+      },
+      "clearly_unfair": {
+        "paragraphs": 21,
+        "caught": 20,
+        "missed": 1
+      },
+      "types": {
+        "a": {
+          "name": "Arbitration",
+          "all": {
+            "paragraphs": 5,
+            "caught": 5,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ch": {
+          "name": "Unilateral change",
+          "all": {
+            "paragraphs": 19,
+            "caught": 19,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "cr": {
+          "name": "Content removal",
+          "all": {
+            "paragraphs": 9,
+            "caught": 9,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 4,
+            "caught": 4,
+            "missed": 0
+          }
+        },
+        "j": {
+          "name": "Jurisdiction",
+          "all": {
+            "paragraphs": 7,
+            "caught": 6,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 7,
+            "caught": 6,
+            "missed": 1
+          }
+        },
+        "law": {
+          "name": "Choice of law",
+          "all": {
+            "paragraphs": 4,
+            "caught": 2,
+            "missed": 2
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ltd": {
+          "name": "Limitation of liability",
+          "all": {
+            "paragraphs": 17,
+            "caught": 16,
+            "missed": 1
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        },
+        "ter": {
+          "name": "Unilateral termination",
+          "all": {
+            "paragraphs": 21,
+            "caught": 21,
+            "missed": 0
+          },
+          "clearly_unfair": {
+            "paragraphs": 11,
+            "caught": 11,
+            "missed": 0
+          }
+        },
+        "use": {
+          "name": "Contract by using",
+          "all": {
+            "paragraphs": 13,
+            "caught": 10,
+            "missed": 3
+          },
+          "clearly_unfair": {
+            "paragraphs": 0,
+            "caught": 0,
+            "missed": 0
+          }
+        }
+      },
+      "misses": [
+        {
+          "id": "Duolingo piece 24",
+          "types": {
+            "ltd": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "eBay piece 1",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "eBay piece 40",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "eBay piece 58",
+          "types": {
+            "j": 3
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "WhatsApp piece 1",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "WhatsApp piece 23",
+          "types": {
+            "law": 2
+          },
+          "answer": "neutral"
+        },
+        {
+          "id": "Microsoft piece 104",
+          "types": {
+            "use": 2
+          },
+          "answer": "neutral"
+        }
+      ],
+      "others": {
+        "paragraphs": 72,
+        "flagged": 45,
+        "not_checked": 0,
+        "flagged_ids": [
+          "Duolingo piece 4",
+          "Duolingo piece 5",
+          "Duolingo piece 16",
+          "Duolingo piece 17",
+          "Duolingo piece 30",
+          "Duolingo piece 31",
+          "eBay piece 13",
+          "eBay piece 18",
+          "eBay piece 22",
+          "eBay piece 27",
+          "eBay piece 31",
+          "eBay piece 32",
+          "eBay piece 34",
+          "eBay piece 38",
+          "eBay piece 39",
+          "eBay piece 43",
+          "WhatsApp piece 4",
+          "WhatsApp piece 6",
+          "WhatsApp piece 7",
+          "WhatsApp piece 8",
+          "WhatsApp piece 9",
+          "WhatsApp piece 15",
+          "Yahoo piece 7",
+          "Yahoo piece 13",
+          "Yahoo piece 22",
+          "Yahoo piece 28",
+          "Yahoo piece 31",
+          "Yahoo piece 32",
+          "Yahoo piece 33",
+          "Yahoo piece 38",
+          "Yahoo piece 45",
+          "Microsoft piece 13",
+          "Microsoft piece 17",
+          "Microsoft piece 37",
+          "Microsoft piece 45",
+          "Microsoft piece 48",
+          "Microsoft piece 49",
+          "Microsoft piece 55",
+          "Microsoft piece 56",
+          "Microsoft piece 57",
+          "Microsoft piece 72",
+          "Microsoft piece 96",
+          "Microsoft piece 101",
+          "Microsoft piece 113",
+          "Microsoft piece 119"
+        ]
+      },
+      "cost_usd": 0.5569
+    }
+  }
+}
