@@ -448,12 +448,12 @@ def test_nothing_concerning_disappears(sorted_report):
         assert screen.count(f"Reason {n}.") == 2 and pdf.count(f"Reason {n}.") == times  # a card, and next to its words
 
 
-def test_with_a_few_concerning_ones_all_are_read_first(models, downloads):  # noqa: F811
+def test_with_a_few_concerning_ones_g2_says_which_can_wait(models, downloads):  # noqa: F811
     models.reply = lambda node, provider, text: some_can_wait(text) if node == "rater" else None
     app = check(TERMS)
     for text in (page_text(app), pdf_text(downloads[-1])):
-        assert "5 paragraphs to read first." in squash(text) and "0 worth knowing" in text
-        assert "Worth knowing" not in text
+        assert "3 paragraphs to read first." in squash(text) and "2 worth knowing" in text
+        assert "Worth knowing" in text
     assert "picks" not in nodes(models)
 
 

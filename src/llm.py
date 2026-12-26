@@ -45,8 +45,9 @@ FALLBACK_PROVIDER = "groq"
 
 MAX_OUTPUT_TOKENS = 2048
 
-# How long one call to the main model may take. After that it counts as failed.
-MAIN_SECONDS = 90
+# How long one call to the main model may take. After that it counts as failed. A real run
+# with 3 calls took 66 seconds, so 90 was too close.
+MAIN_SECONDS = 180
 
 # Sent with every OpenRouter call. "deny" means only providers that do not store the text
 # and do not train on it. When there is none, the call fails like any other.
@@ -124,16 +125,25 @@ class SlowBackup:
     when the wait would not fit in it. As many calls at once as the caller makes: it used
     to be one at a time, for the small limit of Groq, and that is too slow for this model.
 
-    Make one for each document. It only ever touches backup calls.
+    The time starts when the backup is first needed, so a main model that hangs takes
+    nothing from it. Make one for each document. It only ever touches backup calls.
     """
 
     def __init__(self, seconds):
         self.first_wait = Future()  # done as soon as it has to wait, for whoever tells the visitor
-        self._ends = time.monotonic() + seconds
+        self._seconds = seconds
+        self._ends = None  # not known before start()
         self._lock = threading.Lock()
+
+    def start(self):
+        """Start the time. Only the first one counts."""
+        with self._lock:
+            if self._ends is None:
+                self._ends = time.monotonic() + self._seconds
 
     def run(self, call):
         """call(seconds) makes the call and may take that long at most."""
+        self.start()
         while True:
             left = self._ends - time.monotonic()
             if left <= 0:
@@ -254,9 +264,37 @@ def _within(seconds, call):
     return done.result(timeout=seconds)
 
 
+def _log_call(step, paragraphs, seconds, result):
+    """One line in the server log for one call. Only our own name of the step, numbers, and
+    the type of an error. Never the payload or the reply, because those are the document."""
+    count = "paragraphs not counted" if paragraphs is None else f"{paragraphs} paragraph{'s' * (paragraphs != 1)}"
+    if isinstance(result, BaseException):
+        end = f"failed: {error_name(result)}"
+    else:
+        usage = getattr(result, "usage_metadata", None) or {}
+        thinking = (usage.get("output_token_details") or {}).get("reasoning")
+        used = [n if isinstance(n, int) else "?" for n in (usage.get("input_tokens"), usage.get("output_tokens"), thinking)]
+        # the provider counts the thinking as a part of what came out
+        end = "tokens: {} in, {} out, {} of those for thinking".format(*used)
+    # the line end is in the text, or two threads could end up on one line
+    print(f"  [call: {step}, {count}, {seconds:.1f}s, {end}]\n", end="", flush=True)
+
+
+def _logged(step, paragraphs, seconds, call):
+    """_within(), and a line in the log, also when the call fails."""
+    start = time.monotonic()
+    try:
+        result = _within(seconds, call)
+    except Exception as e:
+        _log_call(step, paragraphs, time.monotonic() - start, e)
+        raise
+    _log_call(step, paragraphs, time.monotonic() - start, result)
+    return result
+
+
 def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
                          fallback_model=None, fallback_provider=None, label="", primary=None,
-                         slow_backup=None, timeout=MAIN_SECONDS):
+                         slow_backup=None, timeout=MAIN_SECONDS, paragraphs=None):
     """Run a chain, and on ANY provider-level failure rebuild it on the fallback
     model and run it once more.
 
@@ -275,6 +313,9 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
 
     slow_backup: a SlowBackup, for a caller that would rather wait for the backup
     model than lose the call. Without it the backup gets one try, right away.
+
+    label and paragraphs: the name of the step and how many paragraphs are in this call,
+    for the server log. Never words from the document.
     """
     run = _current_run.get() or _Run()  # outside a run, nothing outlives this call
     model_name = model_name or main_model()
@@ -285,8 +326,8 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
     fb_provider = fallback_provider or FALLBACK_PROVIDER
 
     def one_try(seconds=timeout):
-        return _within(seconds, lambda: build_chain(
-            build_model(fb_model, fb_provider, timeout=seconds)).invoke(payload))
+        chain = build_chain(build_model(fb_model, fb_provider, timeout=seconds))
+        return _logged(f"{label or 'call'} on the backup", paragraphs, seconds, lambda: chain.invoke(payload))
 
     def run_backup():
         reply = slow_backup.run(one_try) if slow_backup else one_try()
@@ -303,7 +344,8 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
 
     try:
         model = build_model(model_name, provider, timeout=timeout) if primary is None else _with_providers(primary)
-        return _within(timeout, lambda: build_chain(model).invoke(payload))
+        chain = build_chain(model)
+        return _logged(label or "call", paragraphs, timeout, lambda: chain.invoke(payload))
     except Exception as e:
         if not fb_model or model_name == fb_model:
             raise
@@ -313,11 +355,13 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
         return run_backup()
 
 
-def ask_once(messages, label, most_tokens, most_seconds):
+def ask_once(messages, label, most_tokens, most_seconds, paragraphs=None):
     """One small call of the app that is not about a lease. Returns the text of the reply,
     and raises when the model and its backup both fail."""
+    backup = SlowBackup(2 * most_seconds)
+    backup.start()  # already now, so the backup gets what the first one leaves of it
     reply = invoke_with_fallback(
         lambda model: model.model_copy(update={"max_tokens": most_tokens}), messages,
         model_name=AGREEMENT_MODEL, provider=DEFAULT_PROVIDER, label=label, timeout=most_seconds,
-        slow_backup=SlowBackup(2 * most_seconds), **app_backup())  # what the first one leaves of it
+        slow_backup=backup, paragraphs=paragraphs, **app_backup())
     return str(reply.text)

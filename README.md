@@ -99,12 +99,12 @@ The app is `streamlit_app.py`. It works like this:
 1. It splits the document into its own paragraphs (`src/rag/splitter.py` for leases, `src/rag/agreement_splitter.py` for the rest).
 2. It sends them to the model five at a time, and asks it to rate each one (`src/raters.py`).
 3. If a paragraph comes back without a full rating, it asks for that one once more. A paragraph that still has no rating is shown as "not checked".
-4. It puts the concerning paragraphs first. In a lease, the worst harm is at the top. In another agreement with more than 12 of them, one last call compares them all and picks the ones to read first, 12 at most (`src/read_first.py`). The others are still in the report.
+4. It puts the concerning paragraphs first. In a lease, the worst harm is at the top. In another agreement, the ones to read first are at the top, 12 at most, and everyday limits come after them. With more than 12 concerning paragraphs, one last call compares them all and picks. With 12 or fewer, the rating itself says which ones can wait (`src/read_first.py`). The others are still in the report.
 5. It shows every paragraph on the screen and in a PDF.
 
 The order of harm in a lease is: you could lose your home, you could owe money with no upper limit, you give up a right, the landlord decides alone, you could owe a set amount. Home is first because it is the place where you stay and operate from. If you lose your home, you lose stability, safety and peace of mind.
 
-All models go through OpenRouter: `gemini-3.6-flash` for leases, `gemini-3.8-flash` for other agreements and for finding out what kind of document it is, and `claude-sonnet-5.6` as the backup for everything. The backup has its own key, so it also works when the main key has no money left. It gets 3 minutes for a document. When it has to wait, the app says so on the screen. The report also says that a backup model was used, and when both models failed.
+All models go through OpenRouter: `gemini-3.6-flash` for leases, `gemini-3.8-flash` for other agreements and for finding out what kind of document it is, and `claude-sonnet-5.6` as the backup for everything. The backup has its own key, so it also works when the main key has no money left. It gets 3 minutes for a document, counted from when it is first needed. When it has to wait, the app says so on the screen. The report also says that a backup model was used, and when both models failed.
 
 The API and `frontend/app.py` still use the older pipeline. The Reviewer, the vector search, LangGraph and MCP are only used there:
 
@@ -126,7 +126,7 @@ The Reviewer is an LLM-as-a-judge, and it has now been evaluated as one: 11/12 r
 - Structure-aware chunking with a fallback chain for documents that are not numbered
 - Model selection across seven candidates from five vendors
 - No tracing of documents: the app turns LangSmith off when it starts, also when an environment variable or a secret turns it on
-- Structured SQLite request logging: counts, times, and which model, prompt and app version made the report. Never any text of the document
+- Structured SQLite request logging: counts, times, and which model, prompt and app version made the report. Never any text of the document. The server log also has one line for each AI call: the step, the number of paragraphs, the seconds and the tokens
 - Streamlit app, and a FastAPI backend with Docker for the older pipeline
 
 ## What this does not do

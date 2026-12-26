@@ -1,6 +1,6 @@
 # When Gemini is down, the backup model does the whole document, as many calls at once
 # as Gemini gets. A rate limit there means wait and go on, not give up. After three
-# minutes it stops.
+# minutes it stops, counted from when the backup is first needed.
 #
 # Models and the clock are faked. No network, no cost, no real waiting.
 # Run: python -m pytest tests/test_slow_backup.py
@@ -218,6 +218,41 @@ def test_no_waiting_when_it_does_not_say_how_long(ai, clock, error):
     assert [name for name, _ in ai.calls].count("backup") == 2, "asked once more, as before"
 
 
+def test_the_three_minutes_start_when_the_backup_is_first_needed(ai, clock, one_at_a_time):
+    """Not at the start of the run: a main model that hangs would use them all up."""
+    def gemini(ids):
+        clock.now += 170
+        return None if ids[0] == PA[0].id else RuntimeError("it is down")
+
+    sent_at, start = [], clock.now
+
+    def backup(ids):
+        sent_at.append(clock.now - start)
+        clock.now += 70
+
+    ai.gemini, ai.backup = gemini, backup
+    result = rate(PA[:25])
+    assert sent_at == [340, 410, 480], "three calls fit in 180 seconds from 340 on"
+    assert [client.request_timeout for name, client in ai.clients if name == "backup"] == [180, 110, 40]
+    assert not_checked(result) == [p.id for p in PA[20:25]]
+
+
+def test_a_small_call_and_its_backup_still_share_one_time(ai, clock, monkeypatch):
+    """What kind of document, and what to read first: the backup gets what is left of twice the limit."""
+    clients = []
+
+    def invoke(self, messages, config=None, **kwargs):
+        clients.append(self)
+        clock.now += 25
+        if provider_of(self) == "openrouter":
+            raise RuntimeError("it is down")
+        return AIMessage(content="yes")
+
+    monkeypatch.setattr(ChatOpenAI, "invoke", invoke)
+    assert llm.ask_once([("human", "x")], "test", 10, 30) == "yes"
+    assert [client.request_timeout for client in clients] == [30, 35]
+
+
 # --- what the visitor is told ---
 
 def test_the_caller_is_told_once_and_on_its_own_thread(ai, clock, one_at_a_time):
@@ -286,13 +321,13 @@ def test_gemini_still_gets_six_calls_at_once(ai, clock):
     assert not_checked(rate()) == []
     assert sorted(ai.calls) == sorted(("gemini", [p.id for p in PA[i:i + 5]]) for i in range(0, 51, 5))
     assert clock.sleeps == []
-    assert {client.request_timeout for _, client in ai.clients} == {90}
+    assert {client.request_timeout for _, client in ai.clients} == {180}
 
 
 def test_a_long_run_on_gemini_is_not_stopped(ai, clock):
-    """Only one call has a limit, 90 seconds. All of them together have none."""
+    """Only one call has a limit, 180 seconds. All of them together have none."""
     def gemini(ids):
-        clock.now += 80
+        clock.now += 170
 
     ai.gemini = gemini
     assert not_checked(rate()) == []

@@ -175,10 +175,27 @@ def test_when_g2_says_that_all_of_them_can_wait_the_worst_are_still_first(choose
 
 
 @pytest.mark.parametrize("count", [0, 1, 12])
-def test_with_12_or_fewer_there_is_no_call_and_all_are_shown(chooser, count):
-    ratings = [r._replace(first=False) for r in MANY[:count]] + [Rating(f"piece {n}", "x", "neutral") for n in range(40, 60)]
-    assert [p.id for p in pick(ratings)] == [r.id for r in raters.concerning_worst_first(ratings)]
-    assert chooser.calls == []
+def test_with_12_or_fewer_there_is_no_call_and_g2_decides(chooser, count):
+    """Only a clear "no" can wait. An answer that is missing is not one."""
+    ratings = [r._replace(first=None if n == 2 else r.first) for n, r in enumerate(MANY[:count])]
+    ratings += [Rating(f"piece {n}", "x", "neutral") for n in range(40, 60)]
+    picked = [p.id for p in pick(ratings)]
+    assert picked == [r.id for r in raters.concerning_worst_first(ratings) if r.first is not False] or count == 1
+    assert len(picked) == {0: 0, 1: 1, 12: 7}[count] and chooser.calls == []
+
+
+@pytest.mark.parametrize("count", [1, 5, 12])
+def test_when_all_of_a_few_can_wait_only_the_worst_is_first(chooser, count):
+    ratings = [r._replace(first=False) for r in MANY[:count]]
+    assert [p.id for p in pick(ratings)] == [raters.concerning_worst_first(ratings)[0].id]
+    report, first = report_of(ratings, None)
+    assert len(first) == 1 and len(report.also) == count - 1 and chooser.calls == []
+
+
+def test_a_monthly_price_is_only_worth_knowing(chooser):
+    ratings = [concerning(1, "fixed_cost", first=False)._replace(reason="You pay $12 a month."), concerning(2, "fixed_cost")]
+    report, first = report_of(ratings, pick(ratings))
+    assert first == ["piece 2"] and [r.id for r in report.also] == ["piece 1"]
 
 
 def test_with_13_there_is_a_call(chooser):

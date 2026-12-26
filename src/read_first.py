@@ -19,7 +19,7 @@ from raters import _plain, _plain_id, concerning_worst_first
 
 PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "read_first_v1.txt"
 
-MOST = 12  # to read first. with this many concerning ones or fewer, there is nothing to choose
+MOST = 12  # to read first. with this many concerning ones or fewer, there is no call: by_rule() decides
 
 # room for the thinking too. tokens that are not used cost nothing.
 MOST_TOKENS = 12_000
@@ -69,13 +69,14 @@ def _checked(rows, concerning):
 
 
 def by_rule(ratings):
-    """The picks without this call: all of them when they are few. Otherwise the ones that
-    prompt g2 called "first", worst harm first."""
+    """The picks without this call: the ones that prompt g2 called "first", worst harm first.
+    Only a clear "no" can wait. When all of them can wait, there is still something to read
+    first: the worst one, or the worst 12 when there are more than 12."""
     concerning = concerning_worst_first(ratings)
-    if len(concerning) > MOST:
-        # only a clear "no" can wait. but when all of them can wait, the worst are still first
-        concerning = [r for r in concerning if r.first is not False] or concerning
-    return [Pick(r.id) for r in concerning[:MOST]]
+    first = [r for r in concerning if r.first is not False]
+    if not first:
+        first = concerning if len(concerning) > MOST else concerning[:1]
+    return [Pick(r.id) for r in first[:MOST]]
 
 
 def pick_first(ratings, pieces, document_type):
@@ -84,7 +85,7 @@ def pick_first(ratings, pieces, document_type):
     if len(concerning) > MOST:
         try:
             reply = ask_once([SystemMessage(load_rules(document_type)), HumanMessage(_as_input(concerning, pieces))],
-                             "read first", MOST_TOKENS, MOST_SECONDS)
+                             "read first", MOST_TOKENS, MOST_SECONDS, len(concerning))
             if picks := _checked(extract_json(reply, "first")["first"], concerning):
                 return picks
             why = "no id that can be used"

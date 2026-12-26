@@ -190,7 +190,7 @@ def test_when_the_main_model_never_answers_the_backup_does_it(hangs, start):
     app = start()
     assert not app.exception and "a backup model did its work" in page_text(app)
     assert "Not checked" not in {label for _, label in map_of(app)}
-    assert 90 in limits and max(limits) <= 180
+    assert 180 in limits and max(limits) <= 180
 
 
 @pytest.mark.parametrize("start", [lease, terms])
@@ -308,6 +308,63 @@ def test_a_log_that_cannot_be_written_does_not_cost_the_report(log, monkeypatch,
 # --- 5. errors ---
 
 SECRET = "Zebra Lane 42"  # words of a document
+CALL = re.compile(r"  \[call: (rater|document type|read first)( on the backup)?, "
+                  r"(paragraphs not counted|\d+ paragraphs?), \d+\.\ds, "
+                  r"(tokens: (?:\d+|\?) in, (?:\d+|\?) out, (?:\d+|\?) of those for thinking|failed: \w+( \d+)?)\]")
+
+
+def call_lines(said):
+    """[(step, backup, paragraphs, how it ended)]. Every line about a call has this exact form."""
+    lines = [line for line in said.split("\n") if "[call" in line]
+    assert all(CALL.fullmatch(line) for line in lines), lines
+    return [CALL.fullmatch(line).group(1, 2, 3, 4) for line in lines]
+
+
+def test_every_call_is_one_line_in_the_server_log(wire, monkeypatch, capsys):  # noqa: F811
+    """With the tokens as they come from OpenRouter, through the real client."""
+    from test_backup import http
+    real = http.Client.send
+
+    def send(self, request, **kwargs):
+        response = real(self, request, **kwargs)
+        if response.status_code != 200:
+            return response
+        usage = {"prompt_tokens": 3210, "completion_tokens": 1450, "total_tokens": 4660,
+                 "completion_tokens_details": {"reasoning_tokens": 900}}
+        return http.Response(200, request=request, json={**response.json(), "usage": usage})
+
+    monkeypatch.setattr(http.Client, "send", send)
+    used = "tokens: 3210 in, 1450 out, 900 of those for thinking"
+    rate_lease()
+    assert sorted(call_lines(capsys.readouterr().out)) == [("rater", None, "5 paragraphs", used)] * 3
+    document_types.find_type(SECRET)
+    said = capsys.readouterr().out
+    assert call_lines(said) == [("document type", None, "paragraphs not counted", used)] and SECRET not in said
+    monkeypatch.setattr(raters, "WORKERS", 1)
+    wire.refuse = lambda key: (402, {"error": {"message": SECRET}}) if key == MAIN_KEY else None
+    rate_lease()
+    said = capsys.readouterr().out
+    assert call_lines(said) == [("rater", None, "5 paragraphs", "failed: APIStatusError 402"),
+                                *[("rater", " on the backup", "5 paragraphs", used)] * 3] and SECRET not in said
+
+
+def test_the_line_of_what_to_read_first_and_of_a_call_without_tokens(models, capsys):  # noqa: F811
+    from test_long_report import long_agreement
+    models.reply = lambda node, provider, text: rows(text, first=True, reason=SECRET) if node == "rater" else None
+    check(long_agreement(5) + "\n\n" + SECRET)
+    said = capsys.readouterr().out
+    lines, none = call_lines(said), "tokens: ? in, ? out, ? of those for thinking"
+    raters_, others = [x for x in lines if x[0] == "rater"], [x for x in lines if x[0] != "rater"]
+    count = sum(int(x[2].split()[0]) for x in raters_)
+    assert others == [("document type", None, "paragraphs not counted", none),
+                      ("read first", None, f"{count} paragraphs", none)] and count > 12
+    assert SECRET not in said
+
+
+def test_a_call_that_hangs_has_a_line_too(hangs, capsys):
+    hangs(lambda node, provider: provider == "openrouter")
+    lease()
+    assert ("rater", None, "5 paragraphs", "failed: TimeoutError") in call_lines(capsys.readouterr().out)
 
 
 def test_a_visitor_never_sees_code_or_a_path(tmp_path):

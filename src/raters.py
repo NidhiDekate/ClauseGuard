@@ -49,7 +49,7 @@ PARAGRAPHS_PER_CALL = {"A": 1, "B": None, "C": 5}
 
 WORKERS = 6  # same as MAX_CONCURRENT_CALLS in src/agents/graph.py
 
-# how long one document may take once the backup model is used, counted from the start.
+# how long the backup model may take for one document, counted from when it is first needed.
 # streamlit_app.py tells the visitor "3 minutes". a run on Gemini has no limit as a whole,
 # only each call has one: MAIN_SECONDS in src/llm.py.
 BACKUP_SECONDS = 180
@@ -180,7 +180,7 @@ def _ask(group, by_id, slow_backup, rules):
         reply = invoke_with_fallback(
             lambda model: prompt | model.model_copy(update={"max_tokens": room}),
             {"paragraphs": _as_input(group, by_id)}, label="rater", slow_backup=slow_backup,
-            **rules.model, **app_backup())
+            paragraphs=len(group), **rules.model, **app_backup())
         return str(reply.text), None
     except Exception as e:
         # any failure costs this call, never the paragraphs in it.
