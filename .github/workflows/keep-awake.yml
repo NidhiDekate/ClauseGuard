@@ -2,7 +2,7 @@ name: keep the app awake
 
 # The free Streamlit server puts the app to sleep after 12 hours without a visitor.
 # This opens the page every 6 hours, and wakes it up if it is already asleep.
-# It never clicks Analyze, so it costs nothing.
+# It never clicks the button that starts a check, so it costs nothing.
 
 on:
   schedule:
@@ -35,6 +35,9 @@ jobs:
           from playwright.sync_api import sync_playwright
 
           MINUTES = 8
+          # the button that starts a check, by its name now and its older names.
+          # tests/test_keep_awake.py checks that the app still has one of these
+          START = re.compile(r"^\s*(Check my document|Start review|Analyze)\s*$")
 
           with sync_playwright() as p:
               page = p.chromium.launch().new_page()
@@ -48,7 +51,7 @@ jobs:
                       button.first.click()
                       woke = True
                   # the app itself is inside a frame of the page
-                  if any(f.get_by_role("button", name="Analyze").count() for f in page.frames):
+                  if any(f.get_by_role("button", name=START).count() for f in page.frames):
                       page.wait_for_timeout(20_000)
                       print("The app is awake.")
                       sys.exit(0)

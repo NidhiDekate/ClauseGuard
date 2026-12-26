@@ -14,7 +14,7 @@
 import html
 import re
 
-from report_words import ALSO, ALSO_LINE, GROUPS, NOT_CHECKED, NOT_CHECKED_LINE, NOTHING_FOUND, REST, reason_of
+from report_words import ALSO, ALSO_LINE, GROUPS, NOT_CHECKED, NOT_CHECKED_LINE, NOTHING_FOUND, READ_THE_WORDS, REST, reason_of
 
 LOGO = ('<svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" fill="none"><path d="M13 2.5 22.5 6v7c0 5.2-3.9 '
         '9-9.5 10.5C7.4 22 3.5 18.2 3.5 13V6z" fill="#e8651a"></path><path d="M8.5 10h9M8.5 13.5h9M8.5 17h5" '
@@ -60,11 +60,14 @@ def how_many(count):
 
 FIRST_TOP = (
     f'<div class="cg-head"><div class="cg-in"><div class="cg-top"><div class="cg-logo">{LOGO}<span>ClauseGuard</span></div>'
-    f'<div class="cg-not">Not legal advice</div></div>{heading(1, "Review an agreement")}'
-    '<p class="cg-lead">Every paragraph is read and rated. You see the serious ones first, each with its exact wording.'
-    '</p></div></div>')
+    f'<div class="cg-not">Not legal advice</div></div>'
+    f'{heading(1, "See what could cost you before you sign or click Accept")}'
+    '<p class="cg-lead">Use it for a lease, terms and conditions, a job contract, an insurance policy or another contract. '
+    'ClauseGuard reads every paragraph and shows what you could lose, pay or give up.</p></div></div>')
 BEFORE_YOU_START = (
     f'<div class="cg-before">{heading(2, "Before you start")}'
+    '<p>This is an early version. It still warns too often, and an explanation can leave out an exception. Always read the '
+    'original words.</p>'
     '<p>Remove names, addresses and account numbers. The text is sent to outside AI providers.</p>'
     '<p>Do not use client documents.</p>'
     '<p>AI can miss things or get them wrong. This shows what a clause could cost, not whether it is legal in your '
@@ -145,7 +148,7 @@ def _fold(title, line, cards):
 def _findings(report, places):
     out = []
     if report.first:
-        out.append(heading(2, report.words.worst_first))
+        out.append(f"{heading(2, report.words.worst_first)}<p>{READ_THE_WORDS}</p>")
     elif report.big:
         out.append(heading(2, "What we found") + f'<div class="cg-white cg-nothing">{NOTHING_FOUND}</div>')
     for head, group in report.worst_first:

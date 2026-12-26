@@ -86,7 +86,7 @@ else:
     import logging_db
     logging_db.log_request = lambda *args, **kwargs: None
     app.radio[0].set_value("Use a sample").run()
-    next(b for b in app.button if b.label == "Start review").click().run()
+    next(b for b in app.button if b.label == "Check my document").click().run()
     assert "report" in app.session_state.saved
 print("calls", len(calls) > 0, "traces", len(traces) > 0)
 """

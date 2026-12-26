@@ -120,7 +120,7 @@ def show_report(saved):
             if saved["pdf"]:
                 st.download_button("Download report", saved["pdf"], file_name="clauseguard_report.pdf",
                                    mime="application/pdf", width="stretch")
-            st.button("New review", on_click=new_review, width="stretch")
+            st.button("Check another document", on_click=new_review, width="stretch")
             st.markdown(screen_html.panel_end(saved["elapsed"]), unsafe_allow_html=True)
         with beside, st.container(key="beside"):
             if not saved["pdf"]:
@@ -153,7 +153,7 @@ with left, st.container(key="source"):
     choice = st.radio("Source", [PASTE, UPLOAD, SAMPLE], horizontal=True, label_visibility="collapsed",
                       key=f"source_{review_number}")
     if choice == PASTE:
-        document_text = st.text_area("Agreement text", height=400, placeholder="Paste the full text",
+        document_text = st.text_area("Your document", height=400, placeholder="Paste the full text here",
                                      key=f"text_{review_number}")
         document_name = "Pasted text"
     elif choice == UPLOAD:
@@ -178,9 +178,8 @@ with left, st.container(key="source"):
 
 with right:
     with st.container(key="start"):
-        kind_choice = st.selectbox("Agreement type", [FIND_OUT, *TYPES_BY_CHOICE], key=f"kind_{review_number}",
-                                   format_func=lambda c: "Detect automatically" if c == FIND_OUT else c)
-        clicked = st.button("Start review", type="primary", width="stretch")
+        kind_choice = st.selectbox("What kind of document is it?", [FIND_OUT, *TYPES_BY_CHOICE], key=f"kind_{review_number}")
+        clicked = st.button("Check my document", type="primary", width="stretch")
         messages = st.container()  # everything there is to say about this click
     st.markdown(screen_html.BEFORE_YOU_START, unsafe_allow_html=True)
 
@@ -327,11 +326,11 @@ if fallbacks:
 # the screen and the PDF both show this, so the words are only written once.
 if kind is LEASE:
     # the visitor can say that it is a lease when the words do not. then the report says so
-    report = build_report(ratings, document_text, used_backup=bool(fallbacks), failed=result.failed,
+    report = build_report(ratings, document_text, used_backup=bool(fallbacks), failed=result.failed, limit=result.limit,
                           checked_anyway=kind_choice == LEASE.choice and not looks_like_a_lease(document_text))
 else:
     report = build_agreement_report(ratings, pieces, kind, left_out, used_backup=bool(fallbacks),
-                                    checked_anyway=checked_anyway, failed=result.failed, picks=picks)
+                                    checked_anyway=checked_anyway, failed=result.failed, limit=result.limit, picks=picks)
 now = datetime.now(timezone.utc)
 try:
     pdf = report_pdf.make_pdf(document_name, f"{now:%B} {now.day}, {now.year} (UTC)", elapsed, report,

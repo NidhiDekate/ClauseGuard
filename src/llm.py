@@ -49,6 +49,9 @@ MAX_OUTPUT_TOKENS = 2048
 # with 3 calls took 66 seconds, so 90 was too close.
 MAIN_SECONDS = 180
 
+# What a provider answers when there is no credit left, or a limit is reached.
+REFUSED = {402, 403, 429}
+
 # Sent with every OpenRouter call. "deny" means only providers that do not store the text
 # and do not train on it. When there is none, the call fails like any other.
 # To also ask for zero data retention, add "zdr": True next to "data_collection".
@@ -69,6 +72,9 @@ class _Run:
         # SAME model, which is the exact thing docs/11 argues against, with
         # nothing on screen to say it had happened.
         self.fallbacks = []
+
+        # The HTTP status of every call that failed. None is an error without one, like a timeout.
+        self.failed = {"main": set(), "backup": set()}
 
 
 # Both used to be module level, so every visitor shared them: one person's Groq
@@ -105,6 +111,13 @@ def in_this_run(fn):
         finally:
             _current_run.reset(token)
     return wrapped
+
+
+def both_refused():
+    """True when every failed call of this run was refused for a limit or for credit, by the
+    main model and by the backup. A call that hangs or a provider that is down is not that."""
+    run = _current_run.get()
+    return run is not None and all(statuses and statuses <= REFUSED for statuses in run.failed.values())
 
 
 def _asked_to_wait(error):
@@ -280,13 +293,14 @@ def _log_call(step, paragraphs, seconds, result):
     print(f"  [call: {step}, {count}, {seconds:.1f}s, {end}]\n", end="", flush=True)
 
 
-def _logged(step, paragraphs, seconds, call):
-    """_within(), and a line in the log, also when the call fails."""
+def _logged(step, paragraphs, seconds, call, failed):
+    """_within(), and a line in the log, also when the call fails. Then its status goes in failed."""
     start = time.monotonic()
     try:
         result = _within(seconds, call)
     except Exception as e:
         _log_call(step, paragraphs, time.monotonic() - start, e)
+        failed.add(getattr(e, "status_code", None))
         raise
     _log_call(step, paragraphs, time.monotonic() - start, result)
     return result
@@ -327,7 +341,8 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
 
     def one_try(seconds=timeout):
         chain = build_chain(build_model(fb_model, fb_provider, timeout=seconds))
-        return _logged(f"{label or 'call'} on the backup", paragraphs, seconds, lambda: chain.invoke(payload))
+        return _logged(f"{label or 'call'} on the backup", paragraphs, seconds, lambda: chain.invoke(payload),
+                       run.failed["backup"])
 
     def run_backup():
         reply = slow_backup.run(one_try) if slow_backup else one_try()
@@ -345,7 +360,7 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
     try:
         model = build_model(model_name, provider, timeout=timeout) if primary is None else _with_providers(primary)
         chain = build_chain(model)
-        return _logged(label or "call", paragraphs, timeout, lambda: chain.invoke(payload))
+        return _logged(label or "call", paragraphs, timeout, lambda: chain.invoke(payload), run.failed["main"])
     except Exception as e:
         if not fb_model or model_name == fb_model:
             raise

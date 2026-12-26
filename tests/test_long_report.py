@@ -68,6 +68,17 @@ def test_the_list_starts_on_page_1_with_whole_sentences(model, parts, words):  #
         assert found == [0] * 12
 
 
+def test_the_line_about_the_original_words_adds_one_page_at_most():
+    """The pages are the ones of version 1.1, without that line. The first got one more."""
+    for parts, count, pages in ((25, 12, 8), (15, 12, 6), (5, 7, 5), (1, 2, 2)):
+        pieces = split_agreement(long_agreement(parts))
+        ratings = [Rating(p.id, p.text, "concerning" if n < count else "neutral", "right" if n < count else None, ("other",),
+                          f"Because of rule {n} " + "something costly " * 11, first=n < count or None) for n, p in enumerate(pieces)]
+        now = pages_of(build_agreement_report(ratings, pieces, TERMS))
+        assert pages <= len(now) <= pages + 1
+        assert "Read these first Read the original words too. An explanation can leave out an exception. 1." in now[0]
+
+
 def test_the_page_numbers_on_page_1_are_right(model):  # noqa: F811
     report = long_report(model)
     pages = pages_of(report)
@@ -117,7 +128,7 @@ def test_the_warning_is_never_alone_after_one_very_long_paragraph():
         piece = Piece("piece 1", "1. RULE. You pay." + " word" * words, "1", "RULE")
         report = build_agreement_report([Rating("piece 1", piece.text, "concerning", "right", ("other",), "Bad.", first=True)],
                                         [piece], TERMS)
-        assert ends_well(report).count("word") == words, "text was lost"
+        assert len(re.findall(r"\bword\b", ends_well(report))) == words, "text was lost"
 
 
 @pytest.mark.parametrize("name", [n for n in DOCUMENTS if n != "recipe"])

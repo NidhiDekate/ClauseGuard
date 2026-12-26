@@ -23,6 +23,10 @@
 # Not recorded again for the line at the end of the PDF that says what made the report. It is
 # taken out before comparing, like the date, so everything else in the PDF is still compared.
 #
+# Also not recorded again for two sentences of version 1.2: the one about the original words
+# is taken out, and the one about the limit for today is changed back into the old message.
+# tests/test_new_look.py and tests/test_backup.py check those two.
+#
 # Models are faked, see test_failures.py. No network, no cost.
 # Run: python -m pytest tests/test_lease_unchanged.py
 # Do not record again to make a test pass. Only when a lease is meant to change:
@@ -64,6 +68,10 @@ def fingerprint(value):
 
 def same_every_time(text):
     text = re.sub(r"Main model: \S+\. Prompt: v9\. ClauseGuard version: [\d.]+\.\n", "", text)
+    text = re.sub(r"Read the original words too\. An explanation can leave out an exception\.\n?", "", text)
+    text = re.sub(r"ClauseGuard has reached its limit for today\.(\*\*)? Please try again tomorrow\. This says nothing about "
+                  r"your\s+document\.",
+                  r"Nothing was checked.\1 None of the AI models worked. That says nothing about your lease.", text)
     text = re.sub(r"Analyzed in [\d.]+s", "Analyzed in 0s", text)
     return re.sub(r"[A-Z][a-z]+ \d+, \d{4} \(UTC\)", "TODAY", text)
 
@@ -76,7 +84,7 @@ def findings(report):
 
 
 def record(lease, reply, monkeypatch):
-    """What one lease does, from the click on Start review to the last line of the PDF."""
+    """What one lease does, from the click on Check my document to the last line of the PDF."""
     calls, pdfs = [], []
 
     def invoke_on(provider_of):

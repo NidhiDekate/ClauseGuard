@@ -288,7 +288,7 @@ def test_the_picks_are_in_full_and_the_others_are_below(long_run):
 def test_page_1_is_the_list_of_reasons(long_run):
     first = squash(reader(long_run[2]).pages[0].extract_text())
     listed = first[first.index("Read these first"):]
-    assert re.match(r"Read these first 1\. Because of part 8 you pay \$5, always\. Page \d+ "
+    assert re.match(r"Read these first Read the original words too\. An explanation can leave out an exception\. 1\. Because of part 8 you pay \$5, always\. Page \d+ "
                     r"2\. Because of part 1 you pay \$5, always\. Page \d+ 3\. Because of part 12 ", listed)
     titles = [long_run[0].session_state.saved["report"].titles[i] for i in ("piece 8", "piece 1", "piece 12")]
     assert not any(title in first for title in titles), "a sentence says more than a title"

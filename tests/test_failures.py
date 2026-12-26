@@ -135,7 +135,7 @@ def click(app, label):
 
 
 def start(app):
-    return click(app, "Start review")
+    return click(app, "Check my document")
 
 
 def analyze():

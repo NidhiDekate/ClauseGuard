@@ -90,7 +90,7 @@ def test_pdf_has_every_section_in_order(models, downloads):  # noqa: F811
 
 
 # on the screen only, because it is about using the screen or is said in other words in the PDF
-ONLY_ON_SCREEN = r"Lease|Terms and conditions|Read for .*|New review|What we found|In the (lease|agreement)|Show the rest of this paragraph|(Not checked|Worth " \
+ONLY_ON_SCREEN = r"Lease|Terms and conditions|Read for .*|Check another document|What we found|In the (lease|agreement)|Show the rest of this paragraph|(Not checked|Worth " \
                  r"knowing|Everything else we read): \d+ paragraphs?|(Not checked\. )?Read this one yourself\."
 
 

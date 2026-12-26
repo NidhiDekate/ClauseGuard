@@ -23,11 +23,11 @@ def open_app():
 
 
 def kind_box(app):
-    return next(s for s in app.selectbox if s.label == "Agreement type")
+    return next(s for s in app.selectbox if s.label == "What kind of document is it?")
 
 
 def new_review(app):
-    return click(app, "New review")
+    return click(app, "Check another document")
 
 
 def choose(app, source):
@@ -168,7 +168,8 @@ def test_unreadable_file_gets_a_friendly_message(models, data):  # noqa: F811
 
 def test_first_screen_says_what_it_does(models):  # noqa: F811
     text = page_text(open_app())
-    for phrase in ("Review an agreement", "Every paragraph is read and rated.", "Not legal advice",
+    for phrase in ("See what could cost you before you sign or click Accept", "ClauseGuard reads every paragraph", "Not legal advice",
+                   "This is an early version. It still warns too often",
                    "Remove names, addresses and account numbers. The text is sent to outside AI providers.",
                    "Do not use client documents.", "AI can miss things or get them wrong.",
                    "This is an educational AI engineering project."):

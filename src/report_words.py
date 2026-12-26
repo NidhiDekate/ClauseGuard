@@ -62,12 +62,16 @@ MAY_BE_WRONG = "These results may be wrong."
 
 WORST_FIRST = "Worst first"
 READ_FIRST = "Read these first"
+# right under both of these
+READ_THE_WORDS = "Read the original words too. An explanation can leave out an exception."
 ALSO = "Worth knowing"
 ALSO_LINE = "These could cost you something too, but they are less urgent."
 NOT_CHECKED = "Not checked"
 NOT_CHECKED_LINE = "The AI gave no rating for these, so we cannot say anything about them. Read them yourself."
 REST = "Everything else we read"
 REST_LINE = "Shorter, because we found nothing concerning here."
+LIMIT_REACHED = ("ClauseGuard has reached its limit for today.",
+                 "Please try again tomorrow. This says nothing about your document.")
 NOTHING_FOUND = "Nothing concerning was found. The AI can miss things, so read the important parts yourself."
 
 
@@ -206,7 +210,7 @@ def _name_of(text):
 
 
 def _notices(ratings, not_checked, not_found, left_out, used_backup, checked_anyway, words, numbers, titles,
-             own_numbers, failed):
+             own_numbers, failed, limit):
     out = []
 
     def names(some):
@@ -224,7 +228,9 @@ def _notices(ratings, not_checked, not_found, left_out, used_backup, checked_any
             and len(topics_not_found(ratings)) == len(TOPICS)):
         out.append(Notice("warning", "This document may not be a lease.",
                           "We did not find any of the usual lease topics."))
-    if len(not_checked) == len(ratings):
+    if limit and len(not_checked) == len(ratings):
+        out.append(Notice("error", *LIMIT_REACHED))
+    elif len(not_checked) == len(ratings):
         why = "None of the AI models worked." if len(failed) == len(ratings) else "The AI models gave no usable answer."
         out.append(Notice("error", "Nothing was checked.", f"{why} That says nothing about your {words.thing}."))
     else:
@@ -251,11 +257,12 @@ def _notices(ratings, not_checked, not_found, left_out, used_backup, checked_any
     return out
 
 
-def build_report(ratings, lease_text, used_backup=False, checked_anyway=False, failed=()):
+def build_report(ratings, lease_text, used_backup=False, checked_anyway=False, failed=(), limit=False):
     """Everything the screen and the PDF show, from the ratings of rate_lease().
 
     checked_anyway: the text did not look like a lease, and the visitor said it is one.
     failed: ids of the paragraphs for which no model worked.
+    limit: True when that is because the money or the limit for today is used up.
     """
     # which topics a paragraph gets changes between runs, so the lease's own words
     # must agree before we say that nothing was found.
@@ -263,7 +270,7 @@ def build_report(ratings, lease_text, used_backup=False, checked_anyway=False, f
     if all(r.label is None for r in ratings):
         not_found = []  # nothing was read, so nothing was looked for
     return _report(ratings, LEASE_WORDS, {r.id: number_of(r) for r in ratings}, {r.id: title_of(r) for r in ratings},
-                   not _no_numbers(ratings), used_backup, checked_anyway, not_found, failed=failed,
+                   not _no_numbers(ratings), used_backup, checked_anyway, not_found, failed=failed, limit=limit,
                    kind=LEASE.name, person=LEASE.person, end_notes=(NOT_FINISHED_TESTING,),
                    top_line=MAY_NOT_BE_A_LEASE if checked_anyway else "")
 
@@ -300,7 +307,7 @@ def _same_points(picks, numbers, titles):
 
 
 def build_agreement_report(ratings, pieces, document_type, left_out=(), used_backup=False, checked_anyway=False,
-                           failed=(), picks=None):
+                           failed=(), limit=False, picks=None):
     """The same for the ratings of rate_agreement(). pieces and left_out are from read_agreement().
 
     checked_anyway: the text did not look like an agreement, and the visitor ticked the box.
@@ -314,7 +321,7 @@ def build_agreement_report(ratings, pieces, document_type, left_out=(), used_bac
                for n, p in enumerate(pieces, start=1)}
     titles = {p.id: _titles(p) for p in pieces}
     return _report(ratings, AGREEMENT_WORDS, numbers, titles, own_numbers, used_backup,
-                   checked_anyway, not_found=[], left_out=left_out, failed=failed, first=first,
+                   checked_anyway, not_found=[], left_out=left_out, failed=failed, limit=limit, first=first,
                    reasons=tuple(" ".join(reason_of(r).split()) for r in first), same=_same_points(picks, numbers, titles),
                    kind=document_type.name, person=document_type.person,
                    read_as=f"Read as: {document_type.name}, for {document_type.person}.",
@@ -323,7 +330,7 @@ def build_agreement_report(ratings, pieces, document_type, left_out=(), used_bac
 
 
 def _report(ratings, words, numbers, titles, own_numbers, used_backup, checked_anyway, not_found, left_out=(),
-            failed=(), first=None, **more):
+            failed=(), limit=False, first=None, **more):
     """first: the ones to read first, in order. None is a lease, which shows all of them by harm."""
     not_checked = [r for r in ratings if r.label is None]
     concerning = concerning_worst_first(ratings)
@@ -352,5 +359,5 @@ def _report(ratings, words, numbers, titles, own_numbers, used_backup, checked_a
         rest_line=REST_LINE + number_line,
         not_found=not_found,
         notices=_notices(ratings, not_checked, not_found, left_out, used_backup, checked_anyway, words, numbers,
-                         titles, own_numbers, failed),
+                         titles, own_numbers, failed, limit),
         numbers=numbers, titles=titles, words=words, **more)

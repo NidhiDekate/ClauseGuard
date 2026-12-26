@@ -102,7 +102,7 @@ def count_type_call(used_this_visit=0):
     if used_this_visit >= MAX_TYPE_CALLS_PER_VISIT:
         raise UsageLimitError(
             f"ClauseGuard has looked for the type {MAX_TYPE_CALLS_PER_VISIT} times in this visit, and that is the most "
-            "it can do. Choose the agreement type above, then click Start review.")
+            "it can do. Choose the kind of document above, then click Check my document.")
     return used_this_visit + 1
 
 

@@ -192,13 +192,80 @@ BACKUP_LINE = "a backup model did its work"
 
 @pytest.mark.parametrize("start", [analyze, lambda: check(DOCUMENTS["terms"], "Terms and conditions")], ids=["lease", "terms"])
 def test_when_both_fail_the_report_says_so(models, downloads, start):  # noqa: F811
-    models.reply = lambda node, provider, text: rate_limit()
+    models.reply = lambda node, provider, text: RuntimeError("down in organization org_SECRET")
     app = start()
     for text in (page_text(app).replace("**", ""), pdf_text(downloads[-1])):
         assert "Nothing was checked. None of the AI models worked." in text
         assert BACKUP_LINE not in text, "it did not"
         assert "org_SECRET" not in text
     assert {label for _, label in map_of(app)} == {"Not checked"}
+
+
+LIMIT = ("ClauseGuard has reached its limit for today. Please try again tomorrow. "
+         "This says nothing about your document.")
+NOTHING = "Nothing was checked."
+
+
+class Failed(Exception):
+    def __init__(self, status):
+        super().__init__("org_SECRET")
+        self.status_code = status
+
+
+def failed(status):
+    return rate_limit() if status == 429 else TimeoutError("org_SECRET") if status is None else Failed(status)
+
+
+LEASE_OR_TERMS = pytest.mark.parametrize(
+    "start", [analyze, lambda: check(DOCUMENTS["terms"], "Terms and conditions")], ids=["lease", "terms"])
+
+
+@LEASE_OR_TERMS
+@pytest.mark.parametrize("main, backup", [(402, 402), (403, 429), (429, 403), (402, 429)])
+def test_when_both_refuse_for_money_or_a_limit_the_report_says_so(models, downloads, start, main, backup):  # noqa: F811
+    models.reply = lambda node, provider, text: failed(main if provider == "openrouter" else backup)
+    app = start()
+    for text in (page_text(app).replace("**", ""), pdf_text(downloads[-1])):
+        assert LIMIT in text and NOTHING not in text and "org_SECRET" not in text
+    assert {label for _, label in map_of(app)} == {"Not checked"}
+
+
+@LEASE_OR_TERMS
+@pytest.mark.parametrize("main, backup", [(402, 500), (503, 429), (402, None), (None, 402), (401, 401), (404, 402), (500, 500)])
+def test_any_other_failure_keeps_its_message(models, downloads, start, main, backup):  # noqa: F811
+    models.reply = lambda node, provider, text: failed(main if provider == "openrouter" else backup)
+    app = start()
+    for text in (page_text(app).replace("**", ""), pdf_text(downloads[-1])):
+        assert f"{NOTHING} None of the AI models worked." in text and "limit for today" not in text
+
+
+def test_the_limit_is_only_said_when_nothing_was_checked(models, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(raters, "WORKERS", 1)
+    models.reply = lambda node, provider, text: failed(402) if provider == "openrouter" or 'id="7"' in text else None
+    text = page_text(analyze())
+    assert "limit for today" not in text and "Not checked, because none of the AI models worked." in text
+
+
+def test_an_answer_that_cannot_be_used_is_not_a_limit(models, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(raters, "WORKERS", 1)
+    models.reply = lambda node, provider, text: failed(402) if provider == "openrouter" or 'id="7"' in text else "I do not know."
+    text = page_text(analyze())
+    assert "limit for today" not in text and "The AI models gave no usable answer." in text
+
+
+def test_without_a_backup_it_is_not_both(models, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("OPENROUTER_BACKUP_API_KEY")
+    models.reply = lambda node, provider, text: failed(402)
+    assert "None of the AI models worked." in page_text(analyze())
+
+
+def test_one_visitor_does_not_change_the_message_of_the_next(wire):
+    wire.refuse = lambda key: NO_MONEY
+    assert rate_lease()[0].limit and rate_terms()[0].limit
+    wire.refuse = lambda key: (500, {"error": {"message": "down"}})
+    assert not rate_lease()[0].limit
+    wire.refuse = lambda key: None
+    assert not rate_lease()[0].limit
 
 
 def test_when_both_fail_for_a_part_the_report_says_which(models, downloads, monkeypatch):  # noqa: F811

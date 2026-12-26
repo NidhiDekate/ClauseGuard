@@ -15,7 +15,7 @@ from pathlib import Path
 
 from fpdf import FPDF
 
-from report_words import ALSO, LEASE_WORDS, NOT_CHECKED, NOT_CHECKED_LINE, REST, Notice, reason_of
+from report_words import ALSO, LEASE_WORDS, NOT_CHECKED, NOT_CHECKED_LINE, READ_THE_WORDS, REST, Notice, reason_of
 
 # Carlito ("Sans") is for our words, Caladea ("Lease") for the lease's words.
 FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
@@ -269,10 +269,14 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
 
     red = RUST
 
+    def list_heading():
+        text(report.words.worst_first, 15, 7, True, NAVY)
+        text(READ_THE_WORDS, 10.5, 5)
+
     def the_list(most):
         """The concerning ones that are in full on the next pages, with their page."""
-        make_room(24)
-        text(report.words.worst_first, 15, 7, True, NAVY)
+        make_room(29)
+        list_heading()
         pdf.ln(0.5)
         shown, row_h = 0, 7.8
         for heading, group in report.worst_first:
@@ -297,8 +301,8 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
     def the_reasons():
         """What to read first, in whole sentences, with the page where the rest of it is. It
         may go on to the next page, but a sentence is never cut in two."""
-        make_room(8.5 + height(top_reasons[0], REASONS[1][0], REASONS[1][1], w=width - 28))
-        text(report.words.worst_first, 15, 7, True, NAVY)
+        make_room(13.5 + height(top_reasons[0], REASONS[1][0], REASONS[1][1], w=width - 28))
+        list_heading()
         pdf.ln(1.5)
         room = pdf.h - BOTTOM - pdf.get_y()
         size, h, space = next((s for s in REASONS if sum(height(reason, s[0], s[1], w=width - 28) + s[2]

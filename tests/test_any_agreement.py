@@ -90,7 +90,7 @@ def part(app, start, end=None):
 
 def test_the_choice_on_the_first_screen(models):  # noqa: F811
     box = kind_box(open_app())
-    assert box.options == ["Detect automatically", *[t.choice for t in TYPES]]
+    assert box.options == ["Find out for me", *[t.choice for t in TYPES]]
     assert box.value == FIND_OUT
 
 
@@ -185,7 +185,7 @@ def assert_stopped(app):
 def test_a_recipe_is_stopped_and_costs_no_check(models):  # noqa: F811
     says(models, "not an agreement")
     app = paste(RECIPE)
-    assert errors(app) == [] and not app.checkbox, "nothing is said before Analyze is clicked"
+    assert errors(app) == [] and not app.checkbox, "nothing is said before the button is clicked"
     for _ in range(7):
         app = start(app)
         assert_stopped(app)
@@ -243,7 +243,7 @@ def test_no_type_call_after_the_five_checks_of_a_visit(models):  # noqa: F811
 # --- at most 10 calls about the type in one visit ---
 
 ASK = ("ClauseGuard has looked for the type 10 times in this visit, and that is the most it can do. "
-       "Choose the agreement type above, then click Start review.")
+       "Choose the kind of document above, then click Check my document.")
 
 
 @pytest.mark.parametrize("answer", ['{"type": "not an agreement"}', rate_limit()], ids=["an answer", "a failed call"])
@@ -579,8 +579,16 @@ def test_the_log_gets_the_type_and_no_text(models, monkeypatch):  # noqa: F811
 
 def test_the_first_screen_is_about_agreements(models):  # noqa: F811
     app = open_app()
-    assert app.text_area[0].label == "Agreement text"
-    assert "Review an agreement" in page_text(app) and "lease" not in page_text(app).lower()
+    assert (app.text_area[0].label, app.text_area[0].placeholder) == ("Your document", "Paste the full text here")
+    assert kind_box(app).label == "What kind of document is it?"
+    assert [b.label for b in app.button] == ["Check my document"]
+    in_order(page_text(app), [
+        "See what could cost you before you sign or click Accept",
+        "Use it for a lease, terms and conditions, a job contract, an insurance policy or another contract. ClauseGuard "
+        "reads every paragraph and shows what you could lose, pay or give up.",
+        "Before you start\nThis is an early version. It still warns too often, and an explanation can leave out an "
+        "exception. Always read the original words.\nRemove names, addresses and account numbers.",
+        "Do not use client documents.", "AI can miss things or get them wrong.", "educational AI engineering project"])
     app = choose(app, "Upload file")
     assert "lease" not in app.file_uploader[0].label.lower()
 

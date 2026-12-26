@@ -87,6 +87,7 @@ class Rating(NamedTuple):
 class Result(NamedTuple):
     ratings: list   # one Rating for every paragraph, in lease order
     problems: list  # {"kind", "ids", "detail"}. unknown ids are words of the AI, so never print those
+    limit: bool = False  # nothing was checked, because both models refused for a limit or for credit
 
     @property
     def failed(self):
@@ -394,4 +395,6 @@ def _rate(paragraphs, rules, way, on_wait):
         # an id that does not exist was made up by the AI, and can be words of the document
         ids = len(p["ids"]) if p["kind"] == "unknown_id" else ", ".join(p["ids"])
         print(f"  [rating {p['kind']}: {ids} {p['detail'] or ''}]", flush=True)
-    return Result(ratings, problems)
+    result = Result(ratings, problems)
+    # "failed" leaves out a paragraph that a model did answer about, but in a way that we cannot use
+    return result._replace(limit=bool(ratings) and len(result.failed) == len(ratings) and llm.both_refused())

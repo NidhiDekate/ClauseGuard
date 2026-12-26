@@ -112,7 +112,7 @@ def test_what_a_rating_holds(model, way):
 
 @EVERY_WAY
 def test_nothing_to_rate(model, way):
-    assert rate([], way) == ([], [])
+    assert rate([], way) == ([], [], False)
     assert model.calls == []
 
 

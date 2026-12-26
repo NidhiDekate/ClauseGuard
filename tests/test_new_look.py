@@ -209,13 +209,30 @@ def test_some_not_checked(models, downloads, kind):  # noqa: F811
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_nothing_checked(models, downloads, kind):  # noqa: F811
-    models.reply = lambda node, provider, text: rate_limit()
+    models.reply = lambda node, provider, text: RuntimeError("down")
     app = check(numbered(5), KINDS[kind])
     for text in (squash(page_text(app)), pdf_text(downloads[-1])):
         assert "None of the 5 paragraphs could be checked." in text and "Nothing was checked." in text
         assert "to read first." not in text and "to read before signing" not in text and NOTHING_FOUND not in text
     assert "cg-big" not in page_html(app), "a 0 would say that there is nothing to read"
     assert len(clauses_of(app)) == 5
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_line_about_the_original_words_is_right_under_the_heading(models, downloads, kind):  # noqa: F811
+    app = check(numbered(5), KINDS[kind])
+    line, heading = "Read the original words too. An explanation can leave out an exception.", {
+        "lease": "Worst first", "agreement": "Read these first"}[kind]
+    assert f">{heading}</div><p>{line}</p>" in page_html(app)
+    assert f"{heading} {line}" in pdf_text(downloads[-1])
+    assert page_text(app).count(line) == pdf_text(downloads[-1]).count(line) == 1
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_without_a_finding_there_is_no_line_about_it(models, downloads, kind):  # noqa: F811
+    models.reply = lambda node, provider, text: rows(text, label="neutral", harm=None) if node == "rater" else None
+    app = check(numbered(5), KINDS[kind])
+    assert "Read the original words too" not in page_text(app) + pdf_text(downloads[-1])
 
 
 def test_more_than_12_concerning(models, downloads):  # noqa: F811

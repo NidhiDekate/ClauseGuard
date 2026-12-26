@@ -186,7 +186,7 @@ def test_a_lease_that_says_lessor_and_lessee_runs_as_normal(models):  # noqa: F8
 @pytest.mark.parametrize("text", [MOVIE_TERMS, ONE_CLAUSE], ids=["movie terms", "one clause"])
 def test_other_text_is_blocked_until_the_box_is_ticked(models, downloads, text):  # noqa: F811
     app = paste(text)
-    assert errors(app) == [] and ticks(app) == [], "nothing is said before Analyze is clicked"
+    assert errors(app) == [] and ticks(app) == [], "nothing is said before the button is clicked"
     app = start(app)
     assert_blocked(app, models)
 
@@ -233,7 +233,7 @@ def test_the_tick_goes_away_when_the_document_changes(models):  # noqa: F811
 
 
 def test_new_text_and_a_click_at_the_same_moment(models):  # noqa: F811
-    """Typing and then clicking Analyze can reach the app as one step."""
+    """Typing and then clicking the button can reach the app as one step."""
     app = tick(start(paste(MOVIE_TERMS)))
     app.text_area[0].set_value(OTHER_TERMS)
     app = start(app)
