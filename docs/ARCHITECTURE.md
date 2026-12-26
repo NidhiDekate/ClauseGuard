@@ -20,7 +20,7 @@ flowchart TD
     F --> G[Reviewer]
     G --> H[Calculator]
     H --> I[Decision report]
-    I -.-> J["LangSmith tracing + SQLite logging"]
+    I -.-> J["SQLite logging"]
 
     classDef pipeline fill:#E6F1FB,stroke:#185FA5,color:#042C53
     classDef gate fill:#FAEEDA,stroke:#854F0B,color:#412402
@@ -90,16 +90,17 @@ win. See `docs/10`.
 
 ## Monitoring
 
-LangSmith traces every node invocation. It is enabled entirely through environment variables,
-`LANGSMITH_TRACING`, `LANGSMITH_API_KEY` and `LANGSMITH_PROJECT`, with no application code, since
-LangChain and LangGraph pick those up automatically.
+A SQLite log records requests in structured form: counts, times, and which model, prompt and app
+version made the report. It never holds any text of the document.
 
-A SQLite log records requests in structured form for querying outside LangSmith.
+LangSmith tracing is off. A trace holds the whole text of a visitor's document, so the app and the
+API turn it off themselves when they start (`src/no_tracing.py`), also when an environment variable
+turns it on. Earlier versions could be traced.
 
-Neither influences pipeline behaviour. Both are tracing only: no evaluator or alert runs on top of
-them, and nothing is measured from live traffic.
+The log does not influence pipeline behaviour. No evaluator or alert runs on top of it, and nothing
+is measured from live traffic.
 
-The traces did surface one thing the evaluation reports could not. Per-call latency ranges from
+The traces of earlier versions did surface one thing the evaluation reports could not. Per-call latency ranges from
 0.6s to 21.6s on clauses of near-identical length, so the averages in the experiment write-ups hide
 a 30x spread that is mostly provider variance.
 

@@ -13,7 +13,7 @@ import threading
 import time
 from concurrent.futures import Future
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from functools import cache
 
 from dotenv import load_dotenv
@@ -44,6 +44,14 @@ FALLBACK_MODEL = os.environ.get("CLAUSEGUARD_FALLBACK", "openai/gpt-oss-120b")
 FALLBACK_PROVIDER = "groq"
 
 MAX_OUTPUT_TOKENS = 2048
+
+# How long one call to the main model may take. After that it counts as failed.
+MAIN_SECONDS = 90
+
+# Sent with every OpenRouter call. "deny" means only providers that do not store the text
+# and do not train on it. When there is none, the call fails like any other.
+# To also ask for zero data retention, add "zdr": True next to "data_collection".
+PROVIDERS = {"provider": {"data_collection": "deny"}}
 
 
 class _Run:
@@ -156,13 +164,16 @@ def say_if_no_backup():
         print(f"  [there is no backup model: {why}]", flush=True)
 
 
-def error_text(error):
-    """An error in words, for the server log. An error can repeat the key that was refused."""
-    text = f"{type(error).__name__}: {error}"
-    for name in ("OPENROUTER_API_KEY", BACKUP_KEY, "GROQ_API_KEY"):
-        if key := os.environ.get(name, "").strip():
-            text = text.replace(key, "[hidden]")
-    return text
+def error_name(error):
+    """An error for the server log: its type, and the HTTP status if there is one. Never its
+    message. That can repeat a part of the document, the answer of the AI, or a key."""
+    status = getattr(error, "status_code", None)
+    return type(error).__name__ + (f" {status}" if isinstance(status, int) else "")
+
+
+def main_model():
+    """The first model, when a caller does not name one. That is the one for leases."""
+    return os.environ.get("CLAUSEGUARD_MODEL", DEFAULT_MODEL)
 
 
 def _require_key(name, provider):
@@ -186,7 +197,7 @@ def _require_key(name, provider):
 def build_model(model_name=None, provider=None, temperature=0, timeout=None):
     """Chat model on the given provider. Reads the environment when not told.
     timeout is in seconds. None is the default of both clients."""
-    model_name = model_name or os.environ.get("CLAUSEGUARD_MODEL", DEFAULT_MODEL)
+    model_name = model_name or main_model()
     provider = provider or os.environ.get("CLAUSEGUARD_PROVIDER", DEFAULT_PROVIDER)
 
     if provider in ("openrouter", BACKUP_PROVIDER):
@@ -200,6 +211,7 @@ def build_model(model_name=None, provider=None, temperature=0, timeout=None):
             api_key=_require_key(BACKUP_KEY if backup else "OPENROUTER_API_KEY", provider),
             max_tokens=MAX_OUTPUT_TOKENS,
             timeout=timeout,
+            extra_body=PROVIDERS,
         )
 
     if provider != "groq":
@@ -213,20 +225,50 @@ def build_model(model_name=None, provider=None, temperature=0, timeout=None):
                     max_tokens=MAX_OUTPUT_TOKENS, timeout=timeout)
 
 
+def _with_providers(model):
+    """The classifier of the older API builds its first model itself, without PROVIDERS."""
+    if "openrouter.ai" in str(getattr(model, "openai_api_base", None)):
+        return model.model_copy(update={"extra_body": PROVIDERS})
+    return model
+
+
+def _within(seconds, call):
+    """call(), or a TimeoutError after this many seconds. None never stops it.
+
+    The clients have a time limit too, but theirs starts again with every byte that comes
+    in, so an answer that only drips would never reach it. A thread cannot be stopped from
+    outside. So a call that hangs is left behind, and ends by the limit of the client.
+    """
+    if seconds is None:
+        return call()
+    done = Future()
+
+    def work():
+        try:
+            done.set_result(call())
+        except BaseException as e:
+            done.set_exception(e)
+
+    # a daemon, so that it never keeps the server from stopping
+    threading.Thread(target=copy_context().run, args=(work,), daemon=True).start()
+    return done.result(timeout=seconds)
+
+
 def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
                          fallback_model=None, fallback_provider=None, label="", primary=None,
-                         slow_backup=None, timeout=None):
+                         slow_backup=None, timeout=MAIN_SECONDS):
     """Run a chain, and on ANY provider-level failure rebuild it on the fallback
     model and run it once more.
 
     Deliberately broad: out of credit, rate limit, provider outage and auth all
     raise different exception types across three SDKs, and the point is that any
     provider failure degrades instead of breaking. The print is what stops that
-    being silent, and a fallback shows in LangSmith as two calls rather than one.
+    being silent.
 
     fallback_model: None is the one of the older API, and "" is no backup.
 
-    timeout: seconds, for the first model. None never stops it.
+    timeout: seconds, for one call. None never stops it. With a slow_backup, that one
+    decides how long the backup gets.
 
     primary: the first model, already built, for a caller that must not fall back
     when building it fails. Otherwise it is built here.
@@ -235,15 +277,16 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
     model than lose the call. Without it the backup gets one try, right away.
     """
     run = _current_run.get() or _Run()  # outside a run, nothing outlives this call
-    model_name = model_name or os.environ.get("CLAUSEGUARD_MODEL", DEFAULT_MODEL)
+    model_name = model_name or main_model()
     # the caller can name its own fallback. the Reviewer runs gpt-oss-120b, which
     # is the global fallback, so without this it would have no fallback at all
     # and a Groq daily limit would take the whole analysis down again.
     fb_model = FALLBACK_MODEL if fallback_model is None else fallback_model
     fb_provider = fallback_provider or FALLBACK_PROVIDER
 
-    def one_try(timeout=None):
-        return build_chain(build_model(fb_model, fb_provider, timeout=timeout)).invoke(payload)
+    def one_try(seconds=timeout):
+        return _within(seconds, lambda: build_chain(
+            build_model(fb_model, fb_provider, timeout=seconds)).invoke(payload))
 
     def run_backup():
         reply = slow_backup.run(one_try) if slow_backup else one_try()
@@ -259,8 +302,8 @@ def invoke_with_fallback(build_chain, payload, model_name=None, provider=None,
         return run_backup()
 
     try:
-        model = build_model(model_name, provider, timeout=timeout) if primary is None else primary
-        return build_chain(model).invoke(payload)
+        model = build_model(model_name, provider, timeout=timeout) if primary is None else _with_providers(primary)
+        return _within(timeout, lambda: build_chain(model).invoke(payload))
     except Exception as e:
         if not fb_model or model_name == fb_model:
             raise

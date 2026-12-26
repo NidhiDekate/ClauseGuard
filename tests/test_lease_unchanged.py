@@ -20,6 +20,9 @@
 # the code of commit a27c78d, from before the new look: every rating with its reason, the
 # headings with their order, the titles, and the topics that were not found.
 #
+# Not recorded again for the line at the end of the PDF that says what made the report. It is
+# taken out before comparing, like the date, so everything else in the PDF is still compared.
+#
 # Models are faked, see test_failures.py. No network, no cost.
 # Run: python -m pytest tests/test_lease_unchanged.py
 # Do not record again to make a test pass. Only when a lease is meant to change:
@@ -60,6 +63,7 @@ def fingerprint(value):
 
 
 def same_every_time(text):
+    text = re.sub(r"Main model: \S+\. Prompt: v9\. ClauseGuard version: [\d.]+\.\n", "", text)
     text = re.sub(r"Analyzed in [\d.]+s", "Analyzed in 0s", text)
     return re.sub(r"[A-Z][a-z]+ \d+, \d{4} \(UTC\)", "TODAY", text)
 

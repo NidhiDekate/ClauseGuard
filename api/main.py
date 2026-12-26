@@ -9,7 +9,11 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.append(str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.append(str(Path(__file__).resolve().parents[1] / "src" / "agents"))
+
+from no_tracing import turn_off_tracing
+turn_off_tracing()  # before the imports below, because they import langchain
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel

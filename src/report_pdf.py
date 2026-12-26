@@ -51,8 +51,15 @@ def _clean(text):
 
 class _Report(FPDF):
     total_pages = 0
+    made_with = ""
 
     def footer(self):
+        if self.made_with and self.page_no() == self.total_pages:
+            # between the text and the last line of the page, so it never needs a new page
+            self.set_y(-17.5)
+            self.set_font("Sans", "", 8)
+            self.set_text_color(*GREY)
+            self.cell(0, 4, self.made_with)
         self.set_y(-13)
         self.set_font("Sans", "", 8.5)
         self.set_text_color(*GREY)
@@ -61,16 +68,16 @@ class _Report(FPDF):
         self.cell(0, 5, f"Page {self.page_no()} of {self.total_pages}", align="R")
 
 
-def make_pdf(name, date, elapsed, report):
-    """report is a Report from report_words.py."""
+def make_pdf(name, date, elapsed, report, made_with=""):
+    """report is a Report from report_words.py. made_with is one small line at the very end."""
     # the first pass finds the page each paragraph lands on, the second prints it
-    _, pages, total = _draw(name, date, elapsed, report, {}, 0)
-    return _draw(name, date, elapsed, report, pages, total)[0]
+    _, pages, total = _draw(name, date, elapsed, report, {}, 0, made_with)
+    return _draw(name, date, elapsed, report, pages, total, made_with)[0]
 
 
-def _draw(name, date, elapsed, report, pages, total):
+def _draw(name, date, elapsed, report, pages, total, made_with):
     pdf = _Report(format="letter", unit="mm")
-    pdf.total_pages = total
+    pdf.total_pages, pdf.made_with = total, made_with
     pdf.alias_nb_pages(None)
     pdf.set_title(f"ClauseGuard {report.words.report_title.lower()}")
     pdf.set_margins(MARGIN, 16, MARGIN)

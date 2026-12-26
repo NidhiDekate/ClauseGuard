@@ -29,7 +29,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 from lease_topics import OTHER, TOPICS
 import llm
-from llm import SlowBackup, app_backup, error_text, in_this_run, invoke_with_fallback
+from llm import SlowBackup, app_backup, error_name, in_this_run, invoke_with_fallback
 
 RULES_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "clause_classifier_v9.txt"
 
@@ -50,7 +50,8 @@ PARAGRAPHS_PER_CALL = {"A": 1, "B": None, "C": 5}
 WORKERS = 6  # same as MAX_CONCURRENT_CALLS in src/agents/graph.py
 
 # how long one document may take once the backup model is used, counted from the start.
-# streamlit_app.py tells the visitor "3 minutes". a run on Gemini is never stopped.
+# streamlit_app.py tells the visitor "3 minutes". a run on Gemini has no limit as a whole,
+# only each call has one: MAIN_SECONDS in src/llm.py.
 BACKUP_SECONDS = 180
 
 # room for the answer, thinking included. on the FTC lease the longest replies were
@@ -85,7 +86,7 @@ class Rating(NamedTuple):
 
 class Result(NamedTuple):
     ratings: list   # one Rating for every paragraph, in lease order
-    problems: list  # {"kind", "ids", "detail"}. detail can hold account details: log only
+    problems: list  # {"kind", "ids", "detail"}. unknown ids are words of the AI, so never print those
 
     @property
     def failed(self):
@@ -98,6 +99,13 @@ class Rules(NamedTuple):
     text: str  # the system prompt
     read: Callable  # makes a Rating of one row of the reply
     model: dict = {}  # arguments for invoke_with_fallback(). empty is the model for leases
+
+
+def made_by(lease):
+    """The main model and the version of the prompt, like v9 or g2, for the end of the PDF
+    and for the request log. The version is the end of the name of the prompt file."""
+    path = RULES_PATH if lease else AGREEMENT_RULES_PATH
+    return llm.main_model() if lease else llm.AGREEMENT_MODEL, path.stem.rpartition("_")[2]
 
 
 def load_rules():
@@ -176,7 +184,7 @@ def _ask(group, by_id, slow_backup, rules):
         return str(reply.text), None
     except Exception as e:
         # any failure costs this call, never the paragraphs in it.
-        return None, error_text(e)
+        return None, error_name(e)
 
 
 # ---------- what comes back ----------
@@ -383,5 +391,7 @@ def _rate(paragraphs, rules, way, on_wait):
     if incomplete := [r.id for r in ratings if r.label and not r.complete]:
         problem("incomplete", incomplete)
     for p in problems:
-        print(f"  [rating {p['kind']}: {', '.join(p['ids'])} {p['detail'] or ''}]", flush=True)
+        # an id that does not exist was made up by the AI, and can be words of the document
+        ids = len(p["ids"]) if p["kind"] == "unknown_id" else ", ".join(p["ids"])
+        print(f"  [rating {p['kind']}: {ids} {p['detail'] or ''}]", flush=True)
     return Result(ratings, problems)

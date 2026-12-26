@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from llm import ask_once, error_text
+from llm import ask_once, error_name
 from parsing import extract_json
 
 PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "system_prompts" / "document_type_v1.txt"
@@ -59,6 +59,5 @@ def find_type(text):
                          "document type", MOST_TOKENS, MOST_SECONDS)
         return _ANSWERS[extract_json(reply, "type")["type"].strip().lower()]
     except Exception as e:
-        # for the server log only. the raw error can hold account details
-        print(f"  [document type not found: {error_text(e)}]", flush=True)
+        print(f"  [document type not found: {error_name(e)}]", flush=True)
         return None

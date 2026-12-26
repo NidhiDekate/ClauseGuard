@@ -515,7 +515,9 @@ def test_the_last_line_is_the_last_thing_on_the_screen_and_in_the_pdf(report):
     assert screen.endswith(TESTED)
     assert screen.count(TESTED) == 1 and pdf.count(TESTED) == 1
     in_order(pdf, ["Everything else we read", "CONTACT US", TESTED])
-    after = re.sub(r"ClauseGuard report\. Not legal advice\. Page \d+ of \d+", "", pdf.split(TESTED)[1])
+    # only the small line with what made the report, and the line that is on every page
+    after = re.sub(r"Main model: \S+\. Prompt: g2\. ClauseGuard version: [\d.]+\. "
+                   r"ClauseGuard report\. Not legal advice\. Page \d+ of \d+", "", pdf.split(TESTED)[1])
     assert after.strip() == ""
     assert "tested" not in page_text(open_app()), "never at the top"
 

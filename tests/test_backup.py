@@ -238,8 +238,8 @@ def test_a_key_is_never_printed(wire, monkeypatch, capsys):
     result, _ = rate_terms()
     assert document_types.find_type("Some text.") is None
     log = capsys.readouterr().out
-    assert "Bad key" in log and "SECRET" not in log
-    assert "Bad key" in str(result.problems) and "SECRET" not in str(result.problems)
+    for said in (log, str(result.problems)):
+        assert "AuthenticationError 401" in said and "Bad key" not in said and "SECRET" not in said
 
 
 def test_groq_is_not_used_by_the_app(models):  # noqa: F811

@@ -10,6 +10,12 @@
 [server]
 fileWatcherType = "none"
 
+# When the app crashes, the visitor gets one general sentence: no code, no path, no type of
+# error. "none" is the only value that hides all of it. false would still show the code.
+# The whole error is in the server log.
+[client]
+showErrorDetails = "none"
+
 # The colours of design F. The rest of the look is in src/look.css.
 # With a theme here, a visitor whose computer is in dark mode sees the same page.
 [theme]

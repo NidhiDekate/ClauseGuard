@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from llm import ask_once, error_text
+from llm import ask_once, error_name
 from parsing import extract_json
 from raters import _plain, _plain_id, concerning_worst_first
 
@@ -89,7 +89,6 @@ def pick_first(ratings, pieces, document_type):
                 return picks
             why = "no id that can be used"
         except Exception as e:
-            # for the server log only. the raw error can hold account details
-            why = error_text(e)
+            why = error_name(e)
         print(f"  [what to read first was not chosen by the AI: {why}]", flush=True)
     return by_rule(ratings)

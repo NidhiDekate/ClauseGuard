@@ -19,7 +19,7 @@ from reviewer import select_best_clause
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "prompts"))
 from classify_clause import classify_clause  # noqa: E402
-from llm import fallback_run, in_this_run  # noqa: E402
+from llm import error_name, fallback_run, in_this_run  # noqa: E402
 from guardrails import validate_document, check_call_budget
 
 
@@ -127,7 +127,7 @@ def _review_one(category, clauses):
         # escape and kill the whole analysis. Now any failure is recorded
         # against this category and the other seven still complete.
         return {"verified": False, "clause": None,
-                "failure": f"{type(e).__name__}: {e}",
+                "failure": error_name(e),  # the message can hold words of the document
                 "reason": "clause selection failed"}
 
     if result["index"] is None:
@@ -164,7 +164,7 @@ def calculator_node(state: ClauseGuardState) -> dict:
             terms = extract_fee_terms(finding["clause"])
         except Exception as e:
             # any failure here costs the dollar figure, never the report.
-            print(f"  [no fee figure for {category}: {type(e).__name__}: {e}]", flush=True)
+            print(f"  [no fee figure for {category}: {error_name(e)}]", flush=True)
             continue
 
         if terms.get("daily_fee") or terms.get("flat_fee"):
@@ -210,7 +210,7 @@ def _classify_one(category, review, fee_computations):
             "category": category,
             "status": "found_unclassified",
             "clause": clause,
-            "detail": f"{type(e).__name__}: {e}",
+            "detail": error_name(e),
         }
 
     entry = {

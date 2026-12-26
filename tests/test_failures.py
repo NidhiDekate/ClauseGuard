@@ -219,12 +219,13 @@ def test_a_useless_reply_never_loses_the_lease(models, reply):
     assert "did not find anything about" not in page_text(app)
 
 
-def test_provider_errors_go_to_the_log_and_not_the_screen(models, capsys):
+def test_the_log_has_the_kind_of_a_provider_error_and_not_its_words(models, capsys):
     models.reply = lambda node, provider, text: rate_limit()
     app = analyze()
     assert_full_report(app)
     assert "org_SECRET" not in page_text(app)
-    assert "org_SECRET" in capsys.readouterr().out
+    log = capsys.readouterr().out  # the kind of error is enough there too
+    assert "RateLimitError 429" in log and "org_SECRET" not in log
 
 
 # --- the old pipeline, which the API still uses ---

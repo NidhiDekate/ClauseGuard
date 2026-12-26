@@ -46,14 +46,20 @@ sys.path.append(str(_ROOT / "src"))
 sys.path.append(str(_ROOT / "src" / "agents"))
 sys.path.append(str(_ROOT / "src" / "rag"))
 
+# after the secrets, because they can turn it on too, and before the imports below, because
+# they import langchain
+from no_tracing import turn_off_tracing
+turn_off_tracing()
+
 import report_pdf
 import screen_html
 from agreement_splitter import read_agreement
 from document_types import FIND_OUT, LEASE, NOT_AN_AGREEMENT, OTHER, TYPES_BY_CHOICE, find_type
-from raters import TooManyParagraphs, rate_agreement, rate_lease
+from raters import TooManyParagraphs, made_by, rate_agreement, rate_lease
 from read_first import pick_first
 from report_words import NOT_AN_AGREEMENT_LINE, build_agreement_report, build_report
 from splitter import split_lease
+from version import APP_VERSION
 
 # The fallback banner is telemetry. It must never be able to stop the app from
 # starting, which is exactly what it did on the first deploy: a bad import here
@@ -284,8 +290,7 @@ with messages, ExitStack() as spinner:
     start = time.monotonic()
     try:
         with fallback_run() as fallbacks:
-            # what went wrong with a rating is printed there, for the server log only:
-            # the raw error can hold account details
+            # what went wrong with a rating is printed there, for the server log only
             if kind is LEASE:
                 result = rate_lease(split_lease(document_text), WAY, on_wait=say_it_is_slower)
             else:
@@ -306,7 +311,13 @@ ratings = result.ratings
 # (fresh filesystem every restart) - this is useful locally and under
 # docker, where data/ is a volume.
 # it stores counts only. num_categories is now the number of paragraphs.
-log_request(kind.name, len(document_text), [{"label": r.label} for r in ratings], elapsed)
+model, prompt_version = made_by(kind is LEASE)
+try:
+    log_request(kind.name, len(document_text), [{"label": r.label} for r in ratings], elapsed,
+                main_model=model, prompt_version=prompt_version, app_version=APP_VERSION)
+except Exception as e:
+    # a log that cannot be written must not cost the visitor the report
+    print(f"  [request not logged: {type(e).__name__}]", flush=True)
 
 # the report says so when a backup model did the work. which one is for the log.
 if fallbacks:
@@ -323,10 +334,12 @@ else:
                                     checked_anyway=checked_anyway, failed=result.failed, picks=picks)
 now = datetime.now(timezone.utc)
 try:
-    pdf = report_pdf.make_pdf(document_name, f"{now:%B} {now.day}, {now.year} (UTC)", elapsed, report)
+    pdf = report_pdf.make_pdf(document_name, f"{now:%B} {now.day}, {now.year} (UTC)", elapsed, report,
+                              made_with=f"Main model: {model}. Prompt: {prompt_version}. ClauseGuard version: {APP_VERSION}.")
 except Exception as e:
     # a broken PDF must not cost the visitor the report itself.
-    print(f"  [PDF failed: {type(e).__name__}: {e}]", flush=True)
+    # only the type, because the message can hold words of the document
+    print(f"  [PDF failed: {type(e).__name__}]", flush=True)
     pdf = None
 
 st.session_state.saved = {"document_name": document_name, "report": report, "elapsed": elapsed, "pdf": pdf}

@@ -1,0 +1,27 @@
+# All tests, on every push and every pull request.
+#
+# No keys and no real calls: the models are faked, and tests/conftest.py stops a test that
+# tries to use the network. A test that needs a file that is not in git is skipped, and
+# "-rs" prints which one and why.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"  # the pins were tested together on this one
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-full.txt
+      - run: python -m pytest -rs

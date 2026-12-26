@@ -286,12 +286,13 @@ def test_gemini_still_gets_six_calls_at_once(ai, clock):
     assert not_checked(rate()) == []
     assert sorted(ai.calls) == sorted(("gemini", [p.id for p in PA[i:i + 5]]) for i in range(0, 51, 5))
     assert clock.sleeps == []
-    assert {client.request_timeout for _, client in ai.clients} == {None}
+    assert {client.request_timeout for _, client in ai.clients} == {90}
 
 
-def test_a_slow_gemini_is_not_stopped(ai, clock):
+def test_a_long_run_on_gemini_is_not_stopped(ai, clock):
+    """Only one call has a limit, 90 seconds. All of them together have none."""
     def gemini(ids):
-        clock.now += 100
+        clock.now += 80
 
     ai.gemini = gemini
     assert not_checked(rate()) == []

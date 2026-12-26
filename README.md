@@ -125,8 +125,8 @@ The Reviewer is an LLM-as-a-judge, and it has now been evaluated as one: 11/12 r
 - LangGraph workflow: Planner, Retriever, Reviewer, Calculator, Report (older API only)
 - Structure-aware chunking with a fallback chain for documents that are not numbered
 - Model selection across seven candidates from five vendors
-- LangSmith tracing, enabled through environment variables with no application code
-- Structured SQLite request logging
+- No tracing of documents: the app turns LangSmith off when it starts, also when an environment variable or a secret turns it on
+- Structured SQLite request logging: counts, times, and which model, prompt and app version made the report. Never any text of the document
 - Streamlit app, and a FastAPI backend with Docker for the older pipeline
 
 ## What this does not do
@@ -137,7 +137,7 @@ Listed because a project that names its own limits is easier to trust than one t
 - **Faithfulness is measured but not fixed.** 88.7% of explanations are grounded. The six that are not have two named patterns and no remedy yet. This was measured on the older prompt. The new app has a new prompt, and I have not measured faithfulness on it.
 - **It can miss things.** The app reads every paragraph, but a model rates it, and ratings change between runs. In five runs on the FTC lease, the automatic renewal clause was rated neutral four times and concerning once. The older pipeline behind the API still looks for eight fixed categories only.
 - **The MCP server is not finished.** Only the older API uses it, inside its own process. It has never been run as a separate process.
-- **Observability is tracing only.** LangSmith records every call, but no evaluator or alert runs on top of it, and nothing is measured from live traffic.
+- **Observability is a request log only.** LangSmith records no call of the app, because a trace would hold the whole text of a visitor's document. The app and the older API both turn it off themselves. No evaluator or alert runs on top of the log, and nothing is measured from live traffic.
 - **Sample sizes are small.** 53 clauses, 28 held-out, 12 retrieval cases. One case in the retrieval set is 8 percentage points. Most results here are suggestive.
 - **The Groq free tier is a single point of failure for the Reviewer in the older API.** The new app has no Reviewer and does not use Groq. The older API runs `gemini-3.6-flash` on the classifier and `gpt-oss-120b` on the Reviewer, each falling back to the other's model. When Groq's daily limit is reached the Reviewer falls back to gemini, so both nodes run the same model and the Reviewer stops being an independent check. The older API does not tell you when this happens. This was found in production, not in testing, when the live app still used the older pipeline; see `ENGINEERING_JOURNAL.md` entry 31.
 
