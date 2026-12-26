@@ -53,17 +53,17 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def added_by_legal_bert(rows):
-    """The keys Legal-BERT flags and Gemini did not. The report of try 1 has only a count of
-    the extra ones, so they are found again from the saved scores, and checked with the report."""
+def legal_bert(rows):
+    """({key: average score}, the cutoff, the keys Legal-BERT flags and Gemini did not). The report has
+    only a count of the extra ones, so they are found again from the saved scores, and checked with it."""
     found = read(ec.REPORTS / f"{lb.NAME}.json")["results"]["Legal-BERT"]
     seeds = [read(ec.LOCAL / lb.NAME / f"seed_{s}.json")["test"] for s in lb.SEEDS]
-    scores = [sum(s) / len(s) for s in zip(*seeds, strict=True)]
-    added = [r for r, s in zip(rows, scores, strict=True) if r["label"] != "concerning" and s > found["alone"]["cutoff"]]
+    scores, cutoff = {r["key"]: sum(s) / len(s) for r, *s in zip(rows, *seeds, strict=True)}, found["alone"]["cutoff"]
+    added = [r for r in rows if r["label"] != "concerning" and scores[r["key"]] > cutoff]
     missed, unfair = found["missed_by_gemini"], [r["key"] for r in added if r["marked"]]
     if (unfair, len(added) - len(unfair)) != (missed["found"], missed["extra_flags_added"]):
         raise Problem("The saved scores of Legal-BERT do not fit its report.")
-    return {r["key"] for r in added}
+    return scores, cutoff, {r["key"] for r in added}
 
 
 def my_answers():  # {key: yes, no or not sure}, and the first one for a paragraph that came twice
@@ -73,9 +73,15 @@ def my_answers():  # {key: yes, no or not sure}, and the first one for a paragra
 
 def read_examples(practice, rows, said):
     train, aside, _ = lb.read_training(practice)  # without copies of a practice paragraph
-    known = [(r, WARN) for r in train + aside if r["marked"]]
-    known += [(r, {jf.YES: WARN, jf.NO: NORMAL}[said[r["key"]]]) for r in rows if said.get(r["key"]) in (jf.YES, jf.NO)]
-    return [{"key": r["key"], "document": r["document"], "text": r["text"], "answer": answer} for r, answer in known]
+    return [as_example(r, WARN) for r in train + aside if r["marked"]] + my_examples(rows, said)
+
+
+def as_example(row, answer):
+    return {**{k: row[k] for k in ("key", "document", "text")}, "answer": answer}
+
+
+def my_examples(rows, said):
+    return [as_example(r, {jf.YES: WARN, jf.NO: NORMAL}[said[r["key"]]]) for r in rows if said.get(r["key"]) in (jf.YES, jf.NO)]
 
 
 def add_examples(flags, examples):
@@ -124,44 +130,48 @@ def results(flags, said, answers):
             "taken_away_extra": {r["key"]: said.get(r["key"], "not asked") for r in gone if not r["marked"]}}
 
 
-def show(report):  # returns 0, because the check is finished
+def show(report, name):  # returns 0, because the check is finished
     print(f"\n{'':32}{'caught':>8}{'extra':>8}{'wanted':>8}{'unwanted':>10}   goals: {lb.CATCH} or more, {lb.EXTRA} or fewer, {WANTED} of the 21")
-    for name, r in report["results"].items():
+    for flags, r in report["results"].items():
         for when in ("before", "after"):
-            print(f"{name + ', ' + when:32}{r[when]['caught']:>8}{r[when]['extra']:>8}{r[when]['wanted']:>8}{r[when]['unwanted']:>10}")
+            print(f"{flags + ', ' + when:32}{r[when]['caught']:>8}{r[when]['extra']:>8}{r[when]['wanted']:>8}{r[when]['unwanted']:>10}")
         print(f"  goals reached: {'yes' if r['goals_reached'] else 'no'}. Of the 21 that I want, {r['wanted_of_the_21']} are left.")
     print(f"no clear answer, so the flag stays: {len(report['no_clear_answer'])}\n"
-          f"cost ${report['cost_usd']:.2f}. Saved in evaluation/reports/{NAME}.json.")
+          f"cost ${report['cost_usd']:.2f}. Saved in evaluation/reports/{name}.json.")
     return 0
 
 
-def show_plan(flags, added, todo, model, spent, most):
+def show_plan(flags, added, todo, model, spent, most, each):
     sent = [len(RULES) + len(as_input(i)) for i in todo]
     longest = sum(ec.longest_cost(model, chars, 1) for chars in sent)
-    expected = min(longest, sum(sent) / 4 * model.price_in + len(todo) * ec.TOKENS_OUT * model.price_out)
-    print(f"{len(flags)} flags: {len(flags) - len(added)} of Gemini and {len(added)} that Legal-BERT adds. {len(todo)} calls to do, one for each.\n"
+    expected = min(longest, sum(sent) / 4 * model.price_in + len(todo) * ec.TOKENS_OUT * model.price_out) if each is None else len(todo) * each
+    print(f"{len(flags)} flags: {len(flags) - len(added)} of Gemini and {len(added)} that Legal-BERT adds. {len(todo)} calls to do.\n"
           f"{model.id}, ${model.price_in * 1e6:.3f} in and ${model.price_out * 1e6:.3f} out per million, no backup model\n"
-          f"already spent ${spent:.2f}. Expected now ${expected:.2f}, a guess.\nhighest possible ${min(spent + longest, most):.2f} in all. "
+          f"already spent ${spent:.2f}. Expected now ${expected:.2f}{", a guess" if each is None else ""}.\nhighest possible ${min(spent + longest, most):.2f} in all. "
           f"It stops before ${most:.2f}. With only the longest replies these calls would cost ${longest:.2f}.")
 
 
 def check(run, most):
-    if run and not (most and 0 < most <= MOST):
-        raise Problem(f"--run needs --most, the most it may cost in dollars, and not more than {MOST:g}.")
     practice = pr.load()
     rows, said = pr.rated_rows(practice), my_answers()
-    added = added_by_legal_bert(rows)
+    _, _, added = legal_bert(rows)
     flags = [r for r in rows if r["label"] == "concerning" or r["key"] in added]
-    items = add_examples(flags, read_examples(practice, rows, said))
+    return look_again(NAME, "try 1 of 3", flags, added, said, add_examples(flags, read_examples(practice, rows, said)), run, most)
+
+
+def look_again(name, which, flags, added, said, items, run, most, each=None, **more):
+    """The calls, the counts and the report. A flag that is not in items stays. each: the measured cost of one call."""
+    if run and not (most and 0 < most <= MOST):
+        raise Problem(f"--run needs --most, the most it may cost in dollars, and not more than {MOST:g}.")
     [model] = ec.read_models([pr.MODEL])
     mark = hashlib.sha256(json.dumps([RULES, model.id, raters.reply_limit(1), items]).encode()).hexdigest()[:12]
-    path = ec.LOCAL / f"{NAME}_answers.json"
+    path = ec.LOCAL / f"{name}_answers.json"
     with ec.only_one() if run else nullcontext():
         state = read(path) if path.exists() else {"fingerprint": mark, "spent_usd": 0.0, "open_usd": 0.0, "judged": {}}
         if state["fingerprint"] != mark:
             raise Problem("The question, the examples or my answers changed after this try had started. Put them back to go on.")
         spent = state["spent_usd"] + state["open_usd"]
-        show_plan(flags, added, x.missing(items, state), model, spent, most or MOST)
+        show_plan(flags, added, x.missing(items, state), model, spent, most or MOST, each)
         if not run:
             print("\nNothing was sent to a model. To start, add: --run --most 2")
             return 0
@@ -173,15 +183,15 @@ def check(run, most):
         if todo := x.missing(items, state):
             print(f"\nNot finished, so nothing is counted yet: {len(todo)} are missing. The same command goes on.")
             return 1
-    answers = {i: a["answer"] for i, a in state["judged"].items()}
+    answers = dict.fromkeys((r["key"] for r in flags), WARN) | {i: a["answer"] for i, a in state["judged"].items()}
     report = {
-        "check": "idea B: a second look with similar examples, try 1 of 3", "date": date.today().isoformat(), "model": model.id,
+        "check": "idea B: a second look with similar examples, " + which, "date": date.today().isoformat(), "model": model.id,
         "goals": {"caught_at_least": lb.CATCH, "extra_at_most": lb.EXTRA, "wanted_at_least": WANTED}, "fingerprint": mark,
         "cost_usd": round(state["spent_usd"], 4), "added_by_legal_bert": sorted(added), "no_clear_answer": [i for i in answers if answers[i] == UNCLEAR],
         "results": {"Gemini": results([r for r in flags if r["key"] not in added], said, answers),
-                    "with Legal-BERT": results(flags, said, answers)}}
-    ft.write(ec.REPORTS / f"{NAME}.json", report)
-    return show(report)
+                    "with Legal-BERT": results(flags, said, answers)}, **more}
+    ft.write(ec.REPORTS / f"{name}.json", report)
+    return show(report, name)
 
 
 def main(argv=None):

@@ -52,24 +52,31 @@ def choose(rows):
     return order
 
 
-def make():
-    order = choose(pr.rated_rows())
-    codes = jp.codes(len(order), random.Random(f"{SEED} ids"))
-    items = [{"id": code, "heading": "" if r["key"] in NOT_A_HEADING else jp.heading_to_show(r["text"], r["heading"]),
-              "lead": r["lead_in"], "text": r["text"]} for code, r in zip(codes, order)]
-    jp.make_page(jp.FOLDER / "warn_me.html", {
-        "page": PAGE, "file": "warn_me_answers", "title": "Would you want a warning?", "from": jp.FROM,
-        "intro": [f"You see {len(order)} short pieces from the terms of websites and apps, one at a time. "
+def make_page(name, page, file, items):
+    """The page that asks "Do you want a warning?" about these items. Returns its path."""
+    path = jp.FOLDER / name
+    jp.make_page(path, {
+        "page": page, "file": file, "title": "Would you want a warning?", "from": jp.FROM,
+        "intro": [f"You see {len(items)} short pieces from the terms of websites and apps, one at a time. "
                   "For each one, say if you would want a warning about it.",
                   "Think of yourself, not of the law. There are no right or wrong answers. You can stop and go on later."],
         "question": "You are about to accept this. Do you want a warning about this paragraph?",
         "answers": [{"value": YES, "text": "Yes, warn me"}, {"value": NO, "text": "No, this is normal"},
                     {"value": UNSURE, "text": "Not sure"}],
         "items": items})
+    return path
+
+
+def make():
+    order = choose(pr.rated_rows())
+    codes = jp.codes(len(order), random.Random(f"{SEED} ids"))
+    items = [{"id": code, "heading": "" if r["key"] in NOT_A_HEADING else jp.heading_to_show(r["text"], r["heading"]),
+              "lead": r["lead_in"], "text": r["text"]} for code, r in zip(codes, order)]
+    path = make_page("warn_me.html", PAGE, "warn_me_answers", items)
     ec.ft.write(key_path(), {
         "about": "What each id of warn_me.html is. Do not send this to the people who fill it in.", "page": PAGE, "seed": SEED,
         "items": {code: {"key": r["key"], "flagged": r["label"] == "concerning", "harm": r["harm"]} for code, r in zip(codes, order)}})
-    return jp.FOLDER / "warn_me.html"
+    return path
 
 
 def read_key():

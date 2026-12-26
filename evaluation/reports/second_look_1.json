@@ -1,0 +1,144 @@
+{
+  "check": "idea B: a second look with similar examples, try 1 of 3",
+  "date": "2026-12-26",
+  "model": "google/gemini-3.8-flash",
+  "goals": {
+    "caught_at_least": 121,
+    "extra_at_most": 40,
+    "wanted_at_least": 18
+  },
+  "fingerprint": "0ed7841bb5e0",
+  "cost_usd": 0.5655,
+  "added_by_legal_bert": [
+    "Crowdtangle piece 1",
+    "Dropbox piece 19",
+    "Dropbox piece 31",
+    "Headspace piece 132",
+    "Headspace piece 2",
+    "Headspace piece 70",
+    "LindenLab piece 1",
+    "LindenLab piece 56",
+    "LindenLab piece 75",
+    "Oculus piece 1",
+    "Oculus piece 25",
+    "Oculus piece 56",
+    "Oculus piece 65",
+    "Oculus piece 74",
+    "Oculus piece 75",
+    "Supercell piece 1",
+    "Supercell piece 27",
+    "Supercell piece 39"
+  ],
+  "no_clear_answer": [],
+  "results": {
+    "Gemini": {
+      "before": {
+        "caught": 121,
+        "extra": 60,
+        "wanted": 21,
+        "unwanted": 29
+      },
+      "after": {
+        "caught": 107,
+        "extra": 41,
+        "wanted": 20,
+        "unwanted": 13
+      },
+      "wanted_of_the_21": 20,
+      "goals_reached": false,
+      "taken_away_unfair": [
+        "Dropbox piece 17",
+        "Dropbox piece 18",
+        "Headspace piece 24",
+        "Headspace piece 33",
+        "Headspace piece 42",
+        "Headspace piece 47",
+        "Headspace piece 48",
+        "Headspace piece 113",
+        "Headspace piece 114",
+        "Headspace piece 116",
+        "Supercell piece 12",
+        "Crowdtangle piece 18",
+        "YouTube piece 30",
+        "LindenLab piece 41"
+      ],
+      "taken_away_extra": {
+        "Dropbox piece 8": "not asked",
+        "Dropbox piece 10": "no",
+        "Dropbox piece 13": "no",
+        "Dropbox piece 15": "no",
+        "Dropbox piece 20": "no",
+        "Headspace piece 5": "no",
+        "Headspace piece 28": "not asked",
+        "Headspace piece 80": "no",
+        "Crowdtangle piece 5": "no",
+        "Oculus piece 26": "no",
+        "Oculus piece 54": "no",
+        "Uber piece 8": "no",
+        "YouTube piece 23": "no",
+        "YouTube piece 31": "no",
+        "YouTube piece 60": "no",
+        "Booking piece 10": "no",
+        "LindenLab piece 38": "no",
+        "LindenLab piece 72": "yes",
+        "LindenLab piece 81": "no"
+      }
+    },
+    "with Legal-BERT": {
+      "before": {
+        "caught": 133,
+        "extra": 66,
+        "wanted": 22,
+        "unwanted": 31
+      },
+      "after": {
+        "caught": 119,
+        "extra": 44,
+        "wanted": 21,
+        "unwanted": 13
+      },
+      "wanted_of_the_21": 20,
+      "goals_reached": false,
+      "taken_away_unfair": [
+        "Dropbox piece 17",
+        "Dropbox piece 18",
+        "Headspace piece 24",
+        "Headspace piece 33",
+        "Headspace piece 42",
+        "Headspace piece 47",
+        "Headspace piece 48",
+        "Headspace piece 113",
+        "Headspace piece 114",
+        "Headspace piece 116",
+        "Supercell piece 12",
+        "Crowdtangle piece 18",
+        "YouTube piece 30",
+        "LindenLab piece 41"
+      ],
+      "taken_away_extra": {
+        "Dropbox piece 8": "not asked",
+        "Dropbox piece 10": "no",
+        "Dropbox piece 13": "no",
+        "Dropbox piece 15": "no",
+        "Dropbox piece 19": "no",
+        "Dropbox piece 20": "no",
+        "Headspace piece 5": "no",
+        "Headspace piece 28": "not asked",
+        "Headspace piece 80": "no",
+        "Crowdtangle piece 5": "no",
+        "Oculus piece 25": "no",
+        "Oculus piece 26": "no",
+        "Oculus piece 54": "no",
+        "Uber piece 8": "no",
+        "YouTube piece 23": "no",
+        "YouTube piece 31": "no",
+        "YouTube piece 60": "no",
+        "Booking piece 10": "no",
+        "LindenLab piece 38": "no",
+        "LindenLab piece 56": "not asked",
+        "LindenLab piece 72": "yes",
+        "LindenLab piece 81": "no"
+      }
+    }
+  }
+}
