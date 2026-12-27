@@ -1,0 +1,68 @@
+{
+  "check": "are the explanations better when a second AI checks them",
+  "note": "The judge is too picky, so its count is not the result. The result comes from reading all 60.",
+  "date": "2026-12-26",
+  "fingerprint": "7afc938ddd92",
+  "writer": "google/gemini-3.8-flash",
+  "checker": "anthropic/claude-sonnet-5.6",
+  "judge": "openai/gpt-6.2-sol",
+  "paragraphs": 60,
+  "before": {
+    "explanations": 60,
+    "not_fully_true": 50,
+    "not_judged": 0
+  },
+  "after": {
+    "explanations": 59,
+    "not_fully_true": 18,
+    "not_judged": 0
+  },
+  "second_try": [
+    "LindenLab piece 10",
+    "Crowdtangle piece 11",
+    "LindenLab piece 43",
+    "LindenLab piece 50",
+    "LindenLab piece 27",
+    "Oculus piece 76",
+    "Uber piece 26",
+    "Uber piece 20",
+    "LindenLab piece 40",
+    "Supercell piece 21",
+    "Oculus piece 57",
+    "Booking piece 39",
+    "Supercell piece 11",
+    "Oculus piece 78",
+    "Booking piece 33",
+    "Headspace piece 26",
+    "LindenLab piece 77",
+    "Crowdtangle piece 20"
+  ],
+  "only_the_original_words": [
+    "LindenLab piece 10"
+  ],
+  "not_fully_true_after": {
+    "Supercell piece 4": "leaves out",
+    "Oculus piece 76": "too strong",
+    "Uber piece 26": "too strong",
+    "Dropbox piece 13": "leaves out",
+    "LindenLab piece 40": "too strong",
+    "Oculus piece 57": "leaves out",
+    "Crowdtangle piece 6": "leaves out",
+    "Supercell piece 11": "too strong",
+    "Booking piece 31": "leaves out",
+    "Dropbox piece 17": "too strong",
+    "Booking piece 16": "leaves out",
+    "Supercell piece 24": "too strong",
+    "Booking piece 33": "leaves out",
+    "Crowdtangle piece 14": "leaves out",
+    "Headspace piece 26": "leaves out",
+    "Dropbox piece 18": "too strong",
+    "LindenLab piece 77": "leaves out",
+    "Crowdtangle piece 20": "too strong"
+  },
+  "cost_usd": {
+    "each_paragraph": 0.00996,
+    "each_paragraph_judge": 0.00326,
+    "all": 0.7935
+  }
+}
