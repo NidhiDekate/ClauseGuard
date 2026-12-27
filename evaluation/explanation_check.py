@@ -18,7 +18,7 @@
 #
 # The first judge was too picky: 16 of the 20 pairs, reports/explanation_check.json. The rules
 # below are the second ones. They have a second test, with the explanations of the first run
-# that a person read one by one. The judge has to pass both.
+# that another AI model read one by one. No person has read them. The judge has to pass both.
 #
 # The judge writes nothing in the app and is not the backup. No backup model, no tracing.
 # It reads the file of practice_results.py, never the splitter. The report has counts and
@@ -54,7 +54,7 @@ JUDGE = "openai/gpt-6.2-sol"
 SEED = 2029
 COUNT, FOR_A_PERSON = 60, 20
 PAIRS_NEEDED = 18  # of the 20 made-up pairs. with fewer, the result can not be trusted
-MISLEADING_NEEDED, RIGHT_NEEDED = 12, 31  # of the 14 and the 35 that a person read
+MISLEADING_NEEDED, RIGHT_NEEDED = 12, 31  # of the 14 and the 35 that another AI model read
 REPORT = "explanation_check_2.json"  # the first one stays as it is
 ANSWERS = ("right", "leaves out", "too strong", "wrong")
 NOT_JUDGED = "not judged"
@@ -101,7 +101,7 @@ def read_pairs():
     return json.loads(PAIRS_PATH.read_text(encoding="utf-8"))["pairs"]
 
 
-def read_by_hand():
+def read_by_another_ai():
     """{"misleading", "not_sure", "right"}: ids of explanations of the first run"""
     return json.loads(HAND_PATH.read_text(encoding="utf-8"))
 
@@ -227,21 +227,22 @@ def test_of_the_judge(judged):
                          for p in pairs if p["id"] not in good]}
 
 
-def test_by_hand(judged):
-    """Against a person. Not judged is never the right answer. The ones that are not sure do not count."""
-    hand = read_by_hand()
-    found = [i for i in hand["misleading"] if judged[i]["answer"] in ANSWERS[1:]]
-    agreed = [i for i in hand["right"] if judged[i]["answer"] == "right"]
-    return {"misleading": {"found": len(found), "of": len(hand["misleading"]), "needed": MISLEADING_NEEDED,
-                           "missed": [i for i in hand["misleading"] if i not in found]},
-            "right": {"agreed": len(agreed), "of": len(hand["right"]), "needed": RIGHT_NEEDED,
-                      "too_picky": [i for i in hand["right"] if i not in agreed]},
-            "not_sure_not_counted": len(hand["not_sure"]),
+def test_by_another_ai(judged):
+    """Against another AI model. Not judged is never the right answer. The ones that are not sure do not count."""
+    read = read_by_another_ai()
+    found = [i for i in read["misleading"] if judged[i]["answer"] in ANSWERS[1:]]
+    agreed = [i for i in read["right"] if judged[i]["answer"] == "right"]
+    return {"read_by": "another AI model, not a person",
+            "misleading": {"found": len(found), "of": len(read["misleading"]), "needed": MISLEADING_NEEDED,
+                           "missed": [i for i in read["misleading"] if i not in found]},
+            "right": {"agreed": len(agreed), "of": len(read["right"]), "needed": RIGHT_NEEDED,
+                      "too_picky": [i for i in read["right"] if i not in agreed]},
+            "not_sure_not_counted": len(read["not_sure"]),
             "can_be_trusted": len(found) >= MISLEADING_NEEDED and len(agreed) >= RIGHT_NEEDED}
 
 
 def passed_both(report):
-    return report["test_of_the_judge"]["can_be_trusted"] and report["test_by_hand"]["can_be_trusted"]
+    return report["test_of_the_judge"]["can_be_trusted"] and report["test_by_another_ai"]["can_be_trusted"]
 
 
 def make_report(items, state, model):
@@ -251,7 +252,7 @@ def make_report(items, state, model):
     found = Counter(a["answer"] for a in real.values())
     return {"check": "are the explanations true", "date": date.today().isoformat(), "judge": model.id,
             "written_by": pr.MODEL, "fingerprint": state["fingerprint"], "seed": SEED, "explanations": len(real),
-            "test_of_the_judge": test_of_the_judge(judged), "test_by_hand": test_by_hand(judged),
+            "test_of_the_judge": test_of_the_judge(judged), "test_by_another_ai": test_by_another_ai(judged),
             "counts": {a: found[a] for a in (*ANSWERS, NOT_JUDGED)},
             "not_judged_because": dict(Counter(a["trouble"] for a in real.values() if a["trouble"])),
             "ids": {a: [i for i, said in real.items() if said["answer"] == a] for a in (*ANSWERS[1:], NOT_JUDGED)},
@@ -322,8 +323,8 @@ def show_report(r):
     print(f"\nThe judge, {r['judge']}, on the {t['of']} made-up pairs: {t['right']} right, {t['needed']} needed.")
     for m in t["mistakes"]:
         print(f"  {m['id']}: it is \"{m['known']}\", the judge said \"{m['judge']}\"")
-    m, k = r["test_by_hand"]["misleading"], r["test_by_hand"]["right"]
-    print(f"Read by a person: it found {m['found']} of {m['of']} misleading ones, {m['needed']} needed, and agreed with {k['agreed']} of "
+    m, k = r["test_by_another_ai"]["misleading"], r["test_by_another_ai"]["right"]
+    print(f"Read by another AI model: it found {m['found']} of {m['of']} misleading ones, {m['needed']} needed, and agreed with {k['agreed']} of "
           f"{k['of']} right ones, {k['needed']} needed.\n  missed: {', '.join(m['missed']) or 'nothing'}\n  too picky: {', '.join(k['too_picky']) or 'nothing'}")
     if not passed_both(r):
         print("THE RESULT BELOW CAN NOT BE TRUSTED: the judge did not pass both tests.")
@@ -370,7 +371,7 @@ def check(run, most):
     if JUDGE in (pr.MODEL, llm.AGREEMENT_MODEL, llm.BACKUP_MODEL):
         raise Problem(f"{JUDGE} writes explanations in the app, so it can not judge them.")
     items = all_items(pr.rated_rows())
-    if not {i for ids in read_by_hand().values() if isinstance(ids, list) for i in ids} <= {i["id"] for i in items}:
+    if not {i for ids in read_by_another_ai().values() if isinstance(ids, list) for i in ids} <= {i["id"] for i in items}:
         raise Problem(f"{HAND_PATH.name} has ids that are not among the {COUNT} explanations.")
     [model] = ec.read_models([JUDGE])
     mark = fingerprint(items, JUDGE)
@@ -413,7 +414,7 @@ def check_mine(file):
         raise Problem(f"Your {len(mine)} answers are read, and they are fine. The judge has not finished yet, so there is "
                       "nothing to compare them with. Run the check first.")
     found = compare(key, mine, state["judged"])
-    trusted = test_of_the_judge(state["judged"])["can_be_trusted"] and test_by_hand(state["judged"])["can_be_trusted"]
+    trusted = test_of_the_judge(state["judged"])["can_be_trusted"] and test_by_another_ai(state["judged"])["can_be_trusted"]
     ft.write(ec.REPORTS / "explanation_check_person.json", {
         "check": "a person and the judge about the same explanations", "judge": JUDGE, "judge_can_be_trusted": trusted, **found})
     print(f"You answered {found['answered']} of {found['of']}. Not sure: {found['person_not_sure']}. "

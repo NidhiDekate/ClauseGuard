@@ -1,5 +1,5 @@
 {
- "about": "The explanations that the judge did not find right in its first run, 32d2dc73eeea, read one by one by a person. Only ids. They test the judge of explanation_check.py. The 5 that it found right were not read, so they are not here.",
+ "about": "The explanations that the judge did not find right in its first run, 32d2dc73eeea, read one by one by another AI model. No person has read them, even if the name of this file says so. Only ids. They test the judge of explanation_check.py. The 5 that it found right were not read, so they are not here.",
  "misleading": [
   "Oculus piece 62",
   "Oculus piece 58",

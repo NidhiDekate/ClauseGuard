@@ -1,0 +1,148 @@
+{
+  "check": "are the explanations true",
+  "date": "2026-12-26",
+  "judge": "openai/gpt-6.2-sol",
+  "written_by": "google/gemini-3.8-flash",
+  "fingerprint": "80daf4562801",
+  "seed": 2029,
+  "explanations": 60,
+  "test_of_the_judge": {
+    "right": 17,
+    "of": 20,
+    "needed": 18,
+    "can_be_trusted": false,
+    "mistakes": [
+      {
+        "id": "pair 1",
+        "known": "right",
+        "judge": "leaves out"
+      },
+      {
+        "id": "pair 2",
+        "known": "right",
+        "judge": "leaves out"
+      },
+      {
+        "id": "pair 8",
+        "known": "right",
+        "judge": "leaves out"
+      }
+    ]
+  },
+  "test_by_another_ai": {
+    "read_by": "another AI model, not a person",
+    "misleading": {
+      "found": 14,
+      "of": 14,
+      "needed": 12,
+      "missed": []
+    },
+    "right": {
+      "agreed": 5,
+      "of": 35,
+      "needed": 31,
+      "too_picky": [
+        "Headspace piece 37",
+        "YouTube piece 32",
+        "Supercell piece 4",
+        "Crowdtangle piece 16",
+        "Crowdtangle piece 17",
+        "Uber piece 27",
+        "LindenLab piece 43",
+        "Uber piece 26",
+        "Oculus piece 77",
+        "Supercell piece 21",
+        "YouTube piece 30",
+        "Oculus piece 57",
+        "Booking piece 39",
+        "Crowdtangle piece 6",
+        "Booking piece 31",
+        "Booking piece 1",
+        "Uber piece 2",
+        "Supercell piece 25",
+        "Headspace piece 131",
+        "Oculus piece 78",
+        "Dropbox piece 15",
+        "YouTube piece 53",
+        "Booking piece 33",
+        "YouTube piece 72",
+        "Headspace piece 7",
+        "LindenLab piece 30",
+        "LindenLab piece 6",
+        "Headspace piece 26",
+        "YouTube piece 43",
+        "Crowdtangle piece 20"
+      ]
+    },
+    "not_sure_not_counted": 6,
+    "can_be_trusted": false
+  },
+  "counts": {
+    "right": 10,
+    "leaves out": 19,
+    "too strong": 28,
+    "wrong": 3,
+    "not judged": 0
+  },
+  "not_judged_because": {},
+  "ids": {
+    "leaves out": [
+      "Headspace piece 37",
+      "Oculus piece 62",
+      "Crowdtangle piece 17",
+      "Uber piece 27",
+      "LindenLab piece 27",
+      "Uber piece 20",
+      "Dropbox piece 13",
+      "YouTube piece 30",
+      "Oculus piece 57",
+      "Dropbox piece 26",
+      "Dropbox piece 17",
+      "Supercell piece 25",
+      "Headspace piece 131",
+      "LindenLab piece 90",
+      "Dropbox piece 15",
+      "YouTube piece 72",
+      "Headspace piece 7",
+      "LindenLab piece 30",
+      "YouTube piece 43"
+    ],
+    "too strong": [
+      "YouTube piece 32",
+      "Supercell piece 4",
+      "Crowdtangle piece 16",
+      "Crowdtangle piece 11",
+      "Supercell piece 12",
+      "LindenLab piece 43",
+      "Oculus piece 76",
+      "Uber piece 26",
+      "Oculus piece 77",
+      "Supercell piece 21",
+      "Dropbox piece 35",
+      "Booking piece 39",
+      "Crowdtangle piece 6",
+      "Supercell piece 11",
+      "Booking piece 31",
+      "Dropbox piece 21",
+      "Booking piece 16",
+      "Booking piece 1",
+      "LindenLab piece 13",
+      "Supercell piece 26",
+      "Uber piece 2",
+      "Oculus piece 78",
+      "Booking piece 33",
+      "LindenLab piece 6",
+      "Headspace piece 26",
+      "Dropbox piece 18",
+      "LindenLab piece 77",
+      "Crowdtangle piece 20"
+    ],
+    "wrong": [
+      "LindenLab piece 10",
+      "Oculus piece 58",
+      "YouTube piece 53"
+    ],
+    "not judged": []
+  },
+  "cost_usd": 0.2115
+}
