@@ -1,0 +1,41 @@
+{
+  "check": "a short line above each new explanation",
+  "date": "2026-12-26",
+  "fingerprint": "07482a90eceb",
+  "writer": "google/gemini-3.8-flash",
+  "checker": "anthropic/claude-sonnet-5.6",
+  "paragraphs": 59,
+  "with_a_short_line": 54,
+  "second_try": [
+    "Supercell piece 12",
+    "Uber piece 27",
+    "LindenLab piece 27",
+    "Supercell piece 21",
+    "Dropbox piece 26",
+    "Crowdtangle piece 6",
+    "Supercell piece 11",
+    "Dropbox piece 17",
+    "Supercell piece 24",
+    "LindenLab piece 13",
+    "Supercell piece 25",
+    "Headspace piece 24",
+    "LindenLab piece 90",
+    "Booking piece 33",
+    "LindenLab piece 30",
+    "Headspace piece 26",
+    "Dropbox piece 18",
+    "LindenLab piece 77",
+    "Crowdtangle piece 20"
+  ],
+  "no_short_line": [
+    "Crowdtangle piece 6",
+    "Dropbox piece 17",
+    "LindenLab piece 13",
+    "LindenLab piece 90",
+    "LindenLab piece 77"
+  ],
+  "cost_usd": {
+    "each_paragraph": 0.01281,
+    "all": 0.7559
+  }
+}
