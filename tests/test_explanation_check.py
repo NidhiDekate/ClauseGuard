@@ -47,7 +47,7 @@ def judge(local, monkeypatch, tmp_path, capsys):  # noqa: F811
             return capsys.readouterr().out
 
         def report(self):
-            path = ec.REPORTS / "explanation_check.json"
+            path = ec.REPORTS / "explanation_check_2.json"
             return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
         def state(self):
@@ -55,6 +55,12 @@ def judge(local, monkeypatch, tmp_path, capsys):  # noqa: F811
             return json.loads(path.read_text(encoding="utf-8"))
 
     judge = Judge()
+    # 14, 6 and 35 of the made-up explanations, as if another AI model had read them
+    ids = [r["key"] for r in x.choose(pr.rated_rows())[0]]
+    judge.hand = {"about": "made up", "misleading": ids[:14], "not_sure": ids[14:20], "right": ids[20:55]}
+    judge.reason = {r["reason"]: r["key"] for r in pr.rated_rows() if r["reason"]}
+    ec.ft.write(tmp_path / "hand.json", judge.hand)
+    monkeypatch.setattr(x, "HAND_PATH", tmp_path / "hand.json")
 
     def invoke(self, prompt, config=None, **kwargs):
         system, human = prompt.to_messages()
@@ -172,11 +178,59 @@ def test_the_counts_and_no_text_in_the_report(judge):
 @pytest.mark.parametrize("wrong, trusted", [(2, True), (3, False)])
 def test_a_judge_with_fewer_than_18_right_is_not_trusted(judge, wrong, trusted):
     judge.pairs_wrong = wrong
+    judge.say = lambda text, reason: {"answer": "wrong" if judge.reason[reason] in judge.hand["misleading"] else "right", "words": text[:30]}
     out = judge.run(*RUN)
     t = judge.report()["test_of_the_judge"]
     assert (t["right"], t["can_be_trusted"]) == (20 - wrong, trusted)
     assert ("CAN NOT BE TRUSTED" in out) != trusted
     assert t["mistakes"][0] == {"id": "pair 1", "known": "right", "judge": "too strong"}
+
+
+# --- the second test, with explanations that another AI model read ---
+
+def test_nothing_says_that_a_person_read_them(judge):
+    out = judge.run(*RUN)
+    assert "Read by another AI model" in out and "Read by a person" not in out
+    assert judge.report()["test_by_another_ai"]["read_by"] == "another AI model, not a person"
+    saved = json.loads((x.cr.ROOT / "evaluation" / "datasets" / "judge_read_by_hand.json").read_text(encoding="utf-8"))
+    assert "another AI model" in saved["about"] and "No person has read them" in saved["about"]
+
+
+def test_the_ids_that_another_ai_read():
+    read = x.read_by_another_ai()
+    lists = [read[k] for k in ("misleading", "not_sure", "right")]
+    assert [len(ids) for ids in lists] == [14, 6, 35] and len({i for ids in lists for i in ids}) == 55
+    assert (x.MISLEADING_NEEDED, x.RIGHT_NEEDED, x.PAIRS_NEEDED) == (12, 31, 18)
+    first = json.loads((x.cr.ROOT / "evaluation" / "reports" / "explanation_check.json").read_text(encoding="utf-8"))["ids"]
+    assert {i for ids in lists for i in ids} == {i for ids in first.values() for i in ids}
+    assert not re.search(r"piece \d|Oculus|Linden|Crowdtangle|Supercell|Dropbox|Booking|Uber", x.RULES)
+
+
+@pytest.mark.parametrize("missed, picky, pairs_wrong, passed", [
+    (0, 0, 0, True), (2, 4, 2, True), (3, 0, 0, False), (0, 5, 0, False), (0, 0, 3, False)])
+def test_the_judge_has_to_pass_both_tests(judge, missed, picky, pairs_wrong, passed):
+    judge.pairs_wrong = pairs_wrong
+    # "not sure" is answered both ways, and does not count
+    bad = {*judge.hand["misleading"][missed:], *judge.hand["right"][:picky], *judge.hand["not_sure"][:3]}
+    judge.say = lambda text, reason: {"answer": "leaves out" if judge.reason[reason] in bad else "right", "words": text[:30]}
+    out = judge.run(*RUN)
+    r = judge.report()
+    second = r["test_by_another_ai"]
+    assert (second["misleading"]["found"], second["right"]["agreed"]) == (14 - missed, 35 - picky)
+    assert second["misleading"]["missed"] == judge.hand["misleading"][:missed] and second["right"]["too_picky"] == judge.hand["right"][:picky]
+    assert x.passed_both(r) == passed == ("CAN NOT BE TRUSTED" not in out)
+
+
+def test_not_judged_is_wrong_in_the_second_test(judge):
+    judge.say = lambda text, reason: "I can not say."
+    judge.run(*RUN)
+    second = judge.report()["test_by_another_ai"]
+    assert (second["misleading"]["found"], second["right"]["agreed"]) == (0, 0)
+
+
+def test_the_first_report_is_never_written_again(judge):
+    judge.run(*RUN)
+    assert not (ec.REPORTS / "explanation_check.json").exists()
 
 
 # --- the money ---

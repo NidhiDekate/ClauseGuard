@@ -51,6 +51,7 @@ sys.path.append(str(_ROOT / "src" / "rag"))
 from no_tracing import turn_off_tracing
 turn_off_tracing()
 
+import explanations
 import report_pdf
 import screen_html
 from agreement_splitter import read_agreement
@@ -275,16 +276,19 @@ def waiting_message():
     if kind is LEASE:
         return "Checking your lease. This can take about a minute."
     if len(document_text) > LONG_AGREEMENT_CHARS:
-        return "This is a long agreement. It can take 2 to 3 minutes."
+        return f"This is a long agreement. It can take {'5 minutes or more' if explanations.is_on() else '2 to 3 minutes'}."
     return "Checking your agreement. This can take a minute, or a few if it is long."
 
 
 with messages, ExitStack() as spinner:
     spinner.enter_context(st.spinner(waiting_message()))
 
+    def say(message):
+        spinner.pop_all().close()
+        spinner.enter_context(st.spinner(message))
+
     def say_it_is_slower():
-        spinner.pop_all().close()  # "about a minute" is no longer true
-        spinner.enter_context(st.spinner("The backup model is slower. This can take up to 3 minutes."))
+        say("The backup model is slower. This can take up to 3 minutes.")  # "about a minute" is no longer true
 
     start = time.monotonic()
     try:
@@ -298,6 +302,9 @@ with messages, ExitStack() as spinner:
                 pieces, left_out = read_agreement(document_text)
                 result = rate_agreement(pieces, kind, WAY, on_wait=say_it_is_slower)
                 picks = pick_first(result.ratings, pieces, kind)
+                if explanations.is_on():  # off without CLAUSEGUARD_NEW_EXPLANATIONS=1
+                    say("The explanations are being checked. This can take a few more minutes.")
+                    result = result._replace(ratings=explanations.explain(result.ratings, pieces))
     except TooManyParagraphs as e:
         st.error(str(e))
         st.stop()

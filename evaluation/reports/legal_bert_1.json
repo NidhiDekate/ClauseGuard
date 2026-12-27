@@ -1,0 +1,635 @@
+{
+  "check": "idea C: a small trained model, try 1 of 3",
+  "date": "2026-12-26",
+  "goals": {
+    "caught_at_least": 121,
+    "extra_at_most": 40
+  },
+  "gemini_today": {
+    "marked": 133,
+    "marked_flagged": 121,
+    "others": 133,
+    "others_flagged": 60
+  },
+  "data": {
+    "train": [
+      "Academia",
+      "Airbnb",
+      "Atlas",
+      "Evernote",
+      "Facebook",
+      "Fitbit",
+      "LinkedIn",
+      "Moves-app",
+      "Nintendo",
+      "Onavo",
+      "PokemonGo",
+      "Rovio",
+      "Skype",
+      "Spotify",
+      "Syncme",
+      "Tinder",
+      "Twitter",
+      "Viber",
+      "WorldOfWarcraft",
+      "Zynga",
+      "musically"
+    ],
+    "aside": [
+      "Betterpoints_UK",
+      "Google",
+      "Netflix",
+      "Snap",
+      "TripAdvisor"
+    ],
+    "train_paragraphs": 1366,
+    "train_unfair": 319,
+    "aside_paragraphs": 202,
+    "aside_unfair": 53,
+    "copies_taken_out": [
+      "Facebook piece 52",
+      "Snap piece 42",
+      "Tinder piece 35",
+      "WorldOfWarcraft piece 13",
+      "musically piece 37"
+    ]
+  },
+  "settings": {
+    "model": "nlpaueb/legal-bert-base-uncased",
+    "revision": "15b570cbf88259610b082a167dacc190124f60f6",
+    "aside_seed": 2026,
+    "epochs": 5,
+    "batch": 16,
+    "rate": 2e-05
+  },
+  "training": [
+    {
+      "seed": 1,
+      "epoch": 4,
+      "by_epoch": [
+        0.6234,
+        0.7883,
+        0.8824,
+        0.8941,
+        0.8921
+      ],
+      "device": "mps",
+      "seconds": 320,
+      "cut_at_512_tokens": 0
+    },
+    {
+      "seed": 2,
+      "epoch": 5,
+      "by_epoch": [
+        0.4458,
+        0.7922,
+        0.8644,
+        0.882,
+        0.8918
+      ],
+      "device": "mps",
+      "seconds": 358,
+      "cut_at_512_tokens": 0
+    },
+    {
+      "seed": 3,
+      "epoch": 5,
+      "by_epoch": [
+        0.496,
+        0.8093,
+        0.8697,
+        0.908,
+        0.9214
+      ],
+      "device": "mps",
+      "seconds": 349,
+      "cut_at_512_tokens": 0
+    }
+  ],
+  "versions": {
+    "python": "3.13.18",
+    "torch": "2.13.0",
+    "transformers": "5.15.1",
+    "scikit-learn": "1.9.0",
+    "numpy": "2.5.2"
+  },
+  "results": {
+    "Legal-BERT": {
+      "alone": {
+        "caught": 118,
+        "extra": 15,
+        "goals_reached": false,
+        "cutoff": 0.40589882371326286,
+        "area_under_curve": 0.9621,
+        "extra_when_121_are_caught_in_hindsight": 15
+      },
+      "second_opinion": {
+        "caught": 120,
+        "extra": 26,
+        "goals_reached": false,
+        "cutoffs": {
+          "Booking": 0.0722956508398056,
+          "Crowdtangle": 0.0722956508398056,
+          "Dropbox": 0.0722956508398056,
+          "Headspace": 0.12124178434411684,
+          "LindenLab": 0.07147770126660666,
+          "Oculus": 0.0722956508398056,
+          "Supercell": 0.0722956508398056,
+          "Uber": 0.0722956508398056,
+          "YouTube": 0.0722956508398056
+        },
+        "taken_away_extra": [
+          "Dropbox piece 8",
+          "Dropbox piece 10",
+          "Dropbox piece 13",
+          "Dropbox piece 15",
+          "Dropbox piece 30",
+          "Headspace piece 4",
+          "Headspace piece 5",
+          "Headspace piece 18",
+          "Headspace piece 26",
+          "Headspace piece 40",
+          "Headspace piece 66",
+          "Headspace piece 80",
+          "Headspace piece 120",
+          "Supercell piece 4",
+          "Supercell piece 14",
+          "Supercell piece 21",
+          "Supercell piece 22",
+          "Supercell piece 25",
+          "Crowdtangle piece 5",
+          "Oculus piece 43",
+          "Oculus piece 66",
+          "Uber piece 8",
+          "Uber piece 20",
+          "YouTube piece 23",
+          "YouTube piece 31",
+          "YouTube piece 43",
+          "YouTube piece 60",
+          "Booking piece 13",
+          "Booking piece 17",
+          "Booking piece 38",
+          "LindenLab piece 20",
+          "LindenLab piece 27",
+          "LindenLab piece 72",
+          "LindenLab piece 81"
+        ],
+        "taken_away_unfair": [
+          "Headspace piece 37"
+        ],
+        "by_harm": {
+          "right": {
+            "flags": 99,
+            "taken_away_extra": 26,
+            "taken_away_unfair": 0
+          },
+          "essential": {
+            "flags": 39,
+            "taken_away_extra": 1,
+            "taken_away_unfair": 1
+          },
+          "they_decide": {
+            "flags": 26,
+            "taken_away_extra": 2,
+            "taken_away_unfair": 0
+          },
+          "open_cost": {
+            "flags": 15,
+            "taken_away_extra": 4,
+            "taken_away_unfair": 0
+          },
+          "fixed_cost": {
+            "flags": 2,
+            "taken_away_extra": 1,
+            "taken_away_unfair": 0
+          }
+        }
+      },
+      "missed_by_gemini": {
+        "missed": 12,
+        "found": [
+          "Dropbox piece 31",
+          "Headspace piece 2",
+          "Headspace piece 70",
+          "Headspace piece 132",
+          "Supercell piece 27",
+          "Crowdtangle piece 1",
+          "Oculus piece 1",
+          "Oculus piece 56",
+          "Oculus piece 65",
+          "Oculus piece 74",
+          "Oculus piece 75",
+          "LindenLab piece 1"
+        ],
+        "extra_flags_added": 6,
+        "together": {
+          "caught": 133,
+          "extra": 66,
+          "goals_reached": false
+        }
+      }
+    },
+    "TF-IDF": {
+      "alone": {
+        "caught": 118,
+        "extra": 24,
+        "goals_reached": false,
+        "cutoff": 0.4377330284549773,
+        "area_under_curve": 0.9346,
+        "extra_when_121_are_caught_in_hindsight": 36
+      },
+      "second_opinion": {
+        "caught": 120,
+        "extra": 50,
+        "goals_reached": false,
+        "cutoffs": {
+          "Booking": 0.2704800398360091,
+          "Crowdtangle": 0.2704800398360091,
+          "Dropbox": 0.26865709744107213,
+          "Headspace": 0.30710566974584796,
+          "LindenLab": 0.2704800398360091,
+          "Oculus": 0.2704800398360091,
+          "Supercell": 0.2704800398360091,
+          "Uber": 0.2704800398360091,
+          "YouTube": 0.2704800398360091
+        },
+        "taken_away_extra": [
+          "Headspace piece 18",
+          "Headspace piece 26",
+          "Headspace piece 72",
+          "Headspace piece 80",
+          "Headspace piece 120",
+          "Uber piece 8",
+          "YouTube piece 23",
+          "YouTube piece 43",
+          "Booking piece 38",
+          "LindenLab piece 92"
+        ],
+        "taken_away_unfair": [
+          "Headspace piece 75"
+        ],
+        "by_harm": {
+          "right": {
+            "flags": 99,
+            "taken_away_extra": 10,
+            "taken_away_unfair": 1
+          },
+          "essential": {
+            "flags": 39,
+            "taken_away_extra": 0,
+            "taken_away_unfair": 0
+          },
+          "they_decide": {
+            "flags": 26,
+            "taken_away_extra": 0,
+            "taken_away_unfair": 0
+          },
+          "open_cost": {
+            "flags": 15,
+            "taken_away_extra": 0,
+            "taken_away_unfair": 0
+          },
+          "fixed_cost": {
+            "flags": 2,
+            "taken_away_extra": 0,
+            "taken_away_unfair": 0
+          }
+        }
+      },
+      "missed_by_gemini": {
+        "missed": 12,
+        "found": [
+          "Dropbox piece 31",
+          "Headspace piece 2",
+          "Headspace piece 70",
+          "Headspace piece 132",
+          "Supercell piece 27",
+          "Crowdtangle piece 1",
+          "Oculus piece 1",
+          "Oculus piece 56",
+          "Oculus piece 65",
+          "Oculus piece 75",
+          "LindenLab piece 1"
+        ],
+        "extra_flags_added": 11,
+        "together": {
+          "caught": 132,
+          "extra": 71,
+          "goals_reached": false
+        }
+      }
+    },
+    "Legal-BERT seed 1": {
+      "alone": {
+        "caught": 120,
+        "extra": 27,
+        "goals_reached": false,
+        "cutoff": 0.21005064994096756,
+        "area_under_curve": 0.9428,
+        "extra_when_121_are_caught_in_hindsight": 28
+      },
+      "second_opinion": {
+        "caught": 120,
+        "extra": 45,
+        "goals_reached": false,
+        "cutoffs": {
+          "Booking": 0.04723851755261421,
+          "Crowdtangle": 0.0334964357316494,
+          "Dropbox": 0.0334964357316494,
+          "Headspace": 0.0334964357316494,
+          "LindenLab": 0.0334964357316494,
+          "Oculus": 0.0334964357316494,
+          "Supercell": 0.033204518258571625,
+          "Uber": 0.0334964357316494,
+          "YouTube": 0.0334964357316494
+        },
+        "taken_away_extra": [
+          "Dropbox piece 8",
+          "Dropbox piece 15",
+          "Headspace piece 80",
+          "Headspace piece 120",
+          "Supercell piece 21",
+          "Supercell piece 25",
+          "Oculus piece 54",
+          "Uber piece 8",
+          "YouTube piece 23",
+          "YouTube piece 31",
+          "YouTube piece 43",
+          "Booking piece 13",
+          "Booking piece 17",
+          "Booking piece 38",
+          "LindenLab piece 72"
+        ],
+        "taken_away_unfair": [
+          "Booking piece 25"
+        ],
+        "by_harm": {
+          "right": {
+            "flags": 99,
+            "taken_away_extra": 12,
+            "taken_away_unfair": 1
+          },
+          "essential": {
+            "flags": 39,
+            "taken_away_extra": 1,
+            "taken_away_unfair": 0
+          },
+          "they_decide": {
+            "flags": 26,
+            "taken_away_extra": 1,
+            "taken_away_unfair": 0
+          },
+          "open_cost": {
+            "flags": 15,
+            "taken_away_extra": 1,
+            "taken_away_unfair": 0
+          },
+          "fixed_cost": {
+            "flags": 2,
+            "taken_away_extra": 0,
+            "taken_away_unfair": 0
+          }
+        }
+      },
+      "missed_by_gemini": {
+        "missed": 12,
+        "found": [
+          "Dropbox piece 31",
+          "Headspace piece 2",
+          "Headspace piece 70",
+          "Headspace piece 132",
+          "Crowdtangle piece 1",
+          "Oculus piece 1",
+          "Oculus piece 56",
+          "Oculus piece 65",
+          "Oculus piece 74",
+          "Oculus piece 75",
+          "LindenLab piece 1"
+        ],
+        "extra_flags_added": 8,
+        "together": {
+          "caught": 132,
+          "extra": 68,
+          "goals_reached": false
+        }
+      }
+    },
+    "Legal-BERT seed 2": {
+      "alone": {
+        "caught": 115,
+        "extra": 14,
+        "goals_reached": false,
+        "cutoff": 0.5660484731197357,
+        "area_under_curve": 0.9514,
+        "extra_when_121_are_caught_in_hindsight": 20
+      },
+      "second_opinion": {
+        "caught": 120,
+        "extra": 37,
+        "goals_reached": false,
+        "cutoffs": {
+          "Booking": 0.041072484105825424,
+          "Crowdtangle": 0.041072484105825424,
+          "Dropbox": 0.041072484105825424,
+          "Headspace": 0.041072484105825424,
+          "LindenLab": 0.041072484105825424,
+          "Oculus": 0.041072484105825424,
+          "Supercell": 0.03914253041148186,
+          "Uber": 0.041072484105825424,
+          "YouTube": 0.06282815337181091
+        },
+        "taken_away_extra": [
+          "Dropbox piece 8",
+          "Dropbox piece 15",
+          "Dropbox piece 30",
+          "Headspace piece 5",
+          "Headspace piece 18",
+          "Headspace piece 26",
+          "Headspace piece 80",
+          "Headspace piece 120",
+          "Supercell piece 4",
+          "Supercell piece 14",
+          "Supercell piece 21",
+          "Crowdtangle piece 5",
+          "Uber piece 8",
+          "YouTube piece 23",
+          "YouTube piece 31",
+          "YouTube piece 43",
+          "YouTube piece 60",
+          "Booking piece 13",
+          "Booking piece 17",
+          "Booking piece 38",
+          "LindenLab piece 10",
+          "LindenLab piece 27",
+          "LindenLab piece 72"
+        ],
+        "taken_away_unfair": [
+          "YouTube piece 32"
+        ],
+        "by_harm": {
+          "right": {
+            "flags": 99,
+            "taken_away_extra": 19,
+            "taken_away_unfair": 0
+          },
+          "essential": {
+            "flags": 39,
+            "taken_away_extra": 1,
+            "taken_away_unfair": 1
+          },
+          "they_decide": {
+            "flags": 26,
+            "taken_away_extra": 1,
+            "taken_away_unfair": 0
+          },
+          "open_cost": {
+            "flags": 15,
+            "taken_away_extra": 2,
+            "taken_away_unfair": 0
+          },
+          "fixed_cost": {
+            "flags": 2,
+            "taken_away_extra": 0,
+            "taken_away_unfair": 0
+          }
+        }
+      },
+      "missed_by_gemini": {
+        "missed": 12,
+        "found": [
+          "Dropbox piece 31",
+          "Headspace piece 2",
+          "Headspace piece 70",
+          "Headspace piece 132",
+          "Supercell piece 27",
+          "Crowdtangle piece 1",
+          "Oculus piece 1",
+          "Oculus piece 56",
+          "Oculus piece 65",
+          "Oculus piece 74",
+          "Oculus piece 75",
+          "LindenLab piece 1"
+        ],
+        "extra_flags_added": 5,
+        "together": {
+          "caught": 133,
+          "extra": 65,
+          "goals_reached": false
+        }
+      }
+    },
+    "Legal-BERT seed 3": {
+      "alone": {
+        "caught": 118,
+        "extra": 14,
+        "goals_reached": false,
+        "cutoff": 0.4054742306470871,
+        "area_under_curve": 0.9651,
+        "extra_when_121_are_caught_in_hindsight": 17
+      },
+      "second_opinion": {
+        "caught": 121,
+        "extra": 25,
+        "goals_reached": true,
+        "cutoffs": {
+          "Booking": 0.07873861119151115,
+          "Crowdtangle": 0.07873861119151115,
+          "Dropbox": 0.07873861119151115,
+          "Headspace": 0.07873861119151115,
+          "LindenLab": 0.07873861119151115,
+          "Oculus": 0.0782753974199295,
+          "Supercell": 0.07873861119151115,
+          "Uber": 0.07873861119151115,
+          "YouTube": 0.07873861119151115
+        },
+        "taken_away_extra": [
+          "Dropbox piece 10",
+          "Dropbox piece 13",
+          "Dropbox piece 15",
+          "Dropbox piece 30",
+          "Headspace piece 5",
+          "Headspace piece 18",
+          "Headspace piece 26",
+          "Headspace piece 66",
+          "Headspace piece 72",
+          "Headspace piece 80",
+          "Headspace piece 120",
+          "Supercell piece 4",
+          "Supercell piece 14",
+          "Supercell piece 21",
+          "Supercell piece 22",
+          "Supercell piece 25",
+          "Crowdtangle piece 5",
+          "Crowdtangle piece 10",
+          "Crowdtangle piece 16",
+          "Oculus piece 36",
+          "Oculus piece 43",
+          "Oculus piece 66",
+          "Uber piece 8",
+          "Uber piece 20",
+          "YouTube piece 23",
+          "YouTube piece 31",
+          "YouTube piece 43",
+          "YouTube piece 60",
+          "Booking piece 13",
+          "Booking piece 17",
+          "Booking piece 38",
+          "LindenLab piece 10",
+          "LindenLab piece 27",
+          "LindenLab piece 72",
+          "LindenLab piece 81"
+        ],
+        "taken_away_unfair": [],
+        "by_harm": {
+          "right": {
+            "flags": 99,
+            "taken_away_extra": 27,
+            "taken_away_unfair": 0
+          },
+          "essential": {
+            "flags": 39,
+            "taken_away_extra": 1,
+            "taken_away_unfair": 0
+          },
+          "they_decide": {
+            "flags": 26,
+            "taken_away_extra": 1,
+            "taken_away_unfair": 0
+          },
+          "open_cost": {
+            "flags": 15,
+            "taken_away_extra": 5,
+            "taken_away_unfair": 0
+          },
+          "fixed_cost": {
+            "flags": 2,
+            "taken_away_extra": 1,
+            "taken_away_unfair": 0
+          }
+        }
+      },
+      "missed_by_gemini": {
+        "missed": 12,
+        "found": [
+          "Dropbox piece 31",
+          "Headspace piece 2",
+          "Headspace piece 70",
+          "Headspace piece 132",
+          "Supercell piece 27",
+          "Crowdtangle piece 1",
+          "Oculus piece 1",
+          "Oculus piece 56",
+          "Oculus piece 65",
+          "Oculus piece 75",
+          "LindenLab piece 1"
+        ],
+        "extra_flags_added": 6,
+        "together": {
+          "caught": 132,
+          "extra": 66,
+          "goals_reached": false
+        }
+      }
+    }
+  }
+}

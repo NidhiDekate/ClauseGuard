@@ -13,6 +13,10 @@ langchain-chroma==1.1.0
 langchain-pinecone==0.2.13
 langgraph==1.2.11
 sentence-transformers==6.0.0
+# evaluation/legal_bert.py. sentence-transformers already installs these three
+transformers==5.15.1
+torch==2.13.0
+scikit-learn==1.9.0
 chromadb==1.5.9
 pinecone==7.3.0
 fastmcp==3.4.7

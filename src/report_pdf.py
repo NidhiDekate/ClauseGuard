@@ -72,7 +72,10 @@ def make_pdf(name, date, elapsed, report, made_with=""):
     """report is a Report from report_words.py. made_with is one small line at the very end."""
     # the first pass finds the page each paragraph lands on, the second prints it
     _, pages, total = _draw(name, date, elapsed, report, {}, 0, made_with)
-    return _draw(name, date, elapsed, report, pages, total, made_with)[0]
+    pdf, landed, count = _draw(name, date, elapsed, report, pages, total, made_with)
+    if (landed, count) != (pages, total):  # a page number inside a sentence can move what is below it
+        pdf = _draw(name, date, elapsed, report, landed, count, made_with)[0]
+    return pdf
 
 
 def _draw(name, date, elapsed, report, pages, total, made_with):
@@ -106,7 +109,8 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
     titles = {r.id: printable(report.titles[r.id]) for r in report.ratings}
     level = report.levels
     reasons = {r.id: printable(reason_of(r)) for r in report.ratings if r.label}
-    top_reasons = [printable(reason) for reason in report.reasons]
+    top_reasons = [printable(report.not_explained(r, f" on page {pages.get(r.id, 0)}") or reason)
+                   for r, reason in zip(report.first, report.reasons)]
     same = {i: printable(line) for i, line in report.same.items()}
     concerning = report.first  # the ones in full
     last = (concerning + report.also + report.not_checked + report.rest)[-1]

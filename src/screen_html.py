@@ -125,9 +125,13 @@ def _card(report, n, rating, short=False):
     else:  # in a lease the harm is the heading above it
         under = safe(place[:1].upper() + place[1:]) + ("" if place == title else f", {safe(title)}")
     same = f'<span class="cg-sub">{safe(report.same[rating.id])}</span>' if rating.id in report.same else ""
+    under = f'<span class="cg-sub">{under}</span>'
+    instead = report.not_explained(rating, "" if place == title else f" in {place}")
+    if instead:  # it says the harm and the place already
+        under = ""
     return (f'<a class="cg-card{" cg-short" if short else ""} s-{n}" href="#p-{n}">'
             f'<span class="cg-icon">{icon(_group_of(report, rating))}</span><span class="cg-text">'
-            f'<span class="cg-reason">{safe(reason_of(rating))}</span><span class="cg-sub">{under}</span>{same}</span></a>')
+            f'<span class="cg-reason">{safe(instead or reason_of(rating))}</span>{under}{same}</span></a>')
 
 
 def _plain_card(report, n, rating):

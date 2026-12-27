@@ -245,8 +245,8 @@ def test_without_run_it_only_shows_the_plan(two):
     assert not list(ec.LOCAL.glob("better_explanations*"))
 
 
-@pytest.mark.parametrize("args", [("--run",), ("--run", "--most", "0"), ("--run", "--most", "nan"), ("--run", "--most", "inf"), ("--run", "--most", "1.21")])
-def test_it_pays_only_with_a_limit_of_1_20_or_less(two, args):
+@pytest.mark.parametrize("args", [("--run",), ("--run", "--most", "0"), ("--run", "--most", "nan"), ("--run", "--most", "inf"), ("--run", "--most", "1.91")])
+def test_it_pays_only_with_a_limit_of_1_90_or_less(two, args):
     assert "--most" in two.run(*args) and two.code == 1 and not two.calls
 
 

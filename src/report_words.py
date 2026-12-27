@@ -72,6 +72,8 @@ REST = "Everything else we read"
 REST_LINE = "Shorter, because we found nothing concerning here."
 LIMIT_REACHED = ("ClauseGuard has reached its limit for today.",
                  "Please try again tomorrow. This says nothing about your document.")
+# only with the new explanations, see explanations.py
+NO_EXPLANATION = "There is no checked explanation for this paragraph. Read the original words."
 NOTHING_FOUND = "Nothing concerning was found. The AI can miss things, so read the important parts yourself."
 
 
@@ -145,6 +147,15 @@ class Report(NamedTuple):
         """Where it is, for a sentence. The title says it when there is no number."""
         number = self.numbers[rating.id]
         return self.titles[rating.id] if number in ("Intro", "\u2013") else f"paragraph {number}"
+
+    def not_explained(self, rating, where):
+        """What a list says when there is no checked explanation: the title and the harm, and where to read
+        it, like " on page 3". None when there is an explanation."""
+        if rating.reason != NO_EXPLANATION:
+            return None
+        harm = self.words.headings[rating.harm]
+        return " ".join(f"{self.titles[rating.id]}: {harm[:1].lower()}{harm[1:]}. There is no checked explanation. "
+                        f"Read the original words{where}.".split())
 
 
 def _no_numbers(ratings):

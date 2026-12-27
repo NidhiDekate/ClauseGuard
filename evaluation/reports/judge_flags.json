@@ -1,0 +1,114 @@
+{
+  "check": "do people want these warnings",
+  "page": "warn_me_1",
+  "model": "google/gemini-3.8-flash",
+  "about": "A paragraph that came twice counts one time, with the first answer.",
+  "people": {
+    "person 1": {
+      "answered": 80,
+      "of": 80,
+      "same_answer_twice": {
+        "all": {
+          "same": 10,
+          "of": 10
+        },
+        "by_harm": {
+          "open_cost": {
+            "same": 1,
+            "of": 1
+          },
+          "right": {
+            "same": 3,
+            "of": 3
+          },
+          "they_decide": {
+            "same": 1,
+            "of": 1
+          },
+          "fixed_cost": {
+            "same": 1,
+            "of": 1
+          },
+          "not flagged": {
+            "same": 4,
+            "of": 4
+          }
+        }
+      },
+      "flagged": {
+        "all": {
+          "want": 21,
+          "do_not_want": 29,
+          "not_sure": 0
+        },
+        "by_harm": {
+          "essential": {
+            "want": 0,
+            "do_not_want": 1,
+            "not_sure": 0
+          },
+          "open_cost": {
+            "want": 3,
+            "do_not_want": 5,
+            "not_sure": 0
+          },
+          "right": {
+            "want": 18,
+            "do_not_want": 18,
+            "not_sure": 0
+          },
+          "they_decide": {
+            "want": 0,
+            "do_not_want": 4,
+            "not_sure": 0
+          },
+          "fixed_cost": {
+            "want": 0,
+            "do_not_want": 1,
+            "not_sure": 0
+          }
+        }
+      },
+      "not_flagged": {
+        "want": 1,
+        "do_not_want": 19,
+        "not_sure": 0
+      },
+      "flagged_not_wanted_ids": [
+        "Crowdtangle piece 6",
+        "Dropbox piece 6",
+        "Oculus piece 26",
+        "Headspace piece 40",
+        "LindenLab piece 92",
+        "Oculus piece 43",
+        "Booking piece 5",
+        "Headspace piece 72",
+        "Oculus piece 54",
+        "LindenLab piece 10",
+        "LindenLab piece 81",
+        "Crowdtangle piece 10",
+        "YouTube piece 23",
+        "Crowdtangle piece 5",
+        "YouTube piece 31",
+        "Dropbox piece 13",
+        "YouTube piece 60",
+        "Dropbox piece 20",
+        "Headspace piece 80",
+        "Crowdtangle piece 13",
+        "Headspace piece 4",
+        "Headspace piece 5",
+        "Uber piece 8",
+        "Oculus piece 42",
+        "Dropbox piece 10",
+        "LindenLab piece 38",
+        "Dropbox piece 15",
+        "Oculus piece 58",
+        "Booking piece 10"
+      ],
+      "quiet_but_wanted_ids": [
+        "LindenLab piece 75"
+      ]
+    }
+  },
+  "together": null
+}
