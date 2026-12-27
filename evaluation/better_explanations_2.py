@@ -2,7 +2,7 @@
 # Goal: 2 or fewer misleading short lines of the 40 new ones, decided by reading, set before the run
 # Better explanations, try 2: a short line and the details, and a reader who sees only the short line.
 #   python evaluation/better_explanations_2.py                      # only the plan and the cost. free
-#   python evaluation/better_explanations_2.py --run --most 1.20    # real calls. the same command goes on
+#   python evaluation/better_explanations_2.py --run --most 1.90    # real calls. the same command goes on
 # Gemini writes both parts. A second model reads only the short line and says what it believes now. Claude Sonnet
 # compares that and both parts with the paragraph. If something is wrong, Gemini writes both one more time and sees
 # what was wrong. A part that is never good is not shown: then there are only the details, or only the original words.
@@ -30,7 +30,7 @@ ec, ft, pr, x = be.ec, be.ft, be.pr, be.x
 
 # set before any result was seen
 NAME, SEED = "better_explanations_2", 2031
-NEW, MY_CHECK, MOST = 40, 20, 1.20  # paragraphs, short lines that I check, dollars for all starts together
+NEW, MY_CHECK, MOST = 40, 20, 1.90  # paragraphs, short lines that I check, dollars for all starts together
 KNOWN = [k.replace(" ", " piece ") for k in "Booking 31, Booking 16, Dropbox 18, Dropbox 21, LindenLab 27, LindenLab 30, Headspace 24, Crowdtangle 20".split(", ")]
 WRITER, READER, CHECKER = be.WRITER, x.JUDGE, be.CHECKER
 EACH = {WRITER: 0.0045, READER: 0.0025, CHECKER: 0.005}  # dollars for one call. a guess, from what try 1 and the judge cost
