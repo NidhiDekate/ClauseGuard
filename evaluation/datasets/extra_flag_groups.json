@@ -1,0 +1,87 @@
+{
+ "about": "The 66 extra flags of second_look_3.py, 60 of Gemini and 6 of Legal-BERT, by what the paragraph is mostly about. Claude read them and made the groups on December 28, 2026, before the run of try 3. No person has checked them. Only to learn, nothing is decided with them.",
+ "groups": {
+  "money: prices, payments, refunds": [
+   "Dropbox piece 13",
+   "Headspace piece 18",
+   "Headspace piece 26",
+   "Supercell piece 25",
+   "Oculus piece 25",
+   "Oculus piece 26",
+   "Oculus piece 30",
+   "Oculus piece 36",
+   "Uber piece 20",
+   "Booking piece 10",
+   "Booking piece 13",
+   "Booking piece 17",
+   "LindenLab piece 45"
+  ],
+  "what they may do with my content": [
+   "Headspace piece 66",
+   "Supercell piece 21",
+   "Supercell piece 22",
+   "YouTube piece 43",
+   "LindenLab piece 10",
+   "LindenLab piece 20",
+   "LindenLab piece 27",
+   "LindenLab piece 72"
+  ],
+  "their property and the rules of use": [
+   "Dropbox piece 6",
+   "Dropbox piece 8",
+   "Dropbox piece 10",
+   "Headspace piece 40",
+   "Headspace piece 80",
+   "Uber piece 8",
+   "YouTube piece 23",
+   "YouTube piece 31",
+   "Booking piece 38",
+   "LindenLab piece 56"
+  ],
+  "I pay their costs": [
+   "Crowdtangle piece 16",
+   "Crowdtangle piece 19",
+   "Oculus piece 54",
+   "LindenLab piece 30",
+   "LindenLab piece 92"
+  ],
+  "no promises, and not their fault": [
+   "Dropbox piece 20",
+   "Headspace piece 72",
+   "Supercell piece 23",
+   "Supercell piece 39",
+   "Crowdtangle piece 10",
+   "Crowdtangle piece 13",
+   "Oculus piece 58",
+   "YouTube piece 41",
+   "YouTube piece 60",
+   "Booking piece 5"
+  ],
+  "court and arbitration": [
+   "Dropbox piece 30",
+   "Headspace piece 120",
+   "Supercell piece 38",
+   "Oculus piece 2",
+   "Oculus piece 66",
+   "LindenLab piece 75",
+   "LindenLab piece 81"
+  ],
+  "my account and my data": [
+   "Dropbox piece 15",
+   "Supercell piece 4",
+   "Supercell piece 14",
+   "Crowdtangle piece 5",
+   "Crowdtangle piece 6",
+   "Oculus piece 42",
+   "Oculus piece 43",
+   "LindenLab piece 38"
+  ],
+  "general terms, and the end of the service": [
+   "Dropbox piece 19",
+   "Headspace piece 4",
+   "Headspace piece 5",
+   "Headspace piece 28",
+   "Supercell piece 1"
+  ]
+ }
+}

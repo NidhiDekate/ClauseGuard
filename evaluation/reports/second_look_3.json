@@ -1,0 +1,626 @@
+{
+  "check": "idea B: a second look with my guide and all my answers as examples, try 3 of 3",
+  "date": "2026-12-28",
+  "model": "google/gemini-3.8-flash",
+  "goals": {
+    "caught_at_least": 121,
+    "extra_at_most": 40,
+    "wanted_at_least": 15
+  },
+  "fingerprint": "ad396af030e5",
+  "cost_usd": 1.0109,
+  "added_by_legal_bert": [
+    "Crowdtangle piece 1",
+    "Dropbox piece 19",
+    "Dropbox piece 31",
+    "Headspace piece 132",
+    "Headspace piece 2",
+    "Headspace piece 70",
+    "LindenLab piece 1",
+    "LindenLab piece 56",
+    "LindenLab piece 75",
+    "Oculus piece 1",
+    "Oculus piece 25",
+    "Oculus piece 56",
+    "Oculus piece 65",
+    "Oculus piece 74",
+    "Oculus piece 75",
+    "Supercell piece 1",
+    "Supercell piece 27",
+    "Supercell piece 39"
+  ],
+  "no_clear_answer": [],
+  "results": {
+    "Gemini": {
+      "before": {
+        "caught": 121,
+        "extra": 60,
+        "wanted": 17,
+        "unwanted": 33
+      },
+      "after": {
+        "caught": 111,
+        "extra": 28,
+        "wanted": 12,
+        "unwanted": 9
+      },
+      "goals_reached": false,
+      "taken_away_unfair": [
+        "Headspace piece 24",
+        "Headspace piece 37",
+        "Headspace piece 48",
+        "Headspace piece 75",
+        "Headspace piece 102",
+        "Headspace piece 113",
+        "Oculus piece 13",
+        "YouTube piece 32",
+        "YouTube piece 66",
+        "Booking piece 25"
+      ],
+      "taken_away_extra": {
+        "Dropbox piece 8": "not asked",
+        "Dropbox piece 13": "no",
+        "Dropbox piece 15": "no",
+        "Dropbox piece 20": "no",
+        "Headspace piece 4": "no",
+        "Headspace piece 5": "no",
+        "Headspace piece 26": "no",
+        "Headspace piece 28": "not asked",
+        "Headspace piece 40": "no",
+        "Headspace piece 72": "no",
+        "Headspace piece 80": "no",
+        "Supercell piece 4": "yes",
+        "Supercell piece 14": "yes",
+        "Supercell piece 25": "no",
+        "Crowdtangle piece 5": "no",
+        "Crowdtangle piece 10": "no",
+        "Crowdtangle piece 13": "no",
+        "Oculus piece 26": "no",
+        "Oculus piece 30": "not asked",
+        "Oculus piece 36": "no",
+        "Oculus piece 42": "no",
+        "Oculus piece 43": "no",
+        "Oculus piece 54": "no",
+        "Oculus piece 58": "no",
+        "Uber piece 8": "no",
+        "YouTube piece 23": "no",
+        "YouTube piece 31": "no",
+        "YouTube piece 60": "no",
+        "Booking piece 13": "yes",
+        "LindenLab piece 27": "yes",
+        "LindenLab piece 72": "yes",
+        "LindenLab piece 81": "no"
+      },
+      "wanted_of_the_17": 12,
+      "wanted_of_the_21_old_answers": 13,
+      "whole_contract": {
+        "about": "An estimate, from a random part of the paragraphs that the experts did not mark.",
+        "documents": {
+          "Dropbox": {
+            "paragraphs": 35,
+            "on_marked": 13,
+            "on_others": 4.5
+          },
+          "Headspace": {
+            "paragraphs": 133,
+            "on_marked": 16,
+            "on_others": 13.0
+          },
+          "Supercell": {
+            "paragraphs": 39,
+            "on_marked": 13,
+            "on_others": 7.1
+          },
+          "Crowdtangle": {
+            "paragraphs": 20,
+            "on_marked": 8,
+            "on_others": 3.7
+          },
+          "Oculus": {
+            "paragraphs": 83,
+            "on_marked": 12,
+            "on_others": 7.2
+          },
+          "Uber": {
+            "paragraphs": 33,
+            "on_marked": 8,
+            "on_others": 3.1
+          },
+          "YouTube": {
+            "paragraphs": 72,
+            "on_marked": 9,
+            "on_others": 11.1
+          },
+          "Booking": {
+            "paragraphs": 43,
+            "on_marked": 9,
+            "on_others": 13.2
+          },
+          "LindenLab": {
+            "paragraphs": 93,
+            "on_marked": 23,
+            "on_others": 17.2
+          }
+        },
+        "flags": 191,
+        "on_marked": 111,
+        "percent_on_marked": 58
+      },
+      "extra_by_group": {
+        "money: prices, payments, refunds": 5,
+        "what they may do with my content": 6,
+        "their property and the rules of use": 3,
+        "I pay their costs": 4,
+        "no promises, and not their fault": 3,
+        "court and arbitration": 5,
+        "my account and my data": 2,
+        "general terms, and the end of the service": 0
+      }
+    },
+    "with Legal-BERT": {
+      "before": {
+        "caught": 133,
+        "extra": 66,
+        "wanted": 18,
+        "unwanted": 35
+      },
+      "after": {
+        "caught": 123,
+        "extra": 34,
+        "wanted": 13,
+        "unwanted": 11
+      },
+      "goals_reached": false,
+      "taken_away_unfair": [
+        "Headspace piece 24",
+        "Headspace piece 37",
+        "Headspace piece 48",
+        "Headspace piece 75",
+        "Headspace piece 102",
+        "Headspace piece 113",
+        "Oculus piece 13",
+        "YouTube piece 32",
+        "YouTube piece 66",
+        "Booking piece 25"
+      ],
+      "taken_away_extra": {
+        "Dropbox piece 8": "not asked",
+        "Dropbox piece 13": "no",
+        "Dropbox piece 15": "no",
+        "Dropbox piece 20": "no",
+        "Headspace piece 4": "no",
+        "Headspace piece 5": "no",
+        "Headspace piece 26": "no",
+        "Headspace piece 28": "not asked",
+        "Headspace piece 40": "no",
+        "Headspace piece 72": "no",
+        "Headspace piece 80": "no",
+        "Supercell piece 4": "yes",
+        "Supercell piece 14": "yes",
+        "Supercell piece 25": "no",
+        "Crowdtangle piece 5": "no",
+        "Crowdtangle piece 10": "no",
+        "Crowdtangle piece 13": "no",
+        "Oculus piece 26": "no",
+        "Oculus piece 30": "not asked",
+        "Oculus piece 36": "no",
+        "Oculus piece 42": "no",
+        "Oculus piece 43": "no",
+        "Oculus piece 54": "no",
+        "Oculus piece 58": "no",
+        "Uber piece 8": "no",
+        "YouTube piece 23": "no",
+        "YouTube piece 31": "no",
+        "YouTube piece 60": "no",
+        "Booking piece 13": "yes",
+        "LindenLab piece 27": "yes",
+        "LindenLab piece 72": "yes",
+        "LindenLab piece 81": "no"
+      },
+      "wanted_of_the_17": 12,
+      "wanted_of_the_21_old_answers": 13,
+      "whole_contract": {
+        "about": "An estimate, from a random part of the paragraphs that the experts did not mark.",
+        "documents": {
+          "Dropbox": {
+            "paragraphs": 35,
+            "on_marked": 14,
+            "on_others": 6.0
+          },
+          "Headspace": {
+            "paragraphs": 133,
+            "on_marked": 19,
+            "on_others": 13.0
+          },
+          "Supercell": {
+            "paragraphs": 39,
+            "on_marked": 14,
+            "on_others": 10.7
+          },
+          "Crowdtangle": {
+            "paragraphs": 20,
+            "on_marked": 9,
+            "on_others": 3.7
+          },
+          "Oculus": {
+            "paragraphs": 83,
+            "on_marked": 17,
+            "on_others": 10.8
+          },
+          "Uber": {
+            "paragraphs": 33,
+            "on_marked": 8,
+            "on_others": 3.1
+          },
+          "YouTube": {
+            "paragraphs": 72,
+            "on_marked": 9,
+            "on_others": 11.1
+          },
+          "Booking": {
+            "paragraphs": 43,
+            "on_marked": 9,
+            "on_others": 13.2
+          },
+          "LindenLab": {
+            "paragraphs": 93,
+            "on_marked": 24,
+            "on_others": 23.0
+          }
+        },
+        "flags": 218,
+        "on_marked": 123,
+        "percent_on_marked": 57
+      },
+      "extra_by_group": {
+        "money: prices, payments, refunds": 6,
+        "what they may do with my content": 6,
+        "their property and the rules of use": 4,
+        "I pay their costs": 4,
+        "no promises, and not their fault": 4,
+        "court and arbitration": 6,
+        "my account and my data": 2,
+        "general terms, and the end of the service": 2
+      }
+    }
+  },
+  "only_this_counts": "with Legal-BERT",
+  "stay_because_of_the_score": [
+    "Dropbox piece 2",
+    "Dropbox piece 6",
+    "Dropbox piece 11",
+    "Dropbox piece 14",
+    "Dropbox piece 17",
+    "Dropbox piece 18",
+    "Dropbox piece 19",
+    "Dropbox piece 21",
+    "Dropbox piece 22",
+    "Dropbox piece 23",
+    "Dropbox piece 25",
+    "Dropbox piece 26",
+    "Dropbox piece 29",
+    "Dropbox piece 31",
+    "Dropbox piece 34",
+    "Dropbox piece 35",
+    "Headspace piece 1",
+    "Headspace piece 2",
+    "Headspace piece 3",
+    "Headspace piece 7",
+    "Headspace piece 29",
+    "Headspace piece 33",
+    "Headspace piece 42",
+    "Headspace piece 47",
+    "Headspace piece 52",
+    "Headspace piece 70",
+    "Headspace piece 87",
+    "Headspace piece 105",
+    "Headspace piece 114",
+    "Headspace piece 116",
+    "Headspace piece 118",
+    "Headspace piece 119",
+    "Headspace piece 121",
+    "Headspace piece 131",
+    "Headspace piece 132",
+    "Supercell piece 1",
+    "Supercell piece 2",
+    "Supercell piece 5",
+    "Supercell piece 9",
+    "Supercell piece 10",
+    "Supercell piece 11",
+    "Supercell piece 12",
+    "Supercell piece 18",
+    "Supercell piece 20",
+    "Supercell piece 24",
+    "Supercell piece 26",
+    "Supercell piece 27",
+    "Supercell piece 29",
+    "Supercell piece 31",
+    "Supercell piece 38",
+    "Supercell piece 39",
+    "Crowdtangle piece 1",
+    "Crowdtangle piece 2",
+    "Crowdtangle piece 4",
+    "Crowdtangle piece 6",
+    "Crowdtangle piece 11",
+    "Crowdtangle piece 14",
+    "Crowdtangle piece 15",
+    "Crowdtangle piece 17",
+    "Crowdtangle piece 18",
+    "Crowdtangle piece 20",
+    "Oculus piece 1",
+    "Oculus piece 2",
+    "Oculus piece 5",
+    "Oculus piece 10",
+    "Oculus piece 25",
+    "Oculus piece 31",
+    "Oculus piece 41",
+    "Oculus piece 52",
+    "Oculus piece 56",
+    "Oculus piece 57",
+    "Oculus piece 60",
+    "Oculus piece 62",
+    "Oculus piece 63",
+    "Oculus piece 65",
+    "Oculus piece 74",
+    "Oculus piece 75",
+    "Oculus piece 76",
+    "Oculus piece 77",
+    "Oculus piece 78",
+    "Uber piece 2",
+    "Uber piece 4",
+    "Uber piece 10",
+    "Uber piece 18",
+    "Uber piece 22",
+    "Uber piece 26",
+    "Uber piece 27",
+    "Uber piece 29",
+    "YouTube piece 9",
+    "YouTube piece 28",
+    "YouTube piece 29",
+    "YouTube piece 30",
+    "YouTube piece 40",
+    "YouTube piece 53",
+    "YouTube piece 65",
+    "YouTube piece 72",
+    "Booking piece 1",
+    "Booking piece 5",
+    "Booking piece 10",
+    "Booking piece 16",
+    "Booking piece 30",
+    "Booking piece 31",
+    "Booking piece 32",
+    "Booking piece 33",
+    "Booking piece 36",
+    "Booking piece 39",
+    "LindenLab piece 1",
+    "LindenLab piece 6",
+    "LindenLab piece 7",
+    "LindenLab piece 13",
+    "LindenLab piece 30",
+    "LindenLab piece 38",
+    "LindenLab piece 39",
+    "LindenLab piece 40",
+    "LindenLab piece 41",
+    "LindenLab piece 43",
+    "LindenLab piece 45",
+    "LindenLab piece 46",
+    "LindenLab piece 49",
+    "LindenLab piece 50",
+    "LindenLab piece 51",
+    "LindenLab piece 52",
+    "LindenLab piece 53",
+    "LindenLab piece 56",
+    "LindenLab piece 58",
+    "LindenLab piece 67",
+    "LindenLab piece 68",
+    "LindenLab piece 74",
+    "LindenLab piece 75",
+    "LindenLab piece 77",
+    "LindenLab piece 83",
+    "LindenLab piece 87",
+    "LindenLab piece 90"
+  ],
+  "examples": {
+    "warn": 42,
+    "normal": 87
+  },
+  "changed_to_normal": [
+    "swfr3",
+    "tvx9c",
+    "k9t8q",
+    "bpqp9",
+    "v8h96",
+    "z5h64",
+    "bm7gs"
+  ],
+  "today": {
+    "whole_contract": {
+      "about": "An estimate, from a random part of the paragraphs that the experts did not mark.",
+      "documents": {
+        "Dropbox": {
+          "paragraphs": 35,
+          "on_marked": 13,
+          "on_others": 10.5
+        },
+        "Headspace": {
+          "paragraphs": 133,
+          "on_marked": 22,
+          "on_others": 43.2
+        },
+        "Supercell": {
+          "paragraphs": 39,
+          "on_marked": 13,
+          "on_others": 12.5
+        },
+        "Crowdtangle": {
+          "paragraphs": 20,
+          "on_marked": 8,
+          "on_others": 7.3
+        },
+        "Oculus": {
+          "paragraphs": 83,
+          "on_marked": 13,
+          "on_others": 32.5
+        },
+        "Uber": {
+          "paragraphs": 33,
+          "on_marked": 8,
+          "on_others": 6.2
+        },
+        "YouTube": {
+          "paragraphs": 72,
+          "on_marked": 11,
+          "on_others": 27.7
+        },
+        "Booking": {
+          "paragraphs": 43,
+          "on_marked": 10,
+          "on_others": 16.5
+        },
+        "LindenLab": {
+          "paragraphs": 93,
+          "on_marked": 23,
+          "on_others": 25.9
+        }
+      },
+      "flags": 303,
+      "on_marked": 121,
+      "percent_on_marked": 40
+    },
+    "extra_by_group": {
+      "money: prices, payments, refunds": 12,
+      "what they may do with my content": 8,
+      "their property and the rules of use": 9,
+      "I pay their costs": 5,
+      "no promises, and not their fault": 9,
+      "court and arbitration": 6,
+      "my account and my data": 8,
+      "general terms, and the end of the service": 3
+    }
+  },
+  "try_2_again": {
+    "about": "Try 2 with my changed answers, only to compare. It does not count as a pass.",
+    "before": {
+      "caught": 133,
+      "extra": 66,
+      "wanted": 18,
+      "unwanted": 35
+    },
+    "after": {
+      "caught": 121,
+      "extra": 37,
+      "wanted": 14,
+      "unwanted": 13
+    },
+    "taken_away_unfair": [
+      "Headspace piece 24",
+      "Headspace piece 37",
+      "Headspace piece 48",
+      "Headspace piece 75",
+      "Headspace piece 102",
+      "Headspace piece 113",
+      "Supercell piece 6",
+      "Oculus piece 13",
+      "YouTube piece 32",
+      "YouTube piece 66",
+      "Booking piece 25",
+      "LindenLab piece 82"
+    ],
+    "taken_away_extra": {
+      "Dropbox piece 8": "not asked",
+      "Dropbox piece 10": "no",
+      "Dropbox piece 15": "no",
+      "Dropbox piece 20": "no",
+      "Headspace piece 4": "no",
+      "Headspace piece 5": "no",
+      "Headspace piece 28": "not asked",
+      "Headspace piece 40": "no",
+      "Headspace piece 72": "no",
+      "Headspace piece 80": "no",
+      "Supercell piece 4": "yes",
+      "Supercell piece 23": "yes",
+      "Crowdtangle piece 5": "no",
+      "Crowdtangle piece 10": "no",
+      "Crowdtangle piece 13": "no",
+      "Oculus piece 26": "no",
+      "Oculus piece 30": "not asked",
+      "Oculus piece 42": "no",
+      "Oculus piece 43": "no",
+      "Oculus piece 54": "no",
+      "Oculus piece 58": "no",
+      "Uber piece 8": "no",
+      "YouTube piece 23": "no",
+      "YouTube piece 31": "no",
+      "YouTube piece 60": "no",
+      "LindenLab piece 10": "no",
+      "LindenLab piece 27": "yes",
+      "LindenLab piece 72": "yes",
+      "LindenLab piece 81": "no"
+    },
+    "wanted_of_the_17": 13,
+    "wanted_of_the_21_old_answers": 17,
+    "whole_contract": {
+      "about": "An estimate, from a random part of the paragraphs that the experts did not mark.",
+      "documents": {
+        "Dropbox": {
+          "paragraphs": 35,
+          "on_marked": 14,
+          "on_others": 6.0
+        },
+        "Headspace": {
+          "paragraphs": 133,
+          "on_marked": 19,
+          "on_others": 17.3
+        },
+        "Supercell": {
+          "paragraphs": 39,
+          "on_marked": 13,
+          "on_others": 12.5
+        },
+        "Crowdtangle": {
+          "paragraphs": 20,
+          "on_marked": 9,
+          "on_others": 3.7
+        },
+        "Oculus": {
+          "paragraphs": 83,
+          "on_marked": 17,
+          "on_others": 14.4
+        },
+        "Uber": {
+          "paragraphs": 33,
+          "on_marked": 8,
+          "on_others": 3.1
+        },
+        "YouTube": {
+          "paragraphs": 72,
+          "on_marked": 9,
+          "on_others": 11.1
+        },
+        "Booking": {
+          "paragraphs": 43,
+          "on_marked": 9,
+          "on_others": 16.5
+        },
+        "LindenLab": {
+          "paragraphs": 93,
+          "on_marked": 23,
+          "on_others": 20.1
+        }
+      },
+      "flags": 226,
+      "on_marked": 121,
+      "percent_on_marked": 54
+    },
+    "extra_by_group": {
+      "money: prices, payments, refunds": 11,
+      "what they may do with my content": 5,
+      "their property and the rules of use": 3,
+      "I pay their costs": 4,
+      "no promises, and not their fault": 3,
+      "court and arbitration": 6,
+      "my account and my data": 3,
+      "general terms, and the end of the service": 2
+    }
+  }
+}
