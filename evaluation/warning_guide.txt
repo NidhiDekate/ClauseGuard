@@ -1,0 +1,16 @@
+Warn me when:
+- They push their costs or their blame onto me. Example: I must pay their lawyers because of
+  something I posted.
+- They can take something away from me, or change the terms or the price, without telling me
+  first.
+- They use what is mine without asking me or paying me.
+- I lose a normal right, like going to court or joining other customers in one case.
+- Their mistake or their decision costs me money, and they refuse to pay it back or limit it.
+  Example: they shut down a yearly plan after two months and keep the money.
+It is normal when:
+- There are no refunds and the terms say so clearly.
+- The service may have bugs or stop working for a while.
+- A plan renews and charges me until I cancel.
+- They tell me before they change the terms or the price, and I can leave.
+- They share data with advertisers to show me ads.
+- I have one year to make a claim.
