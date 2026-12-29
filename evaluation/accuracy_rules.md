@@ -153,3 +153,23 @@ The goal. Both must be reached:
 A reply that can not be used counts as in the app: all flags of that document are Watch out. A call
 that fails is not a result, and the same command asks again. There is one result, and no second run to
 get a better one.
+
+## The four flags against the version before them
+
+Written on December 29, 2026, before the run of `evaluation/sort_check.py --old`.
+
+The four flags did not reach their goal: 21 of 24. The version before them was never measured, so
+this compares them. The old picker gets the same 181 flagged paragraphs in the same 9 documents, and
+the same 24 must-watch ones are counted.
+
+- If the old picker keeps 21 or more in "read first", the old version is published.
+- If it keeps 20 or fewer, the four flags are published.
+
+The test of the four flags still counts as failed.
+
+How it is counted: only what the old picker puts in "read first" counts, and not what it calls the
+same as another one. How many paragraphs that list has is shown too, but it does not decide. A reply
+that can not be used counts as in the old app: its rule chooses. With 12 flagged paragraphs or fewer
+there was no call, and the rule chose with the "first" of the main prompt. The practice rounds did not
+save "first", so here the rule takes all of them. That is only Uber, with 10 flagged paragraphs and 3
+of the 24, and it can only help the old version. There is one result, and no second run.

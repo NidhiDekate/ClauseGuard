@@ -254,7 +254,7 @@ def test_more_than_12_to_watch_out_for(models, downloads, watch):  # noqa: F811
     assert re.findall(r'<a class="cg-card s-(\d+)', top) == [str(n) for n in range(12)]
     rest = re.findall(rf'<details class="cg-more-cards"><summary>Show {more} more</summary>.*?<details class="cg-fold">', markup)
     assert len(rest) == bool(more) and "".join(rest).count('<a class="cg-card s-') == more
-    [fold] = re.findall(r'<details class="cg-fold"><summary>Good to know: 8 paragraphs</summary>.*?<div class="cg-notes">', markup)
+    [fold] = re.findall(r'<details class="cg-fold"><summary>Good to know: 8 paragraphs<span .*?<div class="cg-notes">', markup)
     assert fold.count('<a class="cg-card cg-short s-') == 8
     assert f"{watch} watch out\n8 good to know\n" in page_text(app) and f"{watch} watch out 8 good to know" in pdf
     for n in range(1, watch + 9):

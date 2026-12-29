@@ -238,7 +238,7 @@ def test_all_20_are_on_the_screen_and_in_the_pdf_in_the_right_list(long_run):
     app, screen, download, _ = long_run
     pdf = pdf_text(download)
     details = pdf[pdf.index("How to read this."):]
-    for text, end in ((screen[screen.index("Watch out\nRead the original"):], "Good to know: 16 paragraphs"), (details, "Good to know A normal rule")):
+    for text, end in ((screen[screen.index("Watch out\nRead the original"):], "Good to know: 16 paragraphs"), (details, "Good to know Read these too.")):
         watch, good = text.split(end)
         assert re.findall(r"Because of part (\d+) you pay", watch) == ["8", "1", "12", "17"]
         listed = re.findall(r"Because of part (\d+) you pay", good.split("Everything else we read")[0])

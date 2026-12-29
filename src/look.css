@@ -146,6 +146,7 @@
 .cg-short .cg-icon { width: 32px; height: 32px; border-radius: 8px; background: #f3ecd9; color: #63542a; }
 .cg-plain .cg-reason { font-weight: 500; }
 .cg-fold > summary { cursor: pointer; background: #fff; border-radius: 12px; padding: 13px 18px; font-size: 17px; font-weight: 600; box-shadow: 0 1px 2px rgba(15, 34, 64, .1), 0 6px 16px rgba(15, 34, 64, .09); }
+.cg-fold > summary > .cg-under { display: block; margin-top: 3px; color: #37445a; font-size: 15px; font-weight: 400; }
 .cg-fold > .cg-cards { gap: 8px; }
 .cg-more-cards > summary { cursor: pointer; font-size: 16px; font-weight: 600; color: #1c4a86; padding: 4px; }
 .cg-more-cards[open] > summary { margin-bottom: 10px; }

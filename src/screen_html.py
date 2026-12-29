@@ -14,8 +14,8 @@
 import html
 import re
 
-from report_words import (ALSO_LINE, GROUPS, MEANINGS_TITLE, NOT_CHECKED, NOT_CHECKED_LINE, NOTHING_FOUND, READ_THE_WORDS, REST,
-                          SHOW_THE_WORDS, reason_of)
+from report_words import (ALSO_LINE, GROUPS, MEANINGS_TITLE, NOT_CHECKED, NOT_CHECKED_LINE, NOTHING_FOUND, READ_THE_WORDS,
+                          READ_THESE_TOO, REST, SHOW_THE_WORDS, reason_of)
 
 LOGO = ('<svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" fill="none"><path d="M13 2.5 22.5 6v7c0 5.2-3.9 '
         '9-9.5 10.5C7.4 22 3.5 18.2 3.5 13V6z" fill="#e8651a"></path><path d="M8.5 10h9M8.5 13.5h9M8.5 17h5" '
@@ -161,8 +161,10 @@ def _plain_card(report, n, rating):
             f'<span class="cg-sub">{more}</span></span></a>')
 
 
-def _fold(title, line, cards, is_open=False):
-    return (f'<details class="cg-fold"{" open" if is_open else ""}><summary>{title}</summary><p class="cg-line">{line}</p>'
+def _fold(title, line, cards, is_open=False, under=""):
+    """under: a line that is there before the click too."""
+    under = f'<span class="cg-under">{under}</span>' if under else ""
+    return (f'<details class="cg-fold"{" open" if is_open else ""}><summary>{title}{under}</summary><p class="cg-line">{line}</p>'
             f'<div class="cg-cards">{cards}</div></details>')
 
 
@@ -181,7 +183,8 @@ def _findings(report, places):
                        f'<div class="cg-cards">{"".join(cards[most:])}</div></details>')
     if report.also:
         out.append(_fold(f"{report.words.levels['also']}: {how_many(len(report.also))}", ALSO_LINE,
-                         "".join(_card(report, places[r.id], r, short=True) for r in report.also), is_open=not report.first))
+                         "".join(_card(report, places[r.id], r, short=True) for r in report.also), is_open=not report.first,
+                         under=READ_THESE_TOO))
     if report.not_checked:
         cards = "".join(_plain_card(report, places[r.id], r) for r in report.not_checked)
         # folded, because the message above the map already has all their numbers

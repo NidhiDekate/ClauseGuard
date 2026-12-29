@@ -463,6 +463,15 @@ def test_both_say_how_many_are_in_each_group(sorted_report):
     assert "Good to know: 2 paragraphs" in screen
 
 
+def test_good_to_know_says_to_read_these_too(sorted_report):
+    """Right under the heading. On the screen it is there before the click too."""
+    app, _, pdf = sorted_report
+    said = "Read these too. Sometimes a serious one ends up here."
+    assert f'<summary>Good to know: 2 paragraphs<span class="cg-under">{said}</span></summary>' in page_html(app)
+    assert f"Good to know {said} A normal rule, but it can cost you money" in pdf
+    assert page_html(app).count(said) == pdf.count(said) == 1
+
+
 def test_the_ones_to_watch_out_for_have_their_text(sorted_report):
     app, _, pdf = sorted_report
     cards = part(app, "Watch out\nRead the original", "Good to know: 2 paragraphs")
@@ -475,7 +484,7 @@ def test_the_ones_to_watch_out_for_have_their_text(sorted_report):
 def test_the_others_are_folded_and_a_sentence(sorted_report):
     app, screen, pdf = sorted_report
     pieces = {p.id: p.text for p in split_agreement(TERMS)}
-    [fold] = re.findall(r'<details class="cg-fold"><summary>Good to know: 2 paragraphs</summary>(.*?)<details class="cg-fold">', page_html(app))
+    [fold] = re.findall(r'<details class="cg-fold"><summary>Good to know: 2 paragraphs<span .*?</summary>(.*?)<details class="cg-fold">', page_html(app))
     in_order(fold, ["Reason 3.", "From the agreement", "Reason 5.", "From the agreement"])
     also = pdf[pdf.index("How to read this."):]
     also = also[also.index("Good to know"):also.index("Not checked")]

@@ -69,6 +69,7 @@ WORST_FIRST = "Worst first"
 # right under it, and under "Watch out"
 READ_THE_WORDS = "Read the original words too. An explanation can leave out an exception."
 SHOW_THE_WORDS = "Show the original words"  # on the screen
+READ_THESE_TOO = "Read these too. Sometimes a serious one ends up here."  # right under "Good to know"
 ALSO_LINE = MEANINGS["also"]
 NOT_CHECKED = "Not checked"
 NOT_CHECKED_LINE = "The AI gave no rating for these, so we cannot say anything about them. Read them yourself."
@@ -368,7 +369,7 @@ def _report(ratings, words, numbers, titles, own_numbers, used_backup, checked_a
         groups=[g for g in groups if g[2] or g[0] != "other"] if in_big else [],
         counts=[(level, n) for level, n in counts if n or level != "unchecked"],
         worst_first=worst_first, also=also,
-        also_line=ALSO_LINE + (f"{number_line} Read the original words there." if own_numbers else
+        also_line=f"{READ_THESE_TOO}\n{ALSO_LINE}" + (f"{number_line} Read the original words there." if own_numbers else
                                f" Read the original words in your {words.thing}."),
         not_checked=not_checked,
         rest=[r for r in ratings if r.label not in (None, "concerning")],

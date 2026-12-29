@@ -16,6 +16,7 @@ import sort_check as sc  # noqa: E402
 
 ec, llm, pr, rf, x = sc.ec, sc.llm, sc.pr, sc.rf, sc.x
 RUN = ("--run", "--most", "1")
+OLD = ("--old", *RUN)
 
 
 @pytest.fixture
@@ -39,14 +40,15 @@ def test(local, monkeypatch, capsys):  # noqa: F811
 
     class Test:
         calls, good, down, broken, cost = [], set(), set(), {}, 0.02
+        picks = {}  # for --old: {document: ids}. without it, the first 12
 
         def run(self, *args):
             self.calls.clear()
             self.code = sc.main(list(args))
             return capsys.readouterr().out
 
-        def report(self):
-            path = ec.REPORTS / "sort_check_1.json"
+        def report(self, name="sort_check_1"):
+            path = ec.REPORTS / f"{name}.json"
             return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
     test = Test()
@@ -54,15 +56,18 @@ def test(local, monkeypatch, capsys):  # noqa: F811
     test.must = [r["key"] for r in test.flagged if 3 in [level for kind, level in r["types"].items() if kind != "j"]]
     test.good = {r["key"] for r in test.flagged if r["key"] not in test.must}
     by_input = {i["messages"][1].content: i["id"] for i in sc.items_of(test.flagged)}
+    by_input |= {i["messages"][1].content: i["id"] for i in sc.items_of(test.flagged, sc.old_picker()) if i["messages"]}
 
     def invoke(self, messages, config=None, **kwargs):
         name = by_input[messages[1].content]
         test.calls.append((name, self, messages))
         if name in test.down:
             raise RuntimeError("down")
-        rows = [{"id": i, "level": "good_to_know" if f"{name} {i}" in test.good else "watch_out"}
-                for i in re.findall(r'<concern id="(.*?)">', messages[1].content)]
-        return AIMessage(test.broken.get(name, json.dumps({"levels": rows})), response_metadata={"token_usage": {"cost": test.cost}})
+        ids = re.findall(r'<concern id="(.*?)">', messages[1].content)
+        rows = [{"id": i, "level": "good_to_know" if f"{name} {i}" in test.good else "watch_out"} for i in ids]
+        old = {"first": [{"id": i, "same": []} for i in test.picks.get(name, ids[:12])]}
+        reply = old if "what to read first" in messages[0].content else {"levels": rows}
+        return AIMessage(test.broken.get(name, json.dumps(reply)), response_metadata={"token_usage": {"cost": test.cost}})
 
     monkeypatch.setattr(ChatOpenAI, "invoke", invoke)
     return test
@@ -172,4 +177,147 @@ def test_the_goals_are_the_ones_in_the_rules():
     assert (sc.WATCH_NEEDED, sc.WATCH_MOST, sc.MUST) == (9, 6, 24)
     for words in ("At least 9 in 10 of the must-watch group are in Watch out. That is 22 or more of 24.",
                   "Watch out holds at most 6 in 10 of all flagged paragraphs. That is 108 or fewer of 181."):
+        assert words in rules
+
+
+# --- --old: the picker from before the four flags ---
+
+def flagged_in(test, name):
+    return [r["id"] for r in test.flagged if r["document"] == name]
+
+
+def keep(test, count):
+    """The fake model picks exactly this many of the must-watch ones, and 12 for each document when it can."""
+    wanted = set(test.must[:count])
+    others = [r["key"] for r in test.flagged if r["key"] not in test.must]
+    for name in NAMES:
+        mine = [k.split(" ", 1)[1] for k in (*wanted, *others) if k.split()[0] == name]
+        test.picks[name] = sorted(mine, key=lambda i: f"{name} {i}" not in wanted)[:12]
+    return sum(f"{name} {i}" in wanted for name in NAMES for i in test.picks[name])
+
+
+@pytest.fixture
+def spread(test, monkeypatch):
+    """The 24 must-watch ones in all documents, so 12 for each document is enough for all of them."""
+    documents = json.loads(pr.path().read_text(encoding="utf-8"))["documents"]
+    left = {d["name"]: 3 if n < 6 else 2 for n, d in enumerate(documents)}
+    for d in documents:
+        for p in d["paragraphs"]:
+            if p["rated"]["marked"] and p["rated"]["label"] == "concerning":
+                p["rated"]["types"] = {"ltd": 3 if left[d["name"]] else 2}
+                left[d["name"]] = max(left[d["name"]] - 1, 0)
+    pr.path().write_text(json.dumps({"documents": documents}), encoding="utf-8")
+    test.flagged = [r for r in pr.rated_rows() if r["label"] == "concerning"]
+    test.must = [r["key"] for r in test.flagged if sc.is_must(r)]
+    test.picks = {}
+    assert len(test.must) == 24
+    return test
+
+
+def test_old_without_run_nothing_is_sent_or_saved(test):
+    said = test.run("--old")
+    assert "181 flagged paragraphs in 9 documents, 24 of them must-watch. 9 calls to do." in said and "Expected now $" in said
+    assert test.code == 0 and not test.calls and not list(ec.REPORTS.iterdir()) and not (ec.LOCAL / "sort_check_old_answers.json").exists()
+
+
+@pytest.mark.parametrize("args", [("--run",), ("--run", "--most", "0"), ("--run", "--most", "1.5")])
+def test_old_needs_a_limit_too(test, args):
+    assert "needs --most" in test.run("--old", *args) and test.code == 1 and not test.calls
+
+
+def test_the_old_picker_is_the_one_from_before_the_four_flags():
+    old = sc.old_picker()
+    assert (old.MOST, old.MOST_TOKENS, old.MOST_SECONDS, old.PROMPT_PATH.name) == (12, 12_000, 60, "read_first_v1.txt")
+    assert old.PROMPT_PATH.exists() and not hasattr(old, "sort_flags") and not hasattr(rf, "pick_first")
+
+
+def test_old_sends_what_the_app_sent_then(test, monkeypatch):
+    test.run(*OLD)
+    assert sorted(name for name, _, _ in test.calls) == sorted(NAMES)
+    assert all((m.model_name, m.temperature, m.max_tokens) == (llm.AGREEMENT_MODEL, 0, 12_000) for _, m, _ in test.calls)
+    for name, _, messages in test.calls:
+        rows, old, in_app = [r for r in test.flagged if r["document"] == name], sc.old_picker(), []
+        ratings = [sc.raters.Rating(r["id"], r["text"], "concerning", r["harm"], reason=r["reason"]) for r in rows]
+        old.ask_once = lambda sent, *_: in_app.append([m.content for m in sent]) or "{}"
+        old.pick_first(ratings, sc.pieces_of(rows), sc.TERMS)
+        assert in_app == [[m.content for m in messages]]
+
+
+@pytest.mark.parametrize("count, publish", [(24, "the old version"), (21, "the old version"), (20, "the four flags"), (0, "the four flags")])
+def test_21_publishes_the_old_version_and_20_the_four_flags(spread, count, publish):
+    assert keep(spread, count) == count
+    said, report = spread.run(*OLD), spread.report("sort_check_old")
+    result = report["result"]
+    assert result["must_watch"]["in_read_first"] == count and result["publish"] == publish
+    assert f"{count} of 24" in said and f"PUBLISH {publish.upper()}." in said and "still counts as failed" in said
+    assert result["read_first"] == len(result["read_first_ids"]) == sum(map(len, spread.picks.values()))
+    assert result["read_first"] + result["worth_knowing"] == result["flagged"] == 181
+    assert set(result["must_watch"]["in_worth_knowing_ids"]) == set(spread.must[count:])
+    assert not {"goals_reached", "passed"} & set(result) and "THE TEST PASSED" not in said
+
+
+def test_old_takes_12_at_most_and_only_the_picks_count(test):
+    """Not a 13th one, and not one that is only called the same as a pick."""
+    one, two = NAMES[:2]
+    ids = flagged_in(test, one)
+    test.picks[one] = ids[:15]
+    test.broken[two] = json.dumps({"first": [{"id": flagged_in(test, two)[0], "same": flagged_in(test, two)[1:4]}]})
+    test.run(*OLD)
+    first = test.report("sort_check_old")["result"]["read_first_ids"]
+    assert [k for k in first if k.split()[0] == one] == [f"{one} {i}" for i in ids[:12]]
+    assert [k for k in first if k.split()[0] == two] == [f"{two} {flagged_in(test, two)[0]}"]
+
+
+def test_old_reply_that_can_not_be_used_is_chosen_by_the_old_rule(test):
+    one, two = NAMES[:2]
+    test.broken = {one: "I can not do this.", two: "{}"}
+    test.run(*OLD)
+    result, old = test.report("sort_check_old")["result"], sc.old_picker()
+    assert result["reply_could_not_be_used"] == [one, two]
+    ratings = next(i["ratings"] for i in sc.items_of(test.flagged) if i["id"] == one)
+    assert [k for k in result["read_first_ids"] if k.split()[0] == one] == [f"{one} {p.id}" for p in old.by_rule(ratings)]
+
+
+def test_old_makes_no_call_for_12_or_fewer(test):
+    """The rule takes all of them, because the saved answers do not have "first". The report says so."""
+    documents = json.loads(pr.path().read_text(encoding="utf-8"))["documents"]
+    small, big = documents[0]["paragraphs"], documents[1]["paragraphs"]
+    flagged = [p for p in small if p["rated"]["label"] == "concerning"]
+    for p in flagged[12:]:
+        small.remove(p)
+        big.append({**p, "id": f"moved {p['id']}"})
+    pr.path().write_text(json.dumps({"documents": documents}), encoding="utf-8")
+    assert "8 calls to do" in test.run("--old")
+    name, items = documents[0]["name"], sc.items_of([r for r in pr.rated_rows() if r["label"] == "concerning"], sc.old_picker())
+    assert [i["id"] for i in items if not i["messages"]] == [name] and len(items[0]["ratings"]) == 12
+    must = [f"{name} {r.id}" for r in items[0]["ratings"]]
+    result = sc.score_old(items, must, {i["id"]: '{"first": []}' for i in items[1:]})
+    assert result["documents_without_a_call"] == [name] and name not in result["reply_could_not_be_used"]
+    assert result["must_watch"]["in_read_first_without_a_call"] == result["must_watch"]["in_read_first"] == 12
+    items = sc.items_of([r for r in pr.rated_rows() if r["label"] == "concerning" and r["document"] != name][:13], sc.old_picker())
+    assert items[0]["messages"], "with 13 there is a call"
+
+
+def test_old_runs_once_goes_on_after_a_failed_call_and_leaves_the_first_test_alone(test):
+    test.run(*RUN)
+    before = test.report()
+    test.down = {NAMES[4]}
+    said = test.run(*OLD)
+    assert test.code == 1 and "1 documents are missing" in said and test.report("sort_check_old") is None
+    test.down = set()
+    test.run(*OLD)
+    assert test.code == 0 and [name for name, _, _ in test.calls] == [NAMES[4]]
+    done = test.report("sort_check_old")
+    for args in (("--old",), OLD):
+        said = test.run(*args)
+        assert "already run" in said and "PUBLISH" in said and not test.calls and test.report("sort_check_old") == done
+    assert test.report() == before and "AIREASON" not in json.dumps(done) and "made-up rule" not in json.dumps(done)
+
+
+def test_the_choice_is_the_one_in_the_rules():
+    from test_failures import ROOT
+    rules = " ".join((ROOT / "evaluation" / "accuracy_rules.md").read_text(encoding="utf-8").split())
+    assert sc.OLD_NEEDED == 21
+    for words in ('If the old picker keeps 21 or more in "read first", the old version is published.',
+                  "If it keeps 20 or fewer, the four flags are published.", "The test of the four flags still counts as failed."):
         assert words in rules
