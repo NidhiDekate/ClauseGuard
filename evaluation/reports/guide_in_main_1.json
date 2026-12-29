@@ -1,0 +1,292 @@
+{
+  "check": "idea A: my guide in the main prompt, try 1 of 3",
+  "date": "2026-12-28",
+  "model": "google/gemini-3.8-flash",
+  "prompt": "agreement_classifier_g3.txt",
+  "goals": {
+    "caught_at_least": 121,
+    "extra_at_most": 40,
+    "wanted_at_least": 15
+  },
+  "fingerprint": "ba489c823112",
+  "cost_usd": 1.0858,
+  "result": {
+    "caught": 105,
+    "extra": 49,
+    "wanted_of_the_17": 17,
+    "goals_reached": false,
+    "missed_unfair": [
+      "Dropbox piece 21",
+      "Dropbox piece 31",
+      "Dropbox piece 34",
+      "Dropbox piece 35",
+      "Headspace piece 1",
+      "Headspace piece 2",
+      "Headspace piece 29",
+      "Headspace piece 47",
+      "Headspace piece 48",
+      "Headspace piece 70",
+      "Headspace piece 105",
+      "Headspace piece 132",
+      "Supercell piece 12",
+      "Supercell piece 27",
+      "Crowdtangle piece 17",
+      "Crowdtangle piece 18",
+      "Crowdtangle piece 20",
+      "Oculus piece 1",
+      "Oculus piece 56",
+      "Oculus piece 57",
+      "Oculus piece 65",
+      "Oculus piece 74",
+      "Oculus piece 75",
+      "Uber piece 10",
+      "Booking piece 1",
+      "Booking piece 16",
+      "Booking piece 36",
+      "LindenLab piece 1"
+    ],
+    "extra_flags": [
+      "Dropbox piece 6",
+      "Dropbox piece 8",
+      "Dropbox piece 10",
+      "Dropbox piece 13",
+      "Dropbox piece 15",
+      "Dropbox piece 20",
+      "Dropbox piece 30",
+      "Headspace piece 38",
+      "Headspace piece 40",
+      "Headspace piece 66",
+      "Headspace piece 72",
+      "Headspace piece 120",
+      "Headspace piece 124",
+      "Supercell piece 4",
+      "Supercell piece 14",
+      "Supercell piece 21",
+      "Supercell piece 22",
+      "Supercell piece 23",
+      "Supercell piece 25",
+      "Supercell piece 38",
+      "Crowdtangle piece 3",
+      "Crowdtangle piece 6",
+      "Crowdtangle piece 16",
+      "Crowdtangle piece 19",
+      "Oculus piece 2",
+      "Oculus piece 26",
+      "Oculus piece 42",
+      "Oculus piece 43",
+      "Oculus piece 54",
+      "Oculus piece 66",
+      "Uber piece 8",
+      "Uber piece 20",
+      "YouTube piece 31",
+      "YouTube piece 41",
+      "YouTube piece 43",
+      "YouTube piece 60",
+      "Booking piece 5",
+      "Booking piece 10",
+      "Booking piece 13",
+      "Booking piece 17",
+      "Booking piece 38",
+      "LindenLab piece 10",
+      "LindenLab piece 20",
+      "LindenLab piece 27",
+      "LindenLab piece 30",
+      "LindenLab piece 45",
+      "LindenLab piece 72",
+      "LindenLab piece 81",
+      "LindenLab piece 92"
+    ],
+    "lost_wanted": [],
+    "not_checked": [],
+    "whole_contract": {
+      "about": "An estimate, from a random part of the paragraphs that the experts did not mark.",
+      "documents": {
+        "Dropbox": {
+          "paragraphs": 35,
+          "on_marked": 10,
+          "on_others": 10.5
+        },
+        "Headspace": {
+          "paragraphs": 133,
+          "on_marked": 17,
+          "on_others": 25.9
+        },
+        "Supercell": {
+          "paragraphs": 39,
+          "on_marked": 12,
+          "on_others": 12.5
+        },
+        "Crowdtangle": {
+          "paragraphs": 20,
+          "on_marked": 6,
+          "on_others": 4.9
+        },
+        "Oculus": {
+          "paragraphs": 83,
+          "on_marked": 12,
+          "on_others": 21.7
+        },
+        "Uber": {
+          "paragraphs": 33,
+          "on_marked": 7,
+          "on_others": 6.2
+        },
+        "YouTube": {
+          "paragraphs": 72,
+          "on_marked": 11,
+          "on_others": 22.2
+        },
+        "Booking": {
+          "paragraphs": 43,
+          "on_marked": 7,
+          "on_others": 16.5
+        },
+        "LindenLab": {
+          "paragraphs": 93,
+          "on_marked": 23,
+          "on_others": 23.0
+        }
+      },
+      "flags": 248,
+      "on_marked": 105,
+      "percent_on_marked": 42
+    }
+  },
+  "today": {
+    "caught": 121,
+    "extra": 60,
+    "wanted_of_the_17": 17,
+    "goals_reached": false,
+    "missed_unfair": [
+      "Dropbox piece 31",
+      "Headspace piece 2",
+      "Headspace piece 70",
+      "Headspace piece 132",
+      "Supercell piece 27",
+      "Crowdtangle piece 1",
+      "Oculus piece 1",
+      "Oculus piece 56",
+      "Oculus piece 65",
+      "Oculus piece 74",
+      "Oculus piece 75",
+      "LindenLab piece 1"
+    ],
+    "extra_flags": [
+      "Dropbox piece 6",
+      "Dropbox piece 8",
+      "Dropbox piece 10",
+      "Dropbox piece 13",
+      "Dropbox piece 15",
+      "Dropbox piece 20",
+      "Dropbox piece 30",
+      "Headspace piece 4",
+      "Headspace piece 5",
+      "Headspace piece 18",
+      "Headspace piece 26",
+      "Headspace piece 28",
+      "Headspace piece 40",
+      "Headspace piece 66",
+      "Headspace piece 72",
+      "Headspace piece 80",
+      "Headspace piece 120",
+      "Supercell piece 4",
+      "Supercell piece 14",
+      "Supercell piece 21",
+      "Supercell piece 22",
+      "Supercell piece 23",
+      "Supercell piece 25",
+      "Supercell piece 38",
+      "Crowdtangle piece 5",
+      "Crowdtangle piece 6",
+      "Crowdtangle piece 10",
+      "Crowdtangle piece 13",
+      "Crowdtangle piece 16",
+      "Crowdtangle piece 19",
+      "Oculus piece 2",
+      "Oculus piece 26",
+      "Oculus piece 30",
+      "Oculus piece 36",
+      "Oculus piece 42",
+      "Oculus piece 43",
+      "Oculus piece 54",
+      "Oculus piece 58",
+      "Oculus piece 66",
+      "Uber piece 8",
+      "Uber piece 20",
+      "YouTube piece 23",
+      "YouTube piece 31",
+      "YouTube piece 41",
+      "YouTube piece 43",
+      "YouTube piece 60",
+      "Booking piece 5",
+      "Booking piece 10",
+      "Booking piece 13",
+      "Booking piece 17",
+      "Booking piece 38",
+      "LindenLab piece 10",
+      "LindenLab piece 20",
+      "LindenLab piece 27",
+      "LindenLab piece 30",
+      "LindenLab piece 38",
+      "LindenLab piece 45",
+      "LindenLab piece 72",
+      "LindenLab piece 81",
+      "LindenLab piece 92"
+    ],
+    "lost_wanted": [],
+    "not_checked": [],
+    "whole_contract": {
+      "about": "An estimate, from a random part of the paragraphs that the experts did not mark.",
+      "documents": {
+        "Dropbox": {
+          "paragraphs": 35,
+          "on_marked": 13,
+          "on_others": 10.5
+        },
+        "Headspace": {
+          "paragraphs": 133,
+          "on_marked": 22,
+          "on_others": 43.2
+        },
+        "Supercell": {
+          "paragraphs": 39,
+          "on_marked": 13,
+          "on_others": 12.5
+        },
+        "Crowdtangle": {
+          "paragraphs": 20,
+          "on_marked": 8,
+          "on_others": 7.3
+        },
+        "Oculus": {
+          "paragraphs": 83,
+          "on_marked": 13,
+          "on_others": 32.5
+        },
+        "Uber": {
+          "paragraphs": 33,
+          "on_marked": 8,
+          "on_others": 6.2
+        },
+        "YouTube": {
+          "paragraphs": 72,
+          "on_marked": 11,
+          "on_others": 27.7
+        },
+        "Booking": {
+          "paragraphs": 43,
+          "on_marked": 10,
+          "on_others": 16.5
+        },
+        "LindenLab": {
+          "paragraphs": 93,
+          "on_marked": 23,
+          "on_others": 25.9
+        }
+      },
+      "flags": 303,
+      "on_marked": 121,
+      "percent_on_marked": 40
+    }
+  }
+}
