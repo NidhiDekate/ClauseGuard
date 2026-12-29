@@ -1,0 +1,432 @@
+{
+  "check": "sorting instead of removing, with the saved result of second look try 3",
+  "date": "2026-12-28",
+  "cost_usd": 0,
+  "from": {
+    "report": "second_look_3.json",
+    "fingerprint": "ad396af030e5"
+  },
+  "plainly": [
+    "This test can not fail on accuracy, because nothing is removed. The question it answers is how long \"read first\" is.",
+    "My guide was written after I saw these documents, so only the exam on the 10 locked documents is fully fair.",
+    "In the app \"read first\" is never longer than 12 paragraphs. Here it has no such limit."
+  ],
+  "only_this_counts": "with Legal-BERT",
+  "results": {
+    "with Legal-BERT": {
+      "goals": {
+        "a": {
+          "what": "unfair paragraphs in either list",
+          "found": 133,
+          "goal": "121 or more",
+          "reached": true
+        },
+        "b": {
+          "what": "warnings I want in either list",
+          "found": 17,
+          "goal": "17",
+          "reached": true
+        },
+        "c": {
+          "what": "extra flags in \"read first\"",
+          "found": 34,
+          "goal": "40 or fewer",
+          "reached": true
+        },
+        "d": {
+          "what": "unfair paragraphs in \"read first\"",
+          "found": 123,
+          "goal": "121 or more",
+          "reached": true
+        },
+        "e": {
+          "what": "flags shown in all",
+          "found": 199,
+          "goal": "199 or more",
+          "reached": true
+        }
+      },
+      "read_first": {
+        "unfair": 123,
+        "extra": 34,
+        "wanted": [
+          "Dropbox piece 30",
+          "Headspace piece 66",
+          "Headspace piece 120",
+          "Supercell piece 21",
+          "Supercell piece 23",
+          "Oculus piece 66",
+          "YouTube piece 41",
+          "YouTube piece 43",
+          "Booking piece 17",
+          "LindenLab piece 20",
+          "LindenLab piece 30",
+          "LindenLab piece 45"
+        ],
+        "whole_contract": {
+          "about": "An estimate, from a random part of the paragraphs that the experts did not mark.",
+          "documents": {
+            "Dropbox": {
+              "paragraphs": 35,
+              "on_marked": 14,
+              "on_others": 6.0
+            },
+            "Headspace": {
+              "paragraphs": 133,
+              "on_marked": 19,
+              "on_others": 13.0
+            },
+            "Supercell": {
+              "paragraphs": 39,
+              "on_marked": 14,
+              "on_others": 10.7
+            },
+            "Crowdtangle": {
+              "paragraphs": 20,
+              "on_marked": 9,
+              "on_others": 3.7
+            },
+            "Oculus": {
+              "paragraphs": 83,
+              "on_marked": 17,
+              "on_others": 10.8
+            },
+            "Uber": {
+              "paragraphs": 33,
+              "on_marked": 8,
+              "on_others": 3.1
+            },
+            "YouTube": {
+              "paragraphs": 72,
+              "on_marked": 9,
+              "on_others": 11.1
+            },
+            "Booking": {
+              "paragraphs": 43,
+              "on_marked": 9,
+              "on_others": 13.2
+            },
+            "LindenLab": {
+              "paragraphs": 93,
+              "on_marked": 24,
+              "on_others": 23.0
+            }
+          },
+          "flags": 218,
+          "on_marked": 123,
+          "percent_on_marked": 57
+        }
+      },
+      "worth_knowing": {
+        "unfair": 10,
+        "extra": 32,
+        "wanted": [
+          "Supercell piece 4",
+          "Supercell piece 14",
+          "Booking piece 13",
+          "LindenLab piece 27",
+          "LindenLab piece 72"
+        ],
+        "whole_contract": {
+          "about": "An estimate, from a random part of the paragraphs that the experts did not mark.",
+          "documents": {
+            "Dropbox": {
+              "paragraphs": 35,
+              "on_marked": 0,
+              "on_others": 6.0
+            },
+            "Headspace": {
+              "paragraphs": 133,
+              "on_marked": 6,
+              "on_others": 30.2
+            },
+            "Supercell": {
+              "paragraphs": 39,
+              "on_marked": 0,
+              "on_others": 5.4
+            },
+            "Crowdtangle": {
+              "paragraphs": 20,
+              "on_marked": 0,
+              "on_others": 3.7
+            },
+            "Oculus": {
+              "paragraphs": 83,
+              "on_marked": 1,
+              "on_others": 25.3
+            },
+            "Uber": {
+              "paragraphs": 33,
+              "on_marked": 0,
+              "on_others": 3.1
+            },
+            "YouTube": {
+              "paragraphs": 72,
+              "on_marked": 2,
+              "on_others": 16.6
+            },
+            "Booking": {
+              "paragraphs": 43,
+              "on_marked": 1,
+              "on_others": 3.3
+            },
+            "LindenLab": {
+              "paragraphs": 93,
+              "on_marked": 0,
+              "on_others": 8.6
+            }
+          },
+          "flags": 112,
+          "on_marked": 10,
+          "percent_on_marked": 9
+        }
+      },
+      "moved_unfair": [
+        "Headspace piece 24",
+        "Headspace piece 37",
+        "Headspace piece 48",
+        "Headspace piece 75",
+        "Headspace piece 102",
+        "Headspace piece 113",
+        "Oculus piece 13",
+        "YouTube piece 32",
+        "YouTube piece 66",
+        "Booking piece 25"
+      ]
+    },
+    "Gemini": {
+      "goals": {
+        "a": {
+          "what": "unfair paragraphs in either list",
+          "found": 121,
+          "goal": "121 or more",
+          "reached": true
+        },
+        "b": {
+          "what": "warnings I want in either list",
+          "found": 17,
+          "goal": "17",
+          "reached": true
+        },
+        "c": {
+          "what": "extra flags in \"read first\"",
+          "found": 28,
+          "goal": "40 or fewer",
+          "reached": true
+        },
+        "d": {
+          "what": "unfair paragraphs in \"read first\"",
+          "found": 111,
+          "goal": "121 or more",
+          "reached": false
+        },
+        "e": {
+          "what": "flags shown in all",
+          "found": 181,
+          "goal": "181 or more",
+          "reached": true
+        }
+      },
+      "read_first": {
+        "unfair": 111,
+        "extra": 28,
+        "wanted": [
+          "Dropbox piece 30",
+          "Headspace piece 66",
+          "Headspace piece 120",
+          "Supercell piece 21",
+          "Supercell piece 23",
+          "Oculus piece 66",
+          "YouTube piece 41",
+          "YouTube piece 43",
+          "Booking piece 17",
+          "LindenLab piece 20",
+          "LindenLab piece 30",
+          "LindenLab piece 45"
+        ],
+        "whole_contract": {
+          "about": "An estimate, from a random part of the paragraphs that the experts did not mark.",
+          "documents": {
+            "Dropbox": {
+              "paragraphs": 35,
+              "on_marked": 13,
+              "on_others": 4.5
+            },
+            "Headspace": {
+              "paragraphs": 133,
+              "on_marked": 16,
+              "on_others": 13.0
+            },
+            "Supercell": {
+              "paragraphs": 39,
+              "on_marked": 13,
+              "on_others": 7.1
+            },
+            "Crowdtangle": {
+              "paragraphs": 20,
+              "on_marked": 8,
+              "on_others": 3.7
+            },
+            "Oculus": {
+              "paragraphs": 83,
+              "on_marked": 12,
+              "on_others": 7.2
+            },
+            "Uber": {
+              "paragraphs": 33,
+              "on_marked": 8,
+              "on_others": 3.1
+            },
+            "YouTube": {
+              "paragraphs": 72,
+              "on_marked": 9,
+              "on_others": 11.1
+            },
+            "Booking": {
+              "paragraphs": 43,
+              "on_marked": 9,
+              "on_others": 13.2
+            },
+            "LindenLab": {
+              "paragraphs": 93,
+              "on_marked": 23,
+              "on_others": 17.2
+            }
+          },
+          "flags": 191,
+          "on_marked": 111,
+          "percent_on_marked": 58
+        }
+      },
+      "worth_knowing": {
+        "unfair": 10,
+        "extra": 32,
+        "wanted": [
+          "Supercell piece 4",
+          "Supercell piece 14",
+          "Booking piece 13",
+          "LindenLab piece 27",
+          "LindenLab piece 72"
+        ],
+        "whole_contract": {
+          "about": "An estimate, from a random part of the paragraphs that the experts did not mark.",
+          "documents": {
+            "Dropbox": {
+              "paragraphs": 35,
+              "on_marked": 0,
+              "on_others": 6.0
+            },
+            "Headspace": {
+              "paragraphs": 133,
+              "on_marked": 6,
+              "on_others": 30.2
+            },
+            "Supercell": {
+              "paragraphs": 39,
+              "on_marked": 0,
+              "on_others": 5.4
+            },
+            "Crowdtangle": {
+              "paragraphs": 20,
+              "on_marked": 0,
+              "on_others": 3.7
+            },
+            "Oculus": {
+              "paragraphs": 83,
+              "on_marked": 1,
+              "on_others": 25.3
+            },
+            "Uber": {
+              "paragraphs": 33,
+              "on_marked": 0,
+              "on_others": 3.1
+            },
+            "YouTube": {
+              "paragraphs": 72,
+              "on_marked": 2,
+              "on_others": 16.6
+            },
+            "Booking": {
+              "paragraphs": 43,
+              "on_marked": 1,
+              "on_others": 3.3
+            },
+            "LindenLab": {
+              "paragraphs": 93,
+              "on_marked": 0,
+              "on_others": 8.6
+            }
+          },
+          "flags": 112,
+          "on_marked": 10,
+          "percent_on_marked": 9
+        }
+      },
+      "moved_unfair": [
+        "Headspace piece 24",
+        "Headspace piece 37",
+        "Headspace piece 48",
+        "Headspace piece 75",
+        "Headspace piece 102",
+        "Headspace piece 113",
+        "Oculus piece 13",
+        "YouTube piece 32",
+        "YouTube piece 66",
+        "Booking piece 25"
+      ]
+    }
+  },
+  "today": {
+    "about": "An estimate, from a random part of the paragraphs that the experts did not mark.",
+    "documents": {
+      "Dropbox": {
+        "paragraphs": 35,
+        "on_marked": 13,
+        "on_others": 10.5
+      },
+      "Headspace": {
+        "paragraphs": 133,
+        "on_marked": 22,
+        "on_others": 43.2
+      },
+      "Supercell": {
+        "paragraphs": 39,
+        "on_marked": 13,
+        "on_others": 12.5
+      },
+      "Crowdtangle": {
+        "paragraphs": 20,
+        "on_marked": 8,
+        "on_others": 7.3
+      },
+      "Oculus": {
+        "paragraphs": 83,
+        "on_marked": 13,
+        "on_others": 32.5
+      },
+      "Uber": {
+        "paragraphs": 33,
+        "on_marked": 8,
+        "on_others": 6.2
+      },
+      "YouTube": {
+        "paragraphs": 72,
+        "on_marked": 11,
+        "on_others": 27.7
+      },
+      "Booking": {
+        "paragraphs": 43,
+        "on_marked": 10,
+        "on_others": 16.5
+      },
+      "LindenLab": {
+        "paragraphs": 93,
+        "on_marked": 23,
+        "on_others": 25.9
+      }
+    },
+    "flags": 303,
+    "on_marked": 121,
+    "percent_on_marked": 40
+  }
+}
