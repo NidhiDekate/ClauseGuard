@@ -154,7 +154,7 @@ def test_100_paragraphs(models, downloads):  # noqa: F811
     assert len(pieces) == 100
     models.reply = lambda node, provider, prompt: long_rows(asked(prompt), 100) if node == "rater" else None
     app = check(text, "Terms and conditions")
-    assert "\n12\nparagraphs to read first. All 100 were checked.\n" in page_text(app)
+    assert "\n12\nto read first, 43 more worth knowing. All 100 were checked.\n" in page_text(app)
     boxes = map_of(app)
     assert [number for number, _ in boxes] == [p.number for p in pieces]
     assert [sum(level == name for _, level in boxes) for name in ("Read first", "Worth knowing")] == [12, 43]
@@ -173,7 +173,8 @@ def test_nothing_concerning(models, downloads, kind):  # noqa: F811
     models.reply = lambda node, provider, text: rows(text, label="neutral", harm=None, reason="Fine.") if node == "rater" else None
     app = check(numbered(5), KINDS[kind])
     for text in (squash(page_text(app)), pdf_text(downloads[-1])):
-        assert "0 paragraphs to read" in text and f"All 5 were checked. {NOTHING_FOUND}" in text
+        assert {"lease": "0 paragraphs to read before signing.", "agreement": "0 to read first, 0 more worth knowing."}[kind] in text
+        assert f"All 5 were checked. {NOTHING_FOUND}" in text
         assert "You could lose" not in text, "no row of zeros"
     assert NOTHING_FOUND.startswith("Nothing concerning was found. The AI can miss things")
     assert 'class="cg-big cg-none"' in page_html(app), "not the orange of a finding"
@@ -188,7 +189,9 @@ def test_one_paragraph(models, downloads, kind, label):  # noqa: F811
     ) if node == "rater" else None
     app = check("You pay all of our costs, whatever they are, and also when you did nothing wrong.", KINDS[kind])
     assert len(map_of(app)) == len(clauses_of(app)) == 1
-    expected = {"concerning": "1 paragraph to read", "neutral": "0 paragraphs to read", None: "The only paragraph could not be checked."}
+    one, none = {"lease": ("1 paragraph to read before", "0 paragraphs to read before"),
+                 "agreement": ("1 to read first, 0 more", "0 to read first, 0 more")}[kind]
+    expected = {"concerning": one, "neutral": none, None: "The only paragraph could not be checked."}
     for text in (squash(page_text(app)), pdf_text(downloads[-1])):
         assert expected[label] in text and "All 1" not in text
 
@@ -213,7 +216,7 @@ def test_nothing_checked(models, downloads, kind):  # noqa: F811
     app = check(numbered(5), KINDS[kind])
     for text in (squash(page_text(app)), pdf_text(downloads[-1])):
         assert "None of the 5 paragraphs could be checked." in text and "Nothing was checked." in text
-        assert "to read first." not in text and "to read before signing" not in text and NOTHING_FOUND not in text
+        assert "to read first" not in text and "to read before signing" not in text and NOTHING_FOUND not in text
     assert "cg-big" not in page_html(app), "a 0 would say that there is nothing to read"
     assert len(clauses_of(app)) == 5
 

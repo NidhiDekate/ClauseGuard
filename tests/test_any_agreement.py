@@ -118,14 +118,14 @@ def test_a_type_the_visitor_chose_needs_no_call(models, downloads, kind):  # noq
 def test_when_the_type_call_fails_it_is_an_other_agreement(models, answer):  # noqa: F811
     models.reply = lambda node, provider, text: answer if node == "type" else None
     app = check(TERMS)
-    assert read_as("Other agreement") in page_text(app)
+    assert read_as("Other agreement") in page_text(app) and GUESS.format("agreement") in page_text(app)
     asked = [provider for node, provider in models.calls if node == "type"]
     assert errors(app) == [] and asked == (["openrouter", "backup"] if isinstance(answer, Exception) else ["openrouter"])
 
 
-def test_a_lease_is_never_asked_about(models):  # noqa: F811
+def test_a_lease_is_asked_about_too(models):  # noqa: F811
     app = sample(open_app())
-    assert nodes(models) == ["rater"] * 3 and "Lease\nRead for the tenant\nFTC sample lease\n" in page_text(app)
+    assert nodes(models) == ["type"] + ["rater"] * 3 and "Lease\nRead for the tenant\nFTC sample lease\n" in page_text(app)
 
 
 @pytest.mark.parametrize("found_by", ["the AI", "the visitor"])
@@ -140,6 +140,60 @@ def test_a_lease_that_the_word_check_misses_gets_the_lease_report(models, monkey
     # only when nothing but the visitor says that it is a lease
     assert ("This may not be a lease" in page_text(app)) == (found_by == "the visitor")
     assert ("type" in nodes(models)) == (found_by == "the AI")
+
+
+# --- documents with the words of a lease, that are not one ---
+
+GUESS = ("The kind of document is a guess. We could not find out what it is, so we took it for: {}. "
+         "If that is wrong, choose the kind of document yourself and check it again.")
+HOME_INSURANCE = """HOMEOWNERS POLICY
+1. COVER. We insure the dwelling on the residence premises. We pay lost rent when a part that you rent to others is not fit to live in.
+2. NOT COVERED. We do not cover the property of tenants, or theft from a part of the premises that is rented to a tenant.
+3. EMPTY HOMES. We do not pay when the dwelling was vacant for more than 60 days."""
+MORTGAGE = """DEED OF TRUST
+1. RENTS. Borrower assigns all rents of the Property to Lender. Each tenant of the Property pays the rent to Lender after a default.
+2. LEASES. Borrower may not sign a lease with a new tenant without the consent of Lender.
+3. DEFAULT. Lender may sell the Property, and may evict Borrower and every tenant after the sale."""
+HOST_TERMS = """TERMS FOR HOSTS
+1. YOUR HOME. You may rent your apartment to guests. A host who is a tenant must read the lease first.
+2. PERMISSION. A tenant needs the permission of the landlord to sublet.
+3. YOUR ACCOUNT. We may close your account at any time and keep the fees that you paid."""
+LIKE_A_LEASE = pytest.mark.parametrize("text, kind", [
+    (HOME_INSURANCE, "Insurance policy"), (MORTGAGE, "Loan or credit"), (HOST_TERMS, "Terms and conditions")],
+    ids=["home insurance", "mortgage", "host terms"])
+
+
+@LIKE_A_LEASE
+def test_the_ai_decides_also_when_the_words_are_the_ones_of_a_lease(models, downloads, text, kind):  # noqa: F811
+    assert guardrails.is_a_lease(text), "the word check gets this one wrong"
+    says(models, kind.lower())
+    app = check(text)
+    assert nodes(models).count("type") == 1 and read_as(kind) in page_text(app)
+    pdf = pdf_text(downloads[-1])
+    assert READ_AS[kind] in pdf and "is a guess" not in pdf + page_text(app)
+
+
+@LIKE_A_LEASE
+def test_a_guess_is_called_a_guess_and_the_visitor_can_choose(models, downloads, text, kind):  # noqa: F811
+    models.reply = lambda node, provider, prompt: RuntimeError("down") if node == "type" else None
+    app = check(text)
+    assert "Lease\nRead for the tenant\n" in page_text(app)
+    for shown in (page_text(app), pdf_text(downloads[-1])):
+        assert squash(shown).count(GUESS.format("lease")) == 1
+    app = start(paste(text, kind, app))
+    assert read_as(kind) in page_text(app) and "is a guess" not in page_text(app) + pdf_text(downloads[-1])
+
+
+def test_a_guess_that_is_too_long_for_a_lease_says_that_it_is_a_guess(models):  # noqa: F811
+    models.reply = lambda node, provider, text: RuntimeError("down") if node == "type" else None
+    text = (HOME_INSURANCE + "\n") * 150
+    assert 50_000 < len(text) < 100_000
+    app = start(paste(text))
+    [error] = errors(app)
+    assert "up to 50,000" in error and [w.value for w in app.warning] == [GUESS.format("lease")]
+    assert guardrails._runs["started"] == 0 and "rater" not in nodes(models)
+    app = start(kind_box(app).set_value("Insurance policy").run())
+    assert errors(app) == [] and read_as("Insurance policy") in page_text(app)
 
 
 def test_the_same_document_is_only_asked_about_once(models):  # noqa: F811
@@ -266,15 +320,17 @@ def test_after_ten_type_calls_the_visitor_chooses(models, monkeypatch, answer): 
     assert models.calls.count(("type", "openrouter")) == 10
 
 
-def test_a_document_that_was_asked_about_or_is_a_lease_still_runs_after_ten(models):  # noqa: F811
+def test_after_ten_only_a_document_that_was_asked_about_or_a_chosen_type_still_runs(models):  # noqa: F811
     says(models, "privacy policy")
     app = paste(TERMS)
     app.session_state["type_calls"] = 9
     app = start(app)
     app = start(paste(TERMS, app=app))  # the AI already said what this one is
     assert errors(app) == [] and nodes(models).count("type") == 1
-    app = sample(app)
-    assert errors(app) == [] and map_of(app)
+    app = start(paste(FTC, app=app))
+    assert errors(app) == [ASK] and nodes(models).count("type") == 1
+    app = start(kind_box(app).set_value("Lease").run())
+    assert errors(app) == [] and map_of(app) and nodes(models).count("type") == 1
 
 
 # --- 7. the length ---
@@ -295,9 +351,9 @@ TOO_LONG = "This document is too long. It has 50,001 characters, and ClauseGuard
 
 
 def test_a_lease_still_stops_at_50000(models):  # noqa: F811
+    assert errors(start(paste((TERMS * 40)[:50_001], "Lease"))) == [TOO_LONG] and models.calls == []
     assert errors(start(paste(LONG_LEASE))) == [TOO_LONG]
-    assert errors(start(paste((TERMS * 40)[:50_001], "Lease"))) == [TOO_LONG]
-    assert models.calls == []
+    assert nodes(models) == ["type"] and guardrails._runs["started"] == 0
 
 
 def test_a_long_lease_that_only_the_ai_knows_stops_at_50000_too(models):  # noqa: F811
@@ -366,8 +422,8 @@ def test_the_worst_harm_comes_first(report):
 def test_what_it_was_read_as_is_at_the_top(report):
     app, screen, pdf = report
     assert screen.startswith("ClauseGuard\nTerms and conditions\nRead for the customer\nPasted text\n5\n"
-                             "paragraphs to read first. 14 of 15 were checked.\n")
-    in_order(pdf, ["Analyzed in", READ_AS["Terms and conditions"], "5 paragraphs to read first. 14 of 15 were checked."])
+                             "to read first, 0 more worth knowing. 14 of 15 were checked.\n")
+    in_order(pdf, ["Analyzed in", READ_AS["Terms and conditions"], "5 to read first, 0 more worth knowing. 14 of 15 were checked."])
 
 
 def test_every_piece_shows_its_number_and_the_heading_of_its_section(report):
@@ -408,7 +464,7 @@ def test_the_pdf_says_everything_the_screen_says(models, downloads):  # noqa: F8
 def test_both_say_how_many_are_in_each_group(sorted_report):
     _, screen, pdf = sorted_report
     for text in (squash(screen), pdf):
-        in_order(text, ["3 paragraphs to read first. 14 of 15 were checked.", "3 read first", "2 worth knowing"])
+        in_order(text, ["3 to read first, 2 more worth knowing. 14 of 15 were checked.", "3 read first", "2 worth knowing"])
         assert not re.search(r"\d (is|are) concerning", text)
     assert "Worth knowing: 2 paragraphs" in screen
 
@@ -451,7 +507,7 @@ def test_with_a_few_concerning_ones_g2_says_which_can_wait(models, downloads):  
     models.reply = lambda node, provider, text: some_can_wait(text) if node == "rater" else None
     app = check(TERMS)
     for text in (page_text(app), pdf_text(downloads[-1])):
-        assert "3 paragraphs to read first." in squash(text) and "2 worth knowing" in text
+        assert "3 to read first, 2 more worth knowing." in squash(text) and "2 worth knowing" in text
         assert "Worth knowing" in text
     assert "picks" not in nodes(models)
 
@@ -537,7 +593,7 @@ def test_the_message_of_a_ticked_box_is_at_the_end_too(models, downloads):  # no
     assert not app.exception
     assert page_text(app).endswith(f"{NOT_AN_AGREEMENT} These results may be wrong.\n{UNFINISHED}")
     pdf = pdf_text(downloads[-1])
-    in_order(pdf, ["to read first.", "How to read this.", NOT_AN_AGREEMENT, UNFINISHED])
+    in_order(pdf, ["to read first, ", "How to read this.", NOT_AN_AGREEMENT, UNFINISHED])
     assert pdf.count(NOT_AN_AGREEMENT) == 1
 
 

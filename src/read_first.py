@@ -80,16 +80,17 @@ def by_rule(ratings):
 
 
 def pick_first(ratings, pieces, document_type):
-    """What to read first, in order, as Picks. ratings are from rate_agreement()."""
+    """(what to read first, in order, as Picks, whether the rule chose because the AI call failed).
+    ratings are from rate_agreement()."""
     concerning = [r for r in ratings if r.label == "concerning"]
     if len(concerning) > MOST:
         try:
             reply = ask_once([SystemMessage(load_rules(document_type)), HumanMessage(_as_input(concerning, pieces))],
                              "read first", MOST_TOKENS, MOST_SECONDS, len(concerning))
             if picks := _checked(extract_json(reply, "first")["first"], concerning):
-                return picks
+                return picks, False
             why = "no id that can be used"
         except Exception as e:
             why = error_name(e)
         print(f"  [what to read first was not chosen by the AI: {why}]", flush=True)
-    return by_rule(ratings)
+    return by_rule(ratings), len(concerning) > MOST

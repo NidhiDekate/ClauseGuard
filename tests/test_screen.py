@@ -291,7 +291,7 @@ def test_a_topic_is_only_listed_when_the_words_are_not_there_either(models):  # 
 def test_the_app_rates_five_paragraphs_at_a_time(models, monkeypatch):  # noqa: F811
     monkeypatch.setenv("CLAUSEGUARD_RATER", "A")  # a leftover setting must not change the live app
     analyze()
-    assert models.calls == [("rater", "openrouter")] * 3
+    assert models.calls == [("type", "openrouter")] + [("rater", "openrouter")] * 3
     assert (ROOT / "streamlit_app.py").read_text(encoding="utf-8").count('"C"') == 1
 
 

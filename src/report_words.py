@@ -85,7 +85,7 @@ class Words(NamedTuple):
     headings: dict
     concerning_means: str
     worst_first: str  # the heading above the ones in the big number
-    when: str         # "3 paragraphs to read ..."
+    count_line: str   # the words right after the big number
     levels: dict      # {level: its words}
 
     @property
@@ -98,14 +98,24 @@ class Words(NamedTuple):
 
 
 LEASE_WORDS = Words("lease", "Lease report", HARM_HEADINGS,
-                    CONCERNING_MEANS, WORST_FIRST, "before signing", LEASE_LEVEL_WORDS)
-AGREEMENT_WORDS = Words("agreement", "Agreement report", AGREEMENT_HEADINGS, AGREEMENT_CONCERNING_MEANS, READ_FIRST, "first", LEVEL_WORDS)
+                    CONCERNING_MEANS, WORST_FIRST, "{paragraphs} to read before signing.", LEASE_LEVEL_WORDS)
+AGREEMENT_WORDS = Words("agreement", "Agreement report", AGREEMENT_HEADINGS, AGREEMENT_CONCERNING_MEANS, READ_FIRST,
+                        "to read first, {also} more worth knowing.", LEVEL_WORDS)
 
 
 class Notice(NamedTuple):
     kind: str  # "error", "warning" or "info"
     head: str  # shown in bold
     body: str
+
+
+RULE_CHOSE = Notice("warning", "The AI could not pick what to read first, so a simple rule chose the list.", "")
+
+
+def type_is_a_guess(document_type):
+    return Notice("warning", "The kind of document is a guess.",
+                  f"We could not find out what it is, so we took it for: {document_type.name}. "
+                  "If that is wrong, choose the kind of document yourself and check it again.")
 
 
 class Report(NamedTuple):
@@ -202,7 +212,7 @@ def reason_of(rating):
     return rating.reason or "The AI gave no reason. Read this paragraph yourself."
 
 
-def _big_number(count, read, total, words):
+def _big_number(count, also, read, total, words):
     """(the big number, the words under it)"""
     if not read:
         return "", (f"None of the {total} paragraphs could be checked." if total > 1 else
@@ -211,7 +221,7 @@ def _big_number(count, read, total, words):
         checked = f"{read} of {total} {'was' if read == 1 else 'were'} checked."
     else:
         checked = f"All {total} were checked." if total > 1 else "It has only 1 paragraph, and that was checked."
-    line = f"{'paragraph' if count == 1 else 'paragraphs'} to read {words.when}. {checked}"
+    line = f"{words.count_line.format(paragraphs='paragraph' if count == 1 else 'paragraphs', also=also)} {checked}"
     return str(count), line if count else f"{line} {NOTHING_FOUND}"
 
 
@@ -357,7 +367,7 @@ def _report(ratings, words, numbers, titles, own_numbers, used_backup, checked_a
     levels = {r.id: "unchecked" if r.label is None else "also" if r.id in waits else
               "first" if r.label == "concerning" else r.label for r in ratings}
     in_big = [r for _, group in worst_first for r in group]
-    big, big_line = _big_number(len(in_big), len(ratings) - len(not_checked), len(ratings), words)
+    big, big_line = _big_number(len(in_big), len(also), len(ratings) - len(not_checked), len(ratings), words)
     groups = [(key, name, sum(r.harm in harms for r in in_big)) for key, (name, harms) in GROUPS.items()]
     counts = [(level, list(levels.values()).count(level)) for level in words.levels]
     number_line = f" The number is the paragraph in your {words.thing}." if own_numbers else ""

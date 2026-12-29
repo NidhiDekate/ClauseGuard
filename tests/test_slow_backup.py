@@ -293,7 +293,7 @@ def test_the_screen_says_so_while_it_waits(models, clock, monkeypatch):  # noqa:
     monkeypatch.setattr(spinner, "enqueue_message", spy)
     monkeypatch.setattr(clock, "sleep", lambda seconds: while_waiting.append(seen.wait(5)))
     answers = [wait_please(9)]
-    models.reply = lambda node, provider, text: (
+    models.reply = lambda node, provider, text: None if node == "type" else (
         RuntimeError("out of credit") if provider == "openrouter" else answers.pop() if answers else None)
     app = analyze()
     assert while_waiting == [True]
@@ -339,5 +339,5 @@ def test_the_screen_is_the_same_when_gemini_works(models, monkeypatch):  # noqa:
     texts, real = [], streamlit.spinner
     monkeypatch.setattr(streamlit, "spinner", lambda text: texts.append(text) or real(text))
     analyze()
-    assert texts == ["Checking your lease. This can take about a minute."]
-    assert models.calls == [("rater", "openrouter")] * 3
+    assert texts == ["Finding out what kind of document this is.", "Checking your lease. This can take about a minute."]
+    assert models.calls == [("type", "openrouter")] + [("rater", "openrouter")] * 3

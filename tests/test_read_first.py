@@ -61,7 +61,7 @@ def chooser(monkeypatch):
 
 
 def pick(ratings=MANY):
-    picks = pick_first(ratings, pieces_of(ratings), TERMS)
+    picks, _ = pick_first(ratings, pieces_of(ratings), TERMS)
     ids = [i for p in picks for i in (p.id, *p.same)]
     assert len(picks) <= 12 and len(ids) == len(set(ids)), "one id twice"
     assert set(ids) <= {r.id for r in ratings if r.label == "concerning"}
@@ -148,7 +148,7 @@ def test_an_answer_with_something_around_it(chooser):
     '[{"id": "piece 5"}]', rate_limit(), RuntimeError("down")], ids=str)
 def test_without_a_usable_answer_g2_decides(chooser, answer, capsys):
     chooser.answer = answer
-    assert pick() == by_rule() and len(by_rule()) == 12
+    assert pick_first(MANY, pieces_of(MANY), TERMS) == (by_rule(), True) and len(by_rule()) == 12
     assert "read first" in capsys.readouterr().out
     assert [c["provider"] for c in chooser.calls] == (["openrouter", "backup"] if isinstance(answer, Exception) else ["openrouter"])
 
@@ -182,6 +182,7 @@ def test_with_12_or_fewer_there_is_no_call_and_g2_decides(chooser, count):
     picked = [p.id for p in pick(ratings)]
     assert picked == [r.id for r in raters.concerning_worst_first(ratings) if r.first is not False] or count == 1
     assert len(picked) == {0: 0, 1: 1, 12: 7}[count] and chooser.calls == []
+    assert pick_first(ratings, pieces_of(ratings), TERMS)[1] is False, "nothing failed, so there is nothing to say"
 
 
 @pytest.mark.parametrize("count", [1, 5, 12])
@@ -200,12 +201,12 @@ def test_a_monthly_price_is_only_worth_knowing(chooser):
 
 def test_with_13_there_is_a_call(chooser):
     chooser.answer = said(1)
-    assert pick(MANY[:13]) == [Pick("piece 1")] and len(chooser.calls) == 1
+    assert pick_first(MANY[:13], pieces_of(MANY), TERMS) == ([Pick("piece 1")], False) and len(chooser.calls) == 1
 
 
 def test_a_lease_never_gets_this_call(models):  # noqa: F811
     analyze()  # 15 of 15 are concerning
-    assert {node for node, _ in models.calls} == {"rater"}
+    assert {node for node, _ in models.calls} == {"type", "rater"}
 
 
 # --- the report ---
@@ -224,7 +225,7 @@ def test_the_ones_that_were_not_picked_are_also_worth_knowing():
     assert [r.id for r in report.also] == [r.id for r in MANY if r.id not in first], "in the order of the document"
     assert report.same == {"piece 9": "The same point is also in: 2, 30."}
     assert report.reasons == ("Reason 9.", "Reason 4.")
-    assert report.headline == "2 paragraphs to read first. All 30 were checked."
+    assert report.headline == "2 to read first, 28 more worth knowing. All 30 were checked."
 
 
 def test_a_report_without_the_ai_is_the_same_as_when_it_failed():
@@ -255,6 +256,23 @@ def long_run(models, downloads):  # noqa: F811
         rows(prompt, bad, label="neutral", harm=None, reason="A plain reason.") if node == "rater" else None)
     app = check(text, "Terms and conditions")
     return app, page_text(app).replace("**", ""), downloads[-1], models
+
+
+RULE_CHOSE = "The AI could not pick what to read first, so a simple rule chose the list."
+
+
+def test_both_numbers_are_in_the_headline(long_run):
+    for text in (squash(long_run[1]), pdf_text(long_run[2])):
+        assert "3 to read first, 17 more worth knowing. All 90 were checked." in text and RULE_CHOSE not in text
+
+
+@pytest.mark.parametrize("answer", [RuntimeError("down"), "I do not know."], ids=["down", "not usable"])
+def test_both_say_that_a_rule_chose_when_the_call_failed(models, downloads, answer):  # noqa: F811
+    models.reply = lambda node, provider, text: (
+        answer if node == "picks" else rows(text, harm="right", first=True) if node == "rater" else None)
+    app = check(long_agreement(), "Terms and conditions")
+    for text in (squash(page_text(app)), pdf_text(downloads[-1])):
+        assert text.count(RULE_CHOSE) == 1 and "12 to read first, 78 more worth knowing. All 90 were checked." in text
 
 
 REASONS = [f"Because of part {n} you pay $5, always." for n in (8, 1, 12)]

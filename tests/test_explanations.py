@@ -142,7 +142,7 @@ def test_without_the_switch_the_app_is_like_today(app, models, monkeypatch, valu
 def test_a_lease_does_not_change(app, models, monkeypatch):  # noqa: F811
     monkeypatch.setattr(ex, "explain", None)
     page = sample(open_app())
-    assert not page.exception and nodes(models) == ["rater"] * 3 and OLD in page_text(page)
+    assert not page.exception and nodes(models) == ["type"] + ["rater"] * 3 and OLD in page_text(page)
     assert not any("explanations" in text for text in app.spins)
 
 

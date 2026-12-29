@@ -1,4 +1,4 @@
-# The free word check that finds a lease, and what happens to text that is not one
+# The free word check for leases, for when the AI cannot be asked, and what happens to text that is not one
 # when the AI says that it is no agreement either: it is stopped before the
 # expensive part, and the visitor can still have it checked.
 #
@@ -197,7 +197,7 @@ def test_other_text_is_blocked_until_the_box_is_ticked(models, downloads, text):
     app = start(app)
     assert not app.exception
     assert len(map_of(app)) == len(split_agreement(text))
-    assert "paragraphs to read first." in page_text(app) or "paragraph to read first." in page_text(app)
+    assert "to read first, 0 more worth knowing." in page_text(app)
     assert rated(models) and guardrails._runs["started"] == 1
     assert app.session_state["analyses_started"] == 1
 

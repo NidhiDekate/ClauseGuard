@@ -92,6 +92,13 @@ def node_for(prompt_text):
     return "classifier"
 
 
+def good_reply(node, prompt_text):
+    """The normal answer. The app asks about every document, so the fake AI has to know a lease."""
+    if node == "type" and guardrails.is_a_lease(prompt_text.split("<document>")[-1]):
+        return '{"type": "lease"}'
+    return GOOD_REPLIES.get(node) or rows(prompt_text)
+
+
 @pytest.fixture
 def models(monkeypatch):
     """Fake both providers. A test sets models.reply to change an answer.
@@ -112,7 +119,9 @@ def models(monkeypatch):
             text = prompt.to_string() if hasattr(prompt, "to_string") else "\n".join(m.content for m in prompt)
             node = node_for(text)
             fake.calls.append((node, provider))
-            answer = fake.reply(node, provider, text) or GOOD_REPLIES.get(node) or rows(text)
+            answer = fake.reply(node, provider, text)
+            if not answer or (node == "type" and answer == "[]"):  # rows() about a call without paragraphs
+                answer = good_reply(node, text)
             if isinstance(answer, Exception):
                 raise answer
             return AIMessage(content=answer)

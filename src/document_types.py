@@ -2,7 +2,7 @@
 # The kinds of agreement the app knows, and the small AI call that finds out which
 # one a document is.
 #
-# Most leases are found with the free word check in guardrails.py, before any of this.
+# When that call fails, the free word check in guardrails.py says if it is a lease.
 
 from pathlib import Path
 from typing import NamedTuple

@@ -38,7 +38,7 @@ def long_report(model, first=18, concerning=55, parts=15):  # noqa: F811
 
 def test_90_paragraphs_with_55_concerning(model):  # noqa: F811
     report = long_report(model)
-    assert report.headline == "12 paragraphs to read first. All 90 were checked."
+    assert report.headline == "12 to read first, 43 more worth knowing. All 90 were checked."
     assert report.counts == [("first", 12), ("also", 43), ("neutral", 35), ("favorable", 0)]
     pages = pages_of(report)
     assert len(pages) <= 16  # 10 when the ones worth knowing were there without their words

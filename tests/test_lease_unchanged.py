@@ -27,6 +27,9 @@
 # is taken out, and the one about the limit for today is changed back into the old message.
 # tests/test_new_look.py and tests/test_backup.py check those two.
 #
+# Also not recorded again when the app started to ask the AI about every document. That one
+# call comes before all of this, so it is answered here and not counted.
+#
 # Models are faked, see test_failures.py. No network, no cost.
 # Run: python -m pytest tests/test_lease_unchanged.py
 # Do not record again to make a test pass. Only when a lease is meant to change:
@@ -89,6 +92,9 @@ def record(lease, reply, monkeypatch):
 
     def invoke_on(provider_of):
         def invoke(self, prompt, config=None, **kwargs):
+            if isinstance(prompt, list):  # only the call about the kind of document
+                assert "You sort documents for ClauseGuard" in prompt[0].content
+                return AIMessage(content='{"type": "lease"}')
             provider = provider_of(self)
             calls.append([provider, self.model_name, self.temperature, self.max_tokens,
                           [[m.type, m.content] for m in prompt.to_messages()]])

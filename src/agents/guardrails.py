@@ -129,8 +129,9 @@ def looks_like_a_lease(text):
 
 
 def is_a_lease(text):
-    """The same, and sure enough to not ask the AI: a landlord or a tenant is named at least
-    twice in all. The terms of an app can rent, sublet and vacate, but they have neither."""
+    """The same, and a landlord or a tenant is named at least twice in all. The terms of an app can
+    rent, sublet and vacate, but they have neither. Only a guess, for when the AI cannot be asked:
+    home insurance and mortgages can have all these words too."""
     landlord, tenant = LEASE_WORDS[:2]
     return looks_like_a_lease(text) and _count(f"{landlord}|{tenant}", text) >= MIN_PARTY_WORDS
 

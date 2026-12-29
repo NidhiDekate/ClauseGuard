@@ -418,7 +418,8 @@ def test_no_failed_call_of_what_to_read_first_prints_words(models, capsys):  # n
     pieces = split_agreement(long_agreement(5))
     ratings = [Rating(p.id, p.text, "concerning", "right", ("other",), "Bad.") for p in pieces]
     models.reply = lambda node, provider, text: f"I read: {SECRET}"
-    assert len(pick_first(ratings, pieces, TERMS)) == 12
+    picks, rule_chose = pick_first(ratings, pieces, TERMS)
+    assert len(picks) == 12 and rule_chose
     said = capsys.readouterr().out
     assert "[what to read first was not chosen by the AI: ValueError]" in said
 

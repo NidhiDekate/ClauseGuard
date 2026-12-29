@@ -58,7 +58,7 @@ from agreement_splitter import read_agreement
 from document_types import FIND_OUT, LEASE, NOT_AN_AGREEMENT, OTHER, TYPES_BY_CHOICE, find_type
 from raters import TooManyParagraphs, made_by, rate_agreement, rate_lease
 from read_first import pick_first
-from report_words import NOT_AN_AGREEMENT_LINE, build_agreement_report, build_report
+from report_words import NOT_AN_AGREEMENT_LINE, RULE_CHOSE, build_agreement_report, build_report, type_is_a_guess
 from splitter import split_lease
 from version import APP_VERSION
 
@@ -225,29 +225,28 @@ def start_run():
 
 
 def ask_the_ai():
-    """The kind of this document by one small AI call. None if the visitor has no checks or
-    no such calls left."""
+    """(the kind of this document by one small AI call, whether it is only a guess). The kind
+    is None if the visitor has no checks or no such calls left."""
     try:
         check_limits(st.session_state.get("analyses_started", 0))
         # a call that fails counts too, because it may have cost something
         st.session_state.type_calls = count_type_call(st.session_state.get("type_calls", 0))
     except UsageLimitError as e:
         st.error(str(e))
-        return None
+        return None, False
     with st.spinner("Finding out what kind of document this is."):
         found = find_type(document_text)
-    if found is None:
-        return OTHER  # the call failed. not remembered, so the next click asks again
+    if found is None:  # the call failed. not remembered, so the next click asks again
+        return LEASE if is_a_lease(document_text) else OTHER, True
     st.session_state.found_kind = (document_text, found)
-    return found
+    return found, False
 
 
-# what the document is, from the surest and cheapest: what the visitor chose, the
-# free word check for leases, what the AI already said about this same text. None
-# means that the AI has to be asked, and that only happens after a click.
-kind = TYPES_BY_CHOICE.get(kind_choice)
-if kind is None and is_a_lease(document_text):
-    kind = LEASE
+# what the document is: what the visitor chose, or what the AI already said about this
+# same text. None means that the AI has to be asked, and that only happens after a click.
+# the free word check for leases is only for when that call fails: home insurance and
+# mortgages use the same words.
+kind, guessed = TYPES_BY_CHOICE.get(kind_choice), False
 found_text, found_kind = st.session_state.get("found_kind", (None, None))
 if kind is None and found_text == document_text:
     kind = found_kind
@@ -255,9 +254,11 @@ if kind is None and found_text == document_text:
 with messages:
     run = clicked and there_is_a_document() and right_length(kind)
     if run and kind is None:
-        kind = ask_the_ai()
+        kind, guessed = ask_the_ai()
         # a lease has a lower limit, and only now we know that it is one
         run = kind is not None and (kind is not LEASE or right_length(LEASE))
+        if guessed and not run:
+            st.warning(" ".join(type_is_a_guess(kind)[1:]))
 
     # this comes before the run is counted, so a blocked try costs the visitor nothing.
     # the message stays until the document changes. if it did not, ticking the box would
@@ -291,6 +292,7 @@ with messages, ExitStack() as spinner:
         say("The backup model is slower. This can take up to 3 minutes.")  # "about a minute" is no longer true
 
     start = time.monotonic()
+    rule_chose = False
     try:
         with fallback_run() as fallbacks:
             # what went wrong with a rating is printed there, for the server log only
@@ -301,7 +303,7 @@ with messages, ExitStack() as spinner:
                 kind = OTHER if checked_anyway else kind
                 pieces, left_out = read_agreement(document_text)
                 result = rate_agreement(pieces, kind, WAY, on_wait=say_it_is_slower)
-                picks = pick_first(result.ratings, pieces, kind)
+                picks, rule_chose = pick_first(result.ratings, pieces, kind)
                 if explanations.is_on():  # off without CLAUSEGUARD_NEW_EXPLANATIONS=1
                     say("The explanations are being checked. This can take a few more minutes.")
                     result = result._replace(ratings=explanations.explain(result.ratings, pieces))
@@ -338,6 +340,7 @@ if kind is LEASE:
 else:
     report = build_agreement_report(ratings, pieces, kind, left_out, used_backup=bool(fallbacks),
                                     checked_anyway=checked_anyway, failed=result.failed, limit=result.limit, picks=picks)
+report.notices[:0] = [type_is_a_guess(kind)] * guessed + [RULE_CHOSE] * rule_chose
 now = datetime.now(timezone.utc)
 try:
     pdf = report_pdf.make_pdf(document_name, f"{now:%B} {now.day}, {now.year} (UTC)", elapsed, report,

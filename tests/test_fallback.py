@@ -56,6 +56,8 @@ def two_visitors(models, monkeypatch):  # noqa: F811
     lock = threading.Lock()
 
     def reply(node, provider, text):
+        if node == "type":  # it comes before the run, and has no paragraphs that say whose it is
+            return None
         who = "A" if set(asked(text)) <= FTC_IDS else "B"
         Visitors.calls.append((who, provider))
         if who == "A" and Visitors.pause_at(provider):
