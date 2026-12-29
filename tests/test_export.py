@@ -90,8 +90,8 @@ def test_pdf_has_every_section_in_order(models, downloads):  # noqa: F811
 
 
 # on the screen only, because it is about using the screen or is said in other words in the PDF
-ONLY_ON_SCREEN = r"Lease|Terms and conditions|Read for .*|Check another document|What we found|Show the original words|In the (lease|agreement)|Show the rest of this paragraph|(Not checked|Worth " \
-                 r"knowing|Everything else we read): \d+ paragraphs?|(Not checked\. )?Read this one yourself\."
+ONLY_ON_SCREEN = r"Lease|Terms and conditions|Read for .*|Check another document|What we found|Show the original words|In the (lease|agreement)|Show the rest of this paragraph|Show \d+ more|(Not checked|Good " \
+                 r"to know|Everything else we read): \d+ paragraphs?|(Not checked\. )?Read this one yourself\."
 
 
 def assert_the_pdf_has_all_of_it(app, pdf, but=()):
@@ -109,7 +109,7 @@ def assert_the_pdf_has_all_of_it(app, pdf, but=()):
             continue
         assert line in pdf, f"on screen but not in the PDF: {line!r}"
     screen = squash(page_text(app))
-    for sentence in (report.big_line, report.top_line, *report.end_notes, *report.same.values(), *(n.head for n in report.notices),
+    for sentence in (report.big_line, report.top_line, *report.end_notes, *(n.head for n in report.notices),
                      *(n.body for n in report.notices), *(f"{words} {n}" for _, words, n in report.groups),
                      *(r.reason for r in report.ratings if r.label == "concerning")):
         assert squash(sentence) in screen and squash(sentence) in pdf, sentence

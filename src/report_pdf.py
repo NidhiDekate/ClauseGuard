@@ -4,8 +4,9 @@
 #
 # People will forward the PDF without the app, so it must say everything the
 # screen says. The words come from report_words.py, which the screen uses too.
-# tests/test_export.py checks this. One thing is not in it, only for agreements that are not
-# leases: the reasons of what is not concerning. The screen has the whole agreement next to them.
+# tests/test_export.py checks this. Two things are not in it, only for agreements that are not
+# leases, so that it stays short: the reasons of what is not concerning, and the original words
+# of what is only good to know. The screen has the whole agreement next to them.
 #
 # Nothing here rates or scores anything.
 
@@ -14,7 +15,8 @@ from pathlib import Path
 
 from fpdf import FPDF
 
-from report_words import ALSO, LEASE_WORDS, NOT_CHECKED, NOT_CHECKED_LINE, READ_THE_WORDS, REST, Notice, reason_of
+from report_words import (LEASE_WORDS, MEANINGS_TITLE, NO_EXPLANATION, NOT_CHECKED, NOT_CHECKED_LINE, READ_THE_WORDS, REST, Notice,
+                          reason_of)
 
 # Carlito ("Sans") is for our words, Caladea ("Lease") for the lease's words.
 FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
@@ -28,13 +30,14 @@ AMBER = (255, 243, 214)  # behind a warning
 # the box, its number, the word beside a paragraph, and how high the box is on the map
 LEVELS = {
     "first": (ORANGE, WHITE, RUST, 1),
-    "also": ((245, 189, 151), (74, 31, 8), RUST, 0.8),
+    "also": ((230, 217, 184), (69, 58, 28), (99, 84, 42), 0.8),
     "neutral": ((198, 210, 227), (38, 54, 77), GREY, 0.62),
     "favorable": ((43, 103, 181), WHITE, (43, 103, 181), 0.62),
     "unchecked": (WHITE, INK, INK, 0.62),  # with a broken line around it
 }
 MARGIN, BOTTOM = 18, 20  # mm
 REASONS = ((11.5, 5.3, 2.4), (10.5, 4.8, 1.8), (9.5, 4.4, 1.4))  # letters, line and space on page 1, if it fits
+MOST_ON_PAGE_1 = 12      # in the list there. all of them are on the next pages
 INDENT = 18              # where the text beside a box starts
 # the words of the document: letters, line, colour, and how wide the line on their left is. outside a lease they
 # are smaller and grey, so that nobody takes them for the explanation
@@ -112,9 +115,8 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
     titles = {r.id: printable(report.titles[r.id]) for r in report.ratings}
     level = report.levels
     reasons = {r.id: printable(reason_of(r)) for r in report.ratings if r.label}
-    top_reasons = [printable(report.not_explained(r, f" on page {pages.get(r.id, 0)}") or reason)
-                   for r, reason in zip(report.first, report.reasons)]
-    same = {i: printable(line) for i, line in report.same.items()}
+    top_reasons = [printable(report.not_explained(r, f" on page {pages.get(r.id, 0)}") or " ".join(reason_of(r).split()))
+                   for r in report.first[:MOST_ON_PAGE_1]]
     concerning = report.first
     last = (concerning + report.also + report.not_checked + report.rest)[-1]
     texts = {r.id: printable(r.text.strip()) for r in concerning + report.also + report.not_checked}
@@ -250,6 +252,22 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
     short = total_boxes <= 45
     per_row, tile_h, tile_size = (15, 9.2, 10.5) if short else (20, 7, 8) if total_boxes <= 160 else (25, 5.6, 7)
 
+    def the_meanings():
+        """What the flags mean, with the colours of the map."""
+        x, name_w = MARGIN + 4.5, 24
+        lines_h = [height(line, 10, 4.5, w=width - 14 - name_w) + 0.6 for line in report.words.meanings.values()]
+        y = pdf.get_y()
+        box(MARGIN, y, width, 10.6 + sum(lines_h), PANEL)
+        at(x, y + 2, width, 5.5, MEANINGS_TITLE, 12, True, NAVY)
+        y += 8.4
+        for (name, line), h in zip(report.words.meanings.items(), lines_h):
+            swatch(name, x, y + 0.75, 3, 3, 0.7)
+            at(x + 5, y, name_w, 4.5, report.words.levels[name], 10, True)
+            pdf.set_y(y)
+            text(line, 10, 4.5, x=x + 5 + name_w, w=width - 14 - name_w)
+            y += h
+        pdf.set_y(y + 7)
+
     def the_map():
         """One box for each paragraph, in the order of the document."""
         text(report.words.map_title, 13, 6, True, NAVY)
@@ -307,8 +325,8 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
         pdf.ln(4)
 
     def the_reasons():
-        """What to read first, in whole sentences, with the page where the rest of it is. It
-        may go on to the next page, but a sentence is never cut in two."""
+        """The worst ones to watch out for, in whole sentences, with the page where the rest of it is.
+        It may go on to the next page, but a sentence is never cut in two."""
         make_room(13.5 + height(top_reasons[0], REASONS[1][0], REASONS[1][1], w=width - 28))
         list_heading()
         pdf.ln(1.5)
@@ -324,8 +342,12 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
             if pdf.page_no() == page:
                 at(right - 18, y, 18, h, f"Page {pages.get(r.id, '')}", min(size, 10), False, BLUE, "R", links[r.id])
             pdf.set_y(end + space)
+        if len(concerning) > len(top_reasons):
+            text(f"And {len(concerning) - len(top_reasons)} more, on the next pages.", 10.5, 5, color=GREY)
         pdf.ln(3)
 
+    if report.words.meanings:
+        the_meanings()
     the_map()
     if concerning and report.words is LEASE_WORDS:
         the_list(12 if short else 8)  # a long lease has a taller map, so less of the list fits
@@ -358,8 +380,6 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
         if reason:
             head += height(reason, 12, 5.8, w=width - INDENT) + (4.8 if harm_of(r) else 0)
         body_h = height(body, quote_size, quote_h, "Lease", width - INDENT - 4)
-        if r.id in same:
-            body_h += 2 + height(same[r.id], 10.5, 5, w=width - INDENT)
         room = pdf.h - BOTTOM - pdf.t_margin
         after, end_lines = below(r) and below(r) + 8, None
         # keep it on one page unless it is long
@@ -402,9 +422,6 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
             pdf.set_fill_color(*WHITE)  # forces the colour to be written again on this page
             box(MARGIN + INDENT, y1, bar, y2 - y1, ORANGE if r.label and report.words is LEASE_WORDS else GREY, 0)
         pdf.set_y(end)
-        if r.id in same:
-            pdf.ln(2)
-            text(same[r.id], 10.5, 5, color=GREY, x=MARGIN + INDENT)
         pdf.set_y(pdf.get_y() + 8)
 
     def section(title, line):
@@ -413,9 +430,9 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
         text(line, 10.5, 5.2, color=GREY)
         pdf.ln(3)
 
-    if concerning and pdf.page_no() == 1:
+    if (concerning or report.also) and pdf.page_no() == 1:
         pdf.add_page()
-    elif concerning:  # the notes ran over onto page 2, so carry on below them
+    elif concerning or report.also:  # the notes ran over onto page 2, so carry on below them
         pdf.ln(5)
     for heading, group in report.worst_first:
         def band(heading=heading or report.words.worst_first):
@@ -428,6 +445,23 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
         for i, r in enumerate(group):
             in_full(r, reasons[r.id], 0 if i else 14, None if i else band)
 
+    def only_explained(r, before=0, draw_before=None):
+        """The number and the explanation, without the original words. The title only when the number
+        does not say where it is."""
+        title = "" if report.own_numbers and report.place(r) != report.titles[r.id] else titles[r.id]
+        title_h = height(title, 11.5, 5.6, w=width - INDENT, bold=True) if title else 0
+        h = max(title_h + height(reasons[r.id], 11.5, 5.4, w=width - INDENT), 6.4) + 3.6
+        make_room(before + h + below(r))
+        if draw_before:
+            draw_before()
+        mark(r)
+        y = pdf.get_y()
+        tile(r, MARGIN, y, 13.5, 5.8, 9.5)
+        pdf.set_y(y)
+        if title:
+            text(title, 11.5, 5.6, True, x=MARGIN + INDENT)
+        text(reasons[r.id], 11.5, 5.4, x=MARGIN + INDENT)
+        pdf.set_y(y + h)
 
     def in_short(title, line, group):
         """Only the title, what it is, and the reason of each. Only in a lease."""
@@ -469,7 +503,11 @@ def _draw(name, date, elapsed, report, pages, total, made_with):
             pdf.set_y(y + h)
 
     for i, r in enumerate(report.also):
-        in_full(r, reasons[r.id], 0 if i else 22, None if i else lambda: section(ALSO, report.also_line))
+        start = (0, None) if i else (27, lambda: section(report.words.levels["also"], report.also_line))
+        if r.reason and r.reason != NO_EXPLANATION:
+            only_explained(r, *start)
+        else:
+            in_full(r, reasons[r.id], *start)
 
     for i, r in enumerate(report.not_checked):
         in_full(r, None, 0 if i else 22,

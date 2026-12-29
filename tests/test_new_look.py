@@ -17,7 +17,7 @@ from long_agreement import long_agreement, long_rows
 from test_any_agreement import TERMS, TESTED, UNFINISHED, check, paste
 from test_export import downloads, pdf_text, squash  # noqa: F401
 from test_failures import (FTC, ROOT, asked, clauses_of, map_of, models, page_html, page_text, rate_limit,  # noqa: F401
-                           rows, start, text_of)
+                           rows, sorted_flags, start, text_of)
 from test_not_a_lease import PA
 from test_screen import choose, new_review, open_app, upload
 
@@ -27,7 +27,7 @@ import screen_html
 from agreement_splitter import Piece, split_agreement
 from document_types import OTHER, TERMS as TERMS_TYPE
 from raters import AGREEMENT_HARMS, HARMS, Rating
-from report_words import GROUPS, NO_EXPLANATION, NOTHING_FOUND, build_agreement_report, build_report
+from report_words import GROUPS, MEANINGS, NO_EXPLANATION, NOTHING_FOUND, build_agreement_report, build_report
 from splitter import split_lease
 
 BAD = '''<script>alert("x")</script> <img src=x onerror='alert(1)'> "quotes" & 'more' </div><style>*{display:none}</style>'''
@@ -129,8 +129,9 @@ def test_every_harm_is_in_exactly_one_count():
 def test_the_counts_add_up_to_the_big_number(kind, picked):
     harms = [*(HARMS if kind == "lease" else AGREEMENT_HARMS), None]
     ratings, pieces = rated(40, "neutral")
-    ratings = [r._replace(label="concerning", harm=harms[n % 6], first=n < picked) if n < 30 else r for n, r in enumerate(ratings)]
-    report = build_report(ratings, "x") if kind == "lease" else agreement(ratings, pieces)
+    ratings = [r._replace(label="concerning", harm=harms[n % 6]) if n < 30 else r for n, r in enumerate(ratings)]
+    report = build_report(ratings, "x") if kind == "lease" else agreement(
+        ratings, pieces, watch_out=[r.id for r in ratings[:picked]])
     assert int(report.big) == (30 if kind == "lease" else picked) == len(report.first)
     assert sum(n for _, _, n in report.groups) == int(report.big)
     page = text_of(screen_html.panel(report, "x"))
@@ -152,13 +153,15 @@ def test_100_paragraphs(models, downloads):  # noqa: F811
     text = "\n\n".join(long_agreement(17).split("\n\n")[:-2])
     pieces = split_agreement(text)
     assert len(pieces) == 100
-    models.reply = lambda node, provider, prompt: long_rows(asked(prompt), 100) if node == "rater" else None
+    good = [r["id"] for r in json.loads(long_rows([p.id for p in pieces], 100)) if r["label"] == "concerning"][12:]
+    models.reply = lambda node, provider, prompt: (
+        long_rows(asked(prompt), 100) if node == "rater" else sorted_flags(prompt, good=good) if node == "picks" else None)
     app = check(text, "Terms and conditions")
-    assert "\n12\nto read first, 43 more worth knowing. All 100 were checked.\n" in page_text(app)
+    assert "\n12\nto watch out for, 43 good to know. All 100 were checked.\n" in page_text(app)
     boxes = map_of(app)
     assert [number for number, _ in boxes] == [p.number for p in pieces]
-    assert [sum(level == name for _, level in boxes) for name in ("Read first", "Worth knowing")] == [12, 43]
-    assert "12 read first\n43 worth knowing\n45 no concern found\n0 in your favor\n" in page_text(app)
+    assert [sum(level == name for _, level in boxes) for name in ("Watch out", "Good to know")] == [12, 43]
+    assert "12 watch out\n43 good to know\n45 neutral\n0 favorable\n" in page_text(app)
     assert 'class="cg-boxes cg-many"' in page_html(app), "small boxes"
     clauses = clauses_of(app)
     assert [number for _, _, number, _ in clauses] == [p.number for p in pieces]
@@ -173,7 +176,7 @@ def test_nothing_concerning(models, downloads, kind):  # noqa: F811
     models.reply = lambda node, provider, text: rows(text, label="neutral", harm=None, reason="Fine.") if node == "rater" else None
     app = check(numbered(5), KINDS[kind])
     for text in (squash(page_text(app)), pdf_text(downloads[-1])):
-        assert {"lease": "0 paragraphs to read before signing.", "agreement": "0 to read first, 0 more worth knowing."}[kind] in text
+        assert {"lease": "0 paragraphs to read before signing.", "agreement": "0 to watch out for, 0 good to know."}[kind] in text
         assert f"All 5 were checked. {NOTHING_FOUND}" in text
         assert "You could lose" not in text, "no row of zeros"
     assert NOTHING_FOUND.startswith("Nothing concerning was found. The AI can miss things")
@@ -190,7 +193,7 @@ def test_one_paragraph(models, downloads, kind, label):  # noqa: F811
     app = check("You pay all of our costs, whatever they are, and also when you did nothing wrong.", KINDS[kind])
     assert len(map_of(app)) == len(clauses_of(app)) == 1
     one, none = {"lease": ("1 paragraph to read before", "0 paragraphs to read before"),
-                 "agreement": ("1 to read first, 0 more", "0 to read first, 0 more")}[kind]
+                 "agreement": ("1 to watch out for, 0 good", "0 to watch out for, 0 good")}[kind]
     expected = {"concerning": one, "neutral": none, None: "The only paragraph could not be checked."}
     for text in (squash(page_text(app)), pdf_text(downloads[-1])):
         assert expected[label] in text and "All 1" not in text
@@ -216,7 +219,7 @@ def test_nothing_checked(models, downloads, kind):  # noqa: F811
     app = check(numbered(5), KINDS[kind])
     for text in (squash(page_text(app)), pdf_text(downloads[-1])):
         assert "None of the 5 paragraphs could be checked." in text and "Nothing was checked." in text
-        assert "to read first" not in text and "to read before signing" not in text and NOTHING_FOUND not in text
+        assert "to watch out for" not in text and "to read before signing" not in text and NOTHING_FOUND not in text
     assert "cg-big" not in page_html(app), "a 0 would say that there is nothing to read"
     assert len(clauses_of(app)) == 5
 
@@ -225,7 +228,7 @@ def test_nothing_checked(models, downloads, kind):  # noqa: F811
 def test_the_line_about_the_original_words_is_right_under_the_heading(models, downloads, kind):  # noqa: F811
     app = check(numbered(5), KINDS[kind])
     line, heading = "Read the original words too. An explanation can leave out an exception.", {
-        "lease": "Worst first", "agreement": "Read these first"}[kind]
+        "lease": "Worst first", "agreement": "Watch out"}[kind]
     assert f">{heading}</div><p>{line}</p>" in page_html(app)
     assert f"{heading} {line}" in pdf_text(downloads[-1])
     assert page_text(app).count(line) == pdf_text(downloads[-1]).count(line) == 1
@@ -238,18 +241,61 @@ def test_without_a_finding_there_is_no_line_about_it(models, downloads, kind):  
     assert "Read the original words too" not in page_text(app) + pdf_text(downloads[-1])
 
 
-def test_more_than_12_concerning(models, downloads):  # noqa: F811
-    """12 big cards, and the others are short and folded. Nothing is lost."""
-    models.reply = lambda node, provider, text: rows(text, harm="right", first=True) if node == "rater" else None
-    app = check(numbered(20))
-    markup = page_html(app)
-    big = markup[:markup.index('<details class="cg-fold">')]
-    assert big.count('<a class="cg-card s-') == 12
-    [fold] = re.findall(r'<details class="cg-fold"><summary>Worth knowing: 8 paragraphs</summary>.*?<div class="cg-notes">', markup)
+@pytest.mark.parametrize("watch", [12, 13, 25])
+def test_more_than_12_to_watch_out_for(models, downloads, watch):  # noqa: F811
+    """The worst 12, and the others after a click. The PDF shows all of them. Nothing is lost."""
+    good = [f"piece {n}" for n in range(watch + 1, watch + 9)]
+    models.reply = lambda node, provider, text: (
+        re.sub(r'"id": "piece (\d+)"(.*?)"This could', r'"id": "piece \1"\2"Reason \1x. This could', rows(text, harm="right"))
+        if node == "rater" else sorted_flags(text, good=good) if node == "picks" else None)
+    app = check(numbered(watch + 8))
+    markup, pdf, more = page_html(app), pdf_text(downloads[-1]), max(watch - 12, 0)
+    top = markup[:markup.index('<details class="cg-more-cards">' if more else '<details class="cg-fold">')]
+    assert re.findall(r'<a class="cg-card s-(\d+)', top) == [str(n) for n in range(12)]
+    rest = re.findall(rf'<details class="cg-more-cards"><summary>Show {more} more</summary>.*?<details class="cg-fold">', markup)
+    assert len(rest) == bool(more) and "".join(rest).count('<a class="cg-card s-') == more
+    [fold] = re.findall(r'<details class="cg-fold"><summary>Good to know: 8 paragraphs</summary>.*?<div class="cg-notes">', markup)
     assert fold.count('<a class="cg-card cg-short s-') == 8
-    assert [level for _, level in map_of(app)].count("Worth knowing") == 8
-    assert "12 read first\n8 worth knowing\n" in page_text(app)
-    assert "12 read first 8 worth knowing" in pdf_text(downloads[-1])
+    assert f"{watch} watch out\n8 good to know\n" in page_text(app) and f"{watch} watch out 8 good to know" in pdf
+    for n in range(1, watch + 9):
+        on_page_1, words = n <= 12, squash(numbered(watch + 8).split("\n\n")[n - 1])
+        assert page_text(app).count(f"Reason {n}x.") == 2 and pdf.count(f"Reason {n}x.") == 1 + on_page_1, n
+        assert (words in pdf) == (n <= watch), n
+    assert (f"And {more} more, on the next pages." in pdf) == bool(more)
+
+
+# --- the box with the meanings ---
+
+def test_the_meanings_are_at_the_start_with_their_colours(models, downloads):  # noqa: F811
+    app = check(TERMS)
+    markup, pdf = page_html(app), pdf_text(downloads[-1])
+    box = markup[markup.index('cg-meanings">'):markup.index('cg-map">')]
+    assert re.findall(r'<i class="cg-(\w+)" aria-hidden="true"></i><span><b>(.*?)</b> (.*?)</span>', box) == [
+        ("first", "Watch out", "One-sided. It can take something from you or cost you, without fair notice, a limit or a choice."),
+        ("also", "Good to know", "A normal rule, but it can cost you money, or there is something you must do."),
+        ("neutral", "Neutral", "Basic information. Nothing to worry about."),
+        ("favorable", "Favorable", "This one helps you. It gives you a protection or an advantage.")]
+    start = pdf.index("What the flags mean Watch out One-sided.")
+    assert start < pdf.index("The whole agreement, paragraph by paragraph") < pdf.index("Watch out Read the original words too.")
+    assert all(line in pdf for line in MEANINGS.values())
+
+
+@pytest.mark.parametrize("kind", ["good to know", "no flag"])
+def test_a_report_without_anything_to_watch_out_for(kind):
+    """Then the ones that are good to know are open, and it does not say that nothing was found."""
+    import report_pdf
+    ratings, pieces = rated(3, "concerning" if kind == "good to know" else "neutral", "right" if kind == "good to know" else None)
+    report = agreement(ratings, pieces, watch_out=[])
+    markup, pdf = screen(report), pdf_text({"data": report_pdf.make_pdf("x", "today", 1.0, report)})
+    found = kind == "good to know"
+    assert ('<details class="cg-fold" open><summary>Good to know: 3 paragraphs' in markup) == found
+    assert (NOTHING_FOUND in markup, NOTHING_FOUND in pdf) == (not found, not found)
+    assert ("0 to watch out for, 3 good to know. All 3 were checked." in pdf) == found and pdf.count("A plain reason.") == 3 * found
+
+
+def test_nothing_in_the_report_calls_a_paragraph_illegal_or_wrong():
+    from report_words import AGREEMENT_WORDS
+    assert not re.search(r"illegal|unlawful|wrong|unfair\b|invalid", str(AGREEMENT_WORDS), re.IGNORECASE)
 
 
 def test_a_lease_has_no_second_level(models, downloads):  # noqa: F811
@@ -259,7 +305,8 @@ def test_a_lease_has_no_second_level(models, downloads):  # noqa: F811
     assert page_html(app).count('<a class="cg-card s-') == 51
     assert squash(page_text(app)).count("51 paragraphs to read before signing. All 51 were checked.") == 1
     for text in (page_text(app), pdf_text(downloads[-1])):
-        assert "worth knowing" not in text.lower()
+        assert "good to know" not in text.lower() and "What the flags mean" not in text
+    assert "cg-meanings" not in page_html(app) and "cg-more-cards" not in page_html(app)
 
 
 LONG_TITLE = " ".join(["A very long heading about everything you owe us"] * 7)[:300]
@@ -289,11 +336,10 @@ def original_words(markup):
 
 
 def test_the_original_words_are_hidden_and_open_without_an_explanation():
-    ratings, pieces = rated(4, "concerning", "right", first=True, text="WE MAY <b>END</b> IT.\nAnd keep $5.")
+    ratings, pieces = rated(4, "concerning", "right", text="WE MAY <b>END</b> IT.\nAnd keep $5.")
     ratings[1] = ratings[1]._replace(reason=NO_EXPLANATION)
-    ratings[2:] = [r._replace(first=False) for r in ratings[2:]]
     ratings[3] = ratings[3]._replace(reason=NO_EXPLANATION)
-    report = agreement(ratings, pieces)
+    report = agreement(ratings, pieces, watch_out=["piece 1", "piece 2"])
     markup = screen_html.main(report)
     assert (len(report.first), len(report.also)) == (2, 2)
     assert original_words(markup) == [
@@ -329,9 +375,7 @@ def test_a_box_and_a_card_lead_to_the_same_clause(models):  # noqa: F811
 
 
 def test_the_first_finding_is_selected_before_a_click(models):  # noqa: F811
-    models.reply = lambda node, provider, text: (
-        rows(text, {"piece 9": {"label": "concerning", "harm": "essential"}}, label="concerning", harm="fixed_cost")
-        if node == "rater" else None)
+    models.reply = lambda node, provider, text: sorted_flags(text, worst=["piece 9"]) if node == "picks" else None
     markup = page_html(check(TERMS))
     assert re.search(r'<a class="cg-card s-(\d+)"', markup)[1] == "8"
     assert set(re.findall(r"body:not\(:has\(\.cg-para:target\)\) #p-(\d+)", markup)) == {"8"}

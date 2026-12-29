@@ -30,10 +30,17 @@ AGREEMENT_HEADINGS = {  # worst first, the order of AGREEMENT_HARMS in raters.py
     None: "Other concerns",
 }
 # what each paragraph is, in the order of the legend. every paragraph has one level.
-# "also" is only for agreements that are not leases.
-LEVEL_WORDS = {"first": "Read first", "also": "Worth knowing", "neutral": "No concern found",
-               "favorable": "In your favor", "unchecked": "Not checked"}
-LEASE_LEVEL_WORDS = {**{level: word for level, word in LEVEL_WORDS.items() if level != "also"}, "first": "Concerning"}
+# "also" is only for agreements that are not leases. there the concerning ones have two levels, see read_first.py.
+LEVEL_WORDS = {"first": "Watch out", "also": "Good to know", "neutral": "Neutral",
+               "favorable": "Favorable", "unchecked": "Not checked"}
+LEASE_LEVEL_WORDS = {"first": "Concerning", "neutral": "No concern found", "favorable": "In your favor", "unchecked": "Not checked"}
+
+# the box at the start of the report of an agreement
+MEANINGS_TITLE = "What the flags mean"
+MEANINGS = {"first": "One-sided. It can take something from you or cost you, without fair notice, a limit or a choice.",
+            "also": "A normal rule, but it can cost you money, or there is something you must do.",
+            "neutral": "Basic information. Nothing to worry about.",
+            "favorable": "This one helps you. It gives you a protection or an advantage."}
 
 # the counts below the big number. every harm of both lists is in one of them.
 GROUPS = {"lose": ("You could lose", ("home", "essential")),
@@ -44,9 +51,7 @@ GROUPS = {"lose": ("You could lose", ("home", "essential")),
 
 CONCERNING_MEANS = ("Concerning means the paragraph could cost you money, your home, or a right you would want to keep. "
                     "A common term can still be concerning.")
-AGREEMENT_CONCERNING_MEANS = (
-    "To read first or worth knowing means the paragraph could cost you money, something you depend on, like your "
-    "home, job or account, or a right you would want to keep. A common term can still be one of these.")
+AGREEMENT_CONCERNING_MEANS = "Common rules can be one-sided too."
 MAY_NOT_BE_A_LEASE = "This may not be a lease, so these results may be wrong."
 
 # the last line of the report. the numbers are from evaluation/reports/expert_check_exam.json,
@@ -61,12 +66,10 @@ NOT_AN_AGREEMENT_LINE = "This does not look like an agreement or a contract."
 MAY_BE_WRONG = "These results may be wrong."
 
 WORST_FIRST = "Worst first"
-READ_FIRST = "Read these first"
-# right under both of these
+# right under it, and under "Watch out"
 READ_THE_WORDS = "Read the original words too. An explanation can leave out an exception."
-SHOW_THE_WORDS = "Show the original words"  # on the screen. the PDF always shows them
-ALSO = "Worth knowing"
-ALSO_LINE = "These could cost you something too, but they are less urgent."
+SHOW_THE_WORDS = "Show the original words"  # on the screen
+ALSO_LINE = MEANINGS["also"]
 NOT_CHECKED = "Not checked"
 NOT_CHECKED_LINE = "The AI gave no rating for these, so we cannot say anything about them. Read them yourself."
 REST = "Everything else we read"
@@ -87,6 +90,7 @@ class Words(NamedTuple):
     worst_first: str  # the heading above the ones in the big number
     count_line: str   # the words right after the big number
     levels: dict      # {level: its words}
+    meanings: dict    # {level: one line}, for the box at the start. empty for a lease
 
     @property
     def map_title(self):
@@ -98,9 +102,9 @@ class Words(NamedTuple):
 
 
 LEASE_WORDS = Words("lease", "Lease report", HARM_HEADINGS,
-                    CONCERNING_MEANS, WORST_FIRST, "{paragraphs} to read before signing.", LEASE_LEVEL_WORDS)
-AGREEMENT_WORDS = Words("agreement", "Agreement report", AGREEMENT_HEADINGS, AGREEMENT_CONCERNING_MEANS, READ_FIRST,
-                        "to read first, {also} more worth knowing.", LEVEL_WORDS)
+                    CONCERNING_MEANS, WORST_FIRST, "{paragraphs} to read before signing.", LEASE_LEVEL_WORDS, {})
+AGREEMENT_WORDS = Words("agreement", "Agreement report", AGREEMENT_HEADINGS, AGREEMENT_CONCERNING_MEANS, LEVEL_WORDS["first"],
+                        "to watch out for, {also} good to know.", LEVEL_WORDS, MEANINGS)
 
 
 class Notice(NamedTuple):
@@ -109,7 +113,7 @@ class Notice(NamedTuple):
     body: str
 
 
-RULE_CHOSE = Notice("warning", "The AI could not pick what to read first, so a simple rule chose the list.", "")
+NOT_SORTED = Notice("warning", "The AI could not sort the flags, so all of them are in Watch out.", "")
 
 
 def type_is_a_guess(document_type):
@@ -120,14 +124,14 @@ def type_is_a_guess(document_type):
 
 class Report(NamedTuple):
     ratings: list      # every paragraph, in lease order
-    big: str           # the big number: how many to read first, or in a lease how many are concerning. empty
+    big: str           # the big number: how many to watch out for, or in a lease how many are concerning. empty
                        # when nothing was checked, because 0 would say that there is nothing to read
     big_line: str      # the words under it
     groups: list       # [(key in GROUPS, its words, how many)]. together they are the big number
     levels: dict       # {id: level}
     counts: list       # [(level, how many)]
-    worst_first: list  # [(heading, [ratings])]. not a lease: one group with no heading, in the order to read
-    also: list         # concerning too, but not one to read first. never in a lease
+    worst_first: list  # [(heading, [ratings])]. not a lease: one group with no heading, the ones to watch out for
+    also: list         # concerning too, but only good to know. never in a lease
     also_line: str     # for the PDF
     not_checked: list  # the paragraphs with no label
     rest: list         # neutral and favorable
@@ -137,13 +141,12 @@ class Report(NamedTuple):
     numbers: dict      # {id: what stands in the box}
     titles: dict       # {id: title}
     words: Words
+    own_numbers: bool  # False when the document has none, and the numbers are ours
     kind: str = ""     # what it was read as
     person: str = ""   # and for whom
     top_line: str = ""  # shown above everything else, or empty
     read_as: str = ""  # what kind of agreement it was read as. empty for a lease
     end_notes: tuple = ()  # the last lines of the report
-    reasons: tuple = ()  # the reasons of the ones to read first, for the list at the top. empty for a lease
-    same: dict = {}    # {id: a sentence about where else the same point is}
 
     @property
     def headline(self):
@@ -222,7 +225,7 @@ def _big_number(count, also, read, total, words):
     else:
         checked = f"All {total} were checked." if total > 1 else "It has only 1 paragraph, and that was checked."
     line = f"{words.count_line.format(paragraphs='paragraph' if count == 1 else 'paragraphs', also=also)} {checked}"
-    return str(count), line if count else f"{line} {NOTHING_FOUND}"
+    return str(count), line if count or also else f"{line} {NOTHING_FOUND}"
 
 
 def _name_of(text):
@@ -319,32 +322,21 @@ def _titles(piece):
     return piece.heading if piece.heading in piece.text else f"{piece.heading}: {words}"
 
 
-def _same_points(picks, numbers, titles):
-    """{id: "The same point is also in: 4.1, 9."}. The title says it when the number does not."""
-    def name(i, pick):
-        return titles[i] if numbers[i] in ("Intro", "\u2013", numbers[pick.id]) else numbers[i]
-
-    return {p.id: f"The same point is also in: {', '.join(dict.fromkeys(name(i, p) for i in p.same))}."
-            for p in picks if p.same}
-
-
 def build_agreement_report(ratings, pieces, document_type, left_out=(), used_backup=False, checked_anyway=False,
-                           failed=(), limit=False, picks=None):
+                           failed=(), limit=False, watch_out=None):
     """The same for the ratings of rate_agreement(). pieces and left_out are from read_agreement().
 
     checked_anyway: the text did not look like an agreement, and the visitor ticked the box.
-    picks: what to read first, from pick_first(). Without them, by the rule in read_first.py.
+    watch_out: the ids from sort_flags(), in order. Without them, all the concerning ones.
     """
-    picks = by_rule(ratings) if picks is None else picks
     by_id = {r.id: r for r in ratings}
-    first = [by_id[p.id] for p in picks]
+    first = [by_id[i] for i in (by_rule(ratings) if watch_out is None else watch_out)]
     own_numbers = any(p.number for p in pieces)
     numbers = {p.id: (p.number or ("Intro" if n == 1 else "\u2013")) if own_numbers else str(n)
                for n, p in enumerate(pieces, start=1)}
     titles = {p.id: _titles(p) for p in pieces}
     return _report(ratings, AGREEMENT_WORDS, numbers, titles, own_numbers, used_backup,
                    checked_anyway, not_found=[], left_out=left_out, failed=failed, limit=limit, first=first,
-                   reasons=tuple(" ".join(reason_of(r).split()) for r in first), same=_same_points(picks, numbers, titles),
                    kind=document_type.name, person=document_type.person,
                    read_as=f"Read as: {document_type.name}, for {document_type.person}.",
                    end_notes=(*([f"{NOT_AN_AGREEMENT_LINE} {MAY_BE_WRONG}"] if checked_anyway else []),
@@ -353,7 +345,7 @@ def build_agreement_report(ratings, pieces, document_type, left_out=(), used_bac
 
 def _report(ratings, words, numbers, titles, own_numbers, used_backup, checked_anyway, not_found, left_out=(),
             failed=(), limit=False, first=None, **more):
-    """first: the ones to read first, in order. None is a lease, which shows all of them by harm."""
+    """first: the ones to watch out for, in order. None is a lease, which shows all of them by harm."""
     not_checked = [r for r in ratings if r.label is None]
     concerning = concerning_worst_first(ratings)
     if first is None:
@@ -375,11 +367,13 @@ def _report(ratings, words, numbers, titles, own_numbers, used_backup, checked_a
         ratings=ratings, big=big, big_line=big_line, levels=levels,
         groups=[g for g in groups if g[2] or g[0] != "other"] if in_big else [],
         counts=[(level, n) for level, n in counts if n or level != "unchecked"],
-        worst_first=worst_first, also=also, also_line=ALSO_LINE + number_line,
+        worst_first=worst_first, also=also,
+        also_line=ALSO_LINE + (f"{number_line} Read the original words there." if own_numbers else
+                               f" Read the original words in your {words.thing}."),
         not_checked=not_checked,
         rest=[r for r in ratings if r.label not in (None, "concerning")],
         rest_line=REST_LINE + number_line,
         not_found=not_found,
         notices=_notices(ratings, not_checked, not_found, left_out, used_backup, checked_anyway, words, numbers,
                          titles, own_numbers, failed, limit),
-        numbers=numbers, titles=titles, words=words, **more)
+        numbers=numbers, titles=titles, words=words, own_numbers=own_numbers, **more)

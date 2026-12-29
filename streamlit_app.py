@@ -3,7 +3,7 @@
 # paragraphs, rates every one, and shows all of them.
 #
 # a lease goes its own way: split_lease, rate_lease with prompt v9, build_report.
-# every other agreement: read_agreement, rate_agreement with prompt g2, pick_first,
+# every other agreement: read_agreement, rate_agreement with prompt g2, sort_flags,
 # build_agreement_report.
 #
 # there are two screens: the first one, to give a document, and the report. how they
@@ -57,8 +57,8 @@ import screen_html
 from agreement_splitter import read_agreement
 from document_types import FIND_OUT, LEASE, NOT_AN_AGREEMENT, OTHER, TYPES_BY_CHOICE, find_type
 from raters import TooManyParagraphs, made_by, rate_agreement, rate_lease
-from read_first import pick_first
-from report_words import NOT_AN_AGREEMENT_LINE, RULE_CHOSE, build_agreement_report, build_report, type_is_a_guess
+from read_first import sort_flags
+from report_words import NOT_AN_AGREEMENT_LINE, NOT_SORTED, build_agreement_report, build_report, type_is_a_guess
 from splitter import split_lease
 from version import APP_VERSION
 
@@ -292,7 +292,7 @@ with messages, ExitStack() as spinner:
         say("The backup model is slower. This can take up to 3 minutes.")  # "about a minute" is no longer true
 
     start = time.monotonic()
-    rule_chose = False
+    not_sorted = False
     try:
         with fallback_run() as fallbacks:
             # what went wrong with a rating is printed there, for the server log only
@@ -303,7 +303,7 @@ with messages, ExitStack() as spinner:
                 kind = OTHER if checked_anyway else kind
                 pieces, left_out = read_agreement(document_text)
                 result = rate_agreement(pieces, kind, WAY, on_wait=say_it_is_slower)
-                picks, rule_chose = pick_first(result.ratings, pieces, kind)
+                watch_out, not_sorted = sort_flags(result.ratings, pieces, kind)
                 if explanations.is_on():  # off without CLAUSEGUARD_NEW_EXPLANATIONS=1
                     say("The explanations are being checked. This can take a few more minutes.")
                     result = result._replace(ratings=explanations.explain(result.ratings, pieces))
@@ -339,8 +339,8 @@ if kind is LEASE:
                           checked_anyway=kind_choice == LEASE.choice and not looks_like_a_lease(document_text))
 else:
     report = build_agreement_report(ratings, pieces, kind, left_out, used_backup=bool(fallbacks),
-                                    checked_anyway=checked_anyway, failed=result.failed, limit=result.limit, picks=picks)
-report.notices[:0] = [type_is_a_guess(kind)] * guessed + [RULE_CHOSE] * rule_chose
+                                    checked_anyway=checked_anyway, failed=result.failed, limit=result.limit, watch_out=watch_out)
+report.notices[:0] = [type_is_a_guess(kind)] * guessed + [NOT_SORTED] * not_sorted
 now = datetime.now(timezone.utc)
 try:
     pdf = report_pdf.make_pdf(document_name, f"{now:%B} {now.day}, {now.year} (UTC)", elapsed, report,

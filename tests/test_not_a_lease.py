@@ -197,7 +197,7 @@ def test_other_text_is_blocked_until_the_box_is_ticked(models, downloads, text):
     app = start(app)
     assert not app.exception
     assert len(map_of(app)) == len(split_agreement(text))
-    assert "to read first, 0 more worth knowing." in page_text(app)
+    assert "to watch out for, 0 good to know." in page_text(app)
     assert rated(models) and guardrails._runs["started"] == 1
     assert app.session_state["analyses_started"] == 1
 

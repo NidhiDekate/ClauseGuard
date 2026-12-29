@@ -121,3 +121,35 @@ g3 wins only if both are true, with the numbers not rounded:
 - At least 5 points more of its warnings are wanted than with g2.
 
 Otherwise g2 stays. The winner is not published before a test on new documents.
+
+## Page warn_me_3 was not scored, and g2 stays
+
+Written on December 29, 2026.
+
+I answered page warn_me_3, but it was not scored. The meaning of "warn me" changed while I answered
+it, so the first answers and the last answers do not say the same thing. The choice between g2 and
+g3 is dropped: g2 stays. What gets flagged does not change.
+
+## Watch out, or good to know: one safety test
+
+Written on December 29, 2026, before any run of this test.
+
+The app now sorts everything it flags in an agreement that is not a lease. "Watch out" is one-sided:
+it can take something from you or cost you, without fair notice, a limit or a choice. "Good to know"
+is a normal rule, but it can cost you money, or there is something you must do. Nothing is hidden.
+The danger is that something bad lands in "Good to know". `evaluation/sort_check.py` tests that.
+
+It sorts the 181 paragraphs that g2 flags today in the 9 practice documents, from the saved answers,
+with the new call of the app. One call for each document, as in the app.
+
+The must-watch group: the flagged paragraphs that the experts marked as clearly unfair (level 3),
+without the ones that are clearly unfair only because of the court (jurisdiction). These are 24.
+
+The goal. Both must be reached:
+
+- At least 9 in 10 of the must-watch group are in Watch out. That is 22 or more of 24.
+- Watch out holds at most 6 in 10 of all flagged paragraphs. That is 108 or fewer of 181.
+
+A reply that can not be used counts as in the app: all flags of that document are Watch out. A call
+that fails is not a result, and the same command asks again. There is one result, and no second run to
+get a better one.

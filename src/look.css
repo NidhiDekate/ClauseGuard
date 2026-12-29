@@ -90,6 +90,10 @@
 .cg-alert + .cg-alert { margin-top: -14px; }
 .cg-alert.cg-error { background: #fde4e0; color: #5c1409; border-color: #e6a79c; }
 
+.cg-meanings { padding: 18px clamp(16px, 2vw, 26px); display: flex; flex-direction: column; gap: 8px; }
+.stMarkdown .cg-meanings p { display: flex; gap: 10px; align-items: baseline; }
+.cg-meanings i { flex: none; width: 13px; height: 13px; border-radius: 3px; position: relative; top: 1px; }
+
 .cg-map { padding: 22px clamp(16px, 2vw, 26px); display: flex; flex-direction: column; gap: 18px; }
 .cg-map-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 28px; }
 .cg-legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 15px; color: #37445a; }
@@ -107,10 +111,10 @@
 .stMarkdown .cg-many a.cg-box.cg-also { height: 34px; padding-top: 5px; font-size: 13px; }
 .stMarkdown a.cg-box:hover { filter: brightness(1.08); }
 .stMarkdown a.cg-box:focus-visible, .stMarkdown a.cg-card:focus-visible, .cg-main summary:focus-visible { outline: 3px solid #1c4a86; outline-offset: 2px; }
-.stMarkdown .cg-map .cg-first { background: #c9500f; color: #fff; }
-.stMarkdown .cg-map .cg-also { background: #f5bd97; color: #4a1f08; }
-.stMarkdown .cg-map .cg-neutral { background: #c6d2e3; color: #26364d; }
-.stMarkdown .cg-map .cg-favorable { background: #2b67b5; color: #fff; }
+.stMarkdown :is(.cg-map, .cg-meanings) .cg-first { background: #c9500f; color: #fff; }
+.stMarkdown :is(.cg-map, .cg-meanings) .cg-also { background: #e6d9b8; color: #453a1c; }
+.stMarkdown :is(.cg-map, .cg-meanings) .cg-neutral { background: #c6d2e3; color: #26364d; }
+.stMarkdown :is(.cg-map, .cg-meanings) .cg-favorable { background: #2b67b5; color: #fff; }
 .stMarkdown .cg-map .cg-unchecked { background: repeating-linear-gradient(135deg, #fff 0 5px, #dfe3e9 5px 7px); color: #16202e; border: 2px dashed #566172; }
 .stMarkdown .cg-map i.cg-unchecked { border-width: 1.5px; }
 .stMarkdown a.cg-box.cg-unchecked { border-bottom: 0; }
@@ -139,10 +143,12 @@
 .cg-sub { font-size: 15px; color: #4d5a6e; }
 .stMarkdown a.cg-card.cg-short { padding: 11px 14px; gap: 12px; box-shadow: none; border-radius: 10px; }
 .cg-short .cg-reason { font-size: 16px; font-weight: 500; }
-.cg-short .cg-icon { width: 32px; height: 32px; border-radius: 8px; background: #fdf0e6; }
+.cg-short .cg-icon { width: 32px; height: 32px; border-radius: 8px; background: #f3ecd9; color: #63542a; }
 .cg-plain .cg-reason { font-weight: 500; }
 .cg-fold > summary { cursor: pointer; background: #fff; border-radius: 12px; padding: 13px 18px; font-size: 17px; font-weight: 600; box-shadow: 0 1px 2px rgba(15, 34, 64, .1), 0 6px 16px rgba(15, 34, 64, .09); }
 .cg-fold > .cg-cards { gap: 8px; }
+.cg-more-cards > summary { cursor: pointer; font-size: 16px; font-weight: 600; color: #1c4a86; padding: 4px; }
+.cg-more-cards[open] > summary { margin-bottom: 10px; }
 [data-testid="stMarkdownContainer"] .cg-main p.cg-line { color: #37445a; font-size: 15px; }
 [data-testid="stMarkdownContainer"] .cg-main .cg-fold > .cg-line { margin: 10px 4px; }
 .cg-nothing { padding: 16px 18px; }
@@ -156,11 +162,12 @@
 .cg-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cg-para.cg-first { background: #fce5d6; color: #16202e; }
 .cg-para.cg-first .cg-num { color: #9a3a08; font-weight: 600; }
-.cg-para.cg-also { background: #fdf3ec; color: #16202e; }
+.cg-para.cg-also { background: #f8f4e8; color: #16202e; }
 .cg-para.cg-favorable { background: #e8f0fa; color: #16202e; }
 .cg-para.cg-unchecked { color: #16202e; outline: 2px dashed #8a94a3; outline-offset: -2px; }
 [data-testid="stMarkdownContainer"] .cg-main .cg-why { margin-top: 6px; font-family: "IBM Plex Sans", "Source Sans", sans-serif; font-size: 15px; line-height: 1.45; color: #37445a; }
-.cg-first .cg-why b, .cg-also .cg-why b { color: #9a3a08; }
+.cg-first .cg-why b { color: #9a3a08; }
+.cg-also .cg-why b { color: #63542a; }
 .cg-more > summary { cursor: pointer; font-family: "IBM Plex Sans", "Source Sans", sans-serif; font-size: 15px; color: #1c4a86; padding: 4px 0; }
 .cg-end { font-size: 15px; color: #37445a; max-width: 90ch; display: flex; flex-direction: column; gap: 8px; }
 

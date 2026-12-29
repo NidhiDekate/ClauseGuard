@@ -14,7 +14,8 @@
 import html
 import re
 
-from report_words import ALSO, ALSO_LINE, GROUPS, NOT_CHECKED, NOT_CHECKED_LINE, NOTHING_FOUND, READ_THE_WORDS, REST, SHOW_THE_WORDS, reason_of
+from report_words import (ALSO_LINE, GROUPS, MEANINGS_TITLE, NOT_CHECKED, NOT_CHECKED_LINE, NOTHING_FOUND, READ_THE_WORDS, REST,
+                          SHOW_THE_WORDS, reason_of)
 
 LOGO = ('<svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" fill="none"><path d="M13 2.5 22.5 6v7c0 5.2-3.9 '
         '9-9.5 10.5C7.4 22 3.5 18.2 3.5 13V6z" fill="#e8651a"></path><path d="M8.5 10h9M8.5 13.5h9M8.5 17h5" '
@@ -27,6 +28,7 @@ ICONS = {  # one for each of GROUPS in report_words.py
     "other": "M12 7v6M12 16.5v.5M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z",
 }
 MANY = 30  # with more paragraphs than this, the boxes of the map are small
+MOST = 12  # cards in Watch out. the others are there after a click
 LONG, SHOWN = 700, 450  # characters. a longer paragraph shows this much, and the rest after a click
 
 
@@ -93,7 +95,14 @@ def panel_end(elapsed):
     return f'<div class="cg-panel-end"><p>Not legal advice</p><p>Analyzed in {elapsed:.1f}s</p></div>'
 
 
-# ---------- the map
+# ---------- the box with the meanings, and the map
+
+def _meanings(report):
+    """What the flags mean, with the colours of the map. Not in a lease."""
+    rows = "".join(f'<p><i class="cg-{level}" aria-hidden="true"></i><span><b>{report.words.levels[level]}</b> {line}</span></p>'
+                   for level, line in report.words.meanings.items())
+    return f'<div class="cg-white cg-meanings">{heading(2, MEANINGS_TITLE)}{rows}</div>' if rows else ""
+
 
 def _map(report):
     boxes = "".join(
@@ -124,14 +133,13 @@ def _card(report, n, rating, short=False):
         under = f"{report.words.headings[rating.harm]}, {safe(place)}"
     else:  # in a lease the harm is the heading above it
         under = safe(place[:1].upper() + place[1:]) + ("" if place == title else f", {safe(title)}")
-    same = f'<span class="cg-sub">{safe(report.same[rating.id])}</span>' if rating.id in report.same else ""
     under = f'<span class="cg-sub">{under}</span>'
     instead = report.not_explained(rating, "" if place == title else f" in {place}")
     if instead:  # it says the harm and the place already
         under = ""
     card = (f'<a class="cg-card{" cg-short" if short else ""} s-{n}" href="#p-{n}">'
             f'<span class="cg-icon">{icon(_group_of(report, rating))}</span><span class="cg-text">'
-            f'<span class="cg-reason">{safe(instead or reason_of(rating))}</span>{under}{same}</span></a>')
+            f'<span class="cg-reason">{safe(instead or reason_of(rating))}</span>{under}</span></a>')
     if not report.words.levels.get("also"):
         return card
     return f'<div class="cg-item">{card}{_original(report, rating, is_open=bool(instead))}</div>'
@@ -153,8 +161,8 @@ def _plain_card(report, n, rating):
             f'<span class="cg-sub">{more}</span></span></a>')
 
 
-def _fold(title, line, cards):
-    return (f'<details class="cg-fold"><summary>{title}</summary><p class="cg-line">{line}</p>'
+def _fold(title, line, cards, is_open=False):
+    return (f'<details class="cg-fold"{" open" if is_open else ""}><summary>{title}</summary><p class="cg-line">{line}</p>'
             f'<div class="cg-cards">{cards}</div></details>')
 
 
@@ -162,14 +170,18 @@ def _findings(report, places):
     out = []
     if report.first:
         out.append(f"{heading(2, report.words.worst_first)}<p>{READ_THE_WORDS}</p>")
-    elif report.big:
+    elif report.big and not report.also:
         out.append(heading(2, "What we found") + f'<div class="cg-white cg-nothing">{NOTHING_FOUND}</div>')
     for head, group in report.worst_first:
-        cards = "".join(_card(report, places[r.id], r) for r in group)
-        out.append((heading(3, head) if head else "") + f'<div class="cg-cards">{cards}</div>')
+        cards = [_card(report, places[r.id], r) for r in group]
+        most = MOST if report.words.meanings else len(cards)  # a lease shows all of them
+        out.append((heading(3, head) if head else "") + f'<div class="cg-cards">{"".join(cards[:most])}</div>')
+        if cards[most:]:
+            out.append(f'<details class="cg-more-cards"><summary>Show {len(cards) - most} more</summary>'
+                       f'<div class="cg-cards">{"".join(cards[most:])}</div></details>')
     if report.also:
-        out.append(_fold(f"{ALSO}: {how_many(len(report.also))}", ALSO_LINE,
-                         "".join(_card(report, places[r.id], r, short=True) for r in report.also)))
+        out.append(_fold(f"{report.words.levels['also']}: {how_many(len(report.also))}", ALSO_LINE,
+                         "".join(_card(report, places[r.id], r, short=True) for r in report.also), is_open=not report.first))
     if report.not_checked:
         cards = "".join(_plain_card(report, places[r.id], r) for r in report.not_checked)
         # folded, because the message above the map already has all their numbers
@@ -216,7 +228,7 @@ def _clause(report, n, rating):
 
 
 def _selected(report, places):
-    """The clause that was clicked, its box and its card. Before any click, the first finding."""
+    """The clause that was clicked, its box and its card. Before any click, the first one to watch out for."""
     def look(when, n):
         return (f"{when} .cg-card.s-{n}{{background:#0f2240;color:#fff;box-shadow:0 14px 30px rgba(15,34,64,.32)}}"
                 f"{when} .cg-card.s-{n} .cg-sub{{color:#c3d1e6}}"
@@ -237,7 +249,7 @@ def main(report):
             for n in report.notices if n.kind != "info"]
     clauses = "".join(_clause(report, n, r) for n, r in enumerate(report.ratings))
     end = "".join(f"<p>{line}</p>" for line in report.end_notes)
-    return (f'<div class="cg-main">{_selected(report, places)}{"".join(top)}{_map(report)}'
+    return (f'<div class="cg-main">{_selected(report, places)}{"".join(top)}{_meanings(report)}{_map(report)}'
             f'<div class="cg-two">{_findings(report, places)}<div class="cg-agreement">'
             f'{heading(2, f"In the {report.words.thing}")}<div class="cg-paper">{clauses}</div></div></div>'
             f'<div class="cg-end">{end}</div></div>')

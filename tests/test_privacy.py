@@ -308,7 +308,7 @@ def test_a_log_that_cannot_be_written_does_not_cost_the_report(log, monkeypatch,
 # --- 5. errors ---
 
 SECRET = "Zebra Lane 42"  # words of a document
-CALL = re.compile(r"  \[call: (rater|document type|read first)( on the backup)?, "
+CALL = re.compile(r"  \[call: (rater|document type|sort flags)( on the backup)?, "
                   r"(paragraphs not counted|\d+ paragraphs?), \d+\.\ds, "
                   r"(tokens: (?:\d+|\?) in, (?:\d+|\?) out, (?:\d+|\?) of those for thinking|failed: \w+( \d+)?)\]")
 
@@ -348,7 +348,7 @@ def test_every_call_is_one_line_in_the_server_log(wire, monkeypatch, capsys):  #
                                 *[("rater", " on the backup", "5 paragraphs", used)] * 3] and SECRET not in said
 
 
-def test_the_line_of_what_to_read_first_and_of_a_call_without_tokens(models, capsys):  # noqa: F811
+def test_the_line_of_the_sorting_and_of_a_call_without_tokens(models, capsys):  # noqa: F811
     from test_long_report import long_agreement
     models.reply = lambda node, provider, text: rows(text, first=True, reason=SECRET) if node == "rater" else None
     check(long_agreement(5) + "\n\n" + SECRET)
@@ -357,7 +357,7 @@ def test_the_line_of_what_to_read_first_and_of_a_call_without_tokens(models, cap
     raters_, others = [x for x in lines if x[0] == "rater"], [x for x in lines if x[0] != "rater"]
     count = sum(int(x[2].split()[0]) for x in raters_)
     assert others == [("document type", None, "paragraphs not counted", none),
-                      ("read first", None, f"{count} paragraphs", none)] and count > 12
+                      ("sort flags", None, f"{count} paragraphs", none)] and count > 12
     assert SECRET not in said
 
 
@@ -412,16 +412,16 @@ def test_no_failed_call_prints_words_of_the_document(models, capsys, what):  # n
     assert "[rating" in said and SECRET not in said
 
 
-def test_no_failed_call_of_what_to_read_first_prints_words(models, capsys):  # noqa: F811
-    from read_first import pick_first
+def test_no_failed_sorting_prints_words(models, capsys):  # noqa: F811
+    from read_first import sort_flags
     from test_long_report import Rating, TERMS, long_agreement, split_agreement
     pieces = split_agreement(long_agreement(5))
     ratings = [Rating(p.id, p.text, "concerning", "right", ("other",), "Bad.") for p in pieces]
     models.reply = lambda node, provider, text: f"I read: {SECRET}"
-    picks, rule_chose = pick_first(ratings, pieces, TERMS)
-    assert len(picks) == 12 and rule_chose
+    watch_out, failed = sort_flags(ratings, pieces, TERMS)
+    assert len(watch_out) == len(pieces) and failed
     said = capsys.readouterr().out
-    assert "[what to read first was not chosen by the AI: ValueError]" in said
+    assert "[the flags were not sorted by the AI: ValueError]" in said and SECRET not in said
 
 
 def test_the_older_api_gives_no_words_of_an_error(models, capsys):  # noqa: F811

@@ -12,13 +12,12 @@ import pytest
 from test_agreement_splitter import DOCUMENTS
 from test_export import assert_the_pdf_has_all_of_it, downloads, pdf_text, squash  # noqa: F401
 from test_failures import (FTC, asked, clauses_of, click, map_of, models, page_html, page_text, rate_limit,  # noqa: F401
-                           rows, start)
+                           rows, sorted_flags, start)
 from test_limits import DAY_MESSAGE, VISIT_MESSAGE, use_up_the_day
 from test_screen import choose, kind_box, new_review, open_app, upload
 
 import guardrails
 import raters
-import read_first
 from agreement_splitter import split_agreement
 from document_types import FIND_OUT, TYPES
 
@@ -378,25 +377,20 @@ def one_of_each(text):
 
 @pytest.fixture
 def report(models, downloads):  # noqa: F811
-    models.reply = lambda node, provider, text: one_of_each(text) if node == "rater" else None
+    models.reply = lambda node, provider, text: (
+        one_of_each(text) if node == "rater" else sorted_flags(text, worst=WORST) if node == "picks" else None)
     app = check(TERMS)
     return app, page_text(app), pdf_text(downloads[-1])
 
 
-# two of the five can wait. piece 2 did not say, so it is with the ones to read first
-WAIT = {"piece 3": "A.", "piece 5": "B."}
-
-
-def some_can_wait(text):
-    return json.dumps([{**r, **({"first": False} if r["id"] in WAIT else {"first": True} if r["id"] != "piece 2" else {})}
-                       for r in json.loads(one_of_each(text))])
+WORST = [f"piece {n}" for n in range(6, 1, -1)]
+GOOD = ["piece 3", "piece 5"]  # two of the five are only good to know
 
 
 @pytest.fixture
-def sorted_report(models, downloads, monkeypatch):  # noqa: F811
-    """With 3 as the most. The fake AI gives no usable picks, so what g2 said decides."""
-    monkeypatch.setattr(read_first, "MOST", 3)
-    models.reply = lambda node, provider, text: some_can_wait(text) if node == "rater" else None
+def sorted_report(models, downloads):  # noqa: F811
+    models.reply = lambda node, provider, text: (
+        one_of_each(text) if node == "rater" else sorted_flags(text, worst=WORST, good=GOOD) if node == "picks" else None)
     app = check(TERMS)
     return app, page_text(app), pdf_text(downloads[-1])
 
@@ -409,9 +403,9 @@ def in_order(text, parts):
         position = found
 
 
-def test_the_worst_harm_comes_first(report):
+def test_the_order_is_the_one_of_the_ai(report):
     app, screen, pdf = report
-    in_order(screen, ["Read these first", *[part for n, heading in zip(range(6, 1, -1), HEADINGS) for part in (f"Reason {n}.", heading)],
+    in_order(screen, ["Watch out\nRead the original", *[part for n, heading in zip(range(6, 1, -1), HEADINGS) for part in (f"Reason {n}.", heading)],
                       "In the agreement", *[f"Reason {n}." for n in range(2, 7)]])
     in_order(pdf, [f"{n}. Reason {7 - n}." for n in range(1, 6)] + ["How to read this."] + [f"Reason {n}." for n in range(6, 1, -1)])
     for text in (screen, pdf):
@@ -422,8 +416,8 @@ def test_the_worst_harm_comes_first(report):
 def test_what_it_was_read_as_is_at_the_top(report):
     app, screen, pdf = report
     assert screen.startswith("ClauseGuard\nTerms and conditions\nRead for the customer\nPasted text\n5\n"
-                             "to read first, 0 more worth knowing. 14 of 15 were checked.\n")
-    in_order(pdf, ["Analyzed in", READ_AS["Terms and conditions"], "5 to read first, 0 more worth knowing. 14 of 15 were checked."])
+                             "to watch out for, 0 good to know. 14 of 15 were checked.\n")
+    in_order(pdf, ["Analyzed in", READ_AS["Terms and conditions"], "5 to watch out for, 0 good to know. 14 of 15 were checked."])
 
 
 def test_every_piece_shows_its_number_and_the_heading_of_its_section(report):
@@ -433,7 +427,7 @@ def test_every_piece_shows_its_number_and_the_heading_of_its_section(report):
     assert [number for _, _, number, _ in clauses_of(app)] == [number for number, _ in map_of(app)] == numbers
     for number, p in zip(numbers, pieces):
         assert squash(f"{number} {p.heading}") in pdf, p
-    assert "Everything else we read" in screen and "2.1\u2002PRICE AND PAYMENT\nNo concern found." in screen
+    assert "Everything else we read" in screen and "2.1\u2002PRICE AND PAYMENT\nNeutral." in screen
     assert "1.2(b) YOUR ACCOUNT: Sell or give away your account" in pdf
     assert dict(map_of(app))["1.3"] == "Not checked"
 
@@ -459,37 +453,38 @@ def test_the_pdf_says_everything_the_screen_says(models, downloads):  # noqa: F8
     assert_the_pdf_has_all_of_it(app, pdf_text(downloads[-1]), but=["A plain reason."])
 
 
-# --- read these first, and also worth knowing ---
+# --- watch out, and good to know ---
 
 def test_both_say_how_many_are_in_each_group(sorted_report):
     _, screen, pdf = sorted_report
     for text in (squash(screen), pdf):
-        in_order(text, ["3 to read first, 2 more worth knowing. 14 of 15 were checked.", "3 read first", "2 worth knowing"])
+        in_order(text, ["3 to watch out for, 2 good to know. 14 of 15 were checked.", "3 watch out", "2 good to know"])
         assert not re.search(r"\d (is|are) concerning", text)
-    assert "Worth knowing: 2 paragraphs" in screen
+    assert "Good to know: 2 paragraphs" in screen
 
 
-def test_the_ones_to_read_first_have_their_text(sorted_report):
+def test_the_ones_to_watch_out_for_have_their_text(sorted_report):
     app, _, pdf = sorted_report
-    cards = part(app, "Read these first", "Worth knowing: 2 paragraphs")
+    cards = part(app, "Watch out\nRead the original", "Good to know: 2 paragraphs")
     in_order(cards, ["Reason 6.", "Reason 4.", "Reason 2."])
     assert "Reason 3." not in cards and "Reason 5." not in cards
     details = pdf[pdf.index("How to read this."):]
-    in_order(details, [*[f"Reason {n}. {HEADINGS[6 - n]} From the agreement" for n in (6, 4, 2)], "Worth knowing"])
+    in_order(details, [*[f"Reason {n}. {HEADINGS[6 - n]} From the agreement" for n in (6, 4, 2)], "Good to know"])
 
 
 def test_the_others_are_folded_and_a_sentence(sorted_report):
     app, screen, pdf = sorted_report
     pieces = {p.id: p.text for p in split_agreement(TERMS)}
-    [fold] = re.findall(r'<details class="cg-fold"><summary>Worth knowing: 2 paragraphs</summary>(.*?)<details class="cg-fold">', page_html(app))
+    [fold] = re.findall(r'<details class="cg-fold"><summary>Good to know: 2 paragraphs</summary>(.*?)<details class="cg-fold">', page_html(app))
     in_order(fold, ["Reason 3.", "From the agreement", "Reason 5.", "From the agreement"])
     also = pdf[pdf.index("How to read this."):]
-    also = also[also.index("Worth knowing"):also.index("Not checked")]
-    in_order(also, ["Reason 3.", "From the agreement", "Reason 5.", "From the agreement"])
+    also = also[also.index("Good to know"):also.index("Not checked")]
+    # in the PDF only the number and the explanation
+    assert re.search(r"Read the original words there\. 1\.2 Reason 3\. 1\.2\(b\) Reason 5\. $", also), also
     levels = {i: level for i, level, _, _ in clauses_of(app)}
-    for i in WAIT:
+    for i in GOOD:
         body = squash(pieces[i]).split(" ", 1)[1]
-        assert levels[f"p-{int(i[-1]) - 1}"] == "also" and body in squash(screen) and body in also
+        assert levels[f"p-{int(i[-1]) - 1}"] == "also" and body in squash(screen) and body not in pdf
 
 
 def test_nothing_concerning_disappears(sorted_report):
@@ -497,32 +492,24 @@ def test_nothing_concerning_disappears(sorted_report):
     report = app.session_state.saved["report"]
     first = [r.id for _, group in report.worst_first for r in group]
     also = [r.id for r in report.also]
-    assert sorted(first + also) == [f"piece {n}" for n in range(2, 7)] and also == list(WAIT)
+    assert sorted(first + also) == [f"piece {n}" for n in range(2, 7)] and also == GOOD
     for n in range(2, 7):
-        times = 1 if f"piece {n}" in WAIT else 2  # in the PDF the first ones are also in the list on page 1
+        times = 1 if f"piece {n}" in GOOD else 2  # in the PDF the ones to watch out for are also in the list on page 1
         assert screen.count(f"Reason {n}.") == 2 and pdf.count(f"Reason {n}.") == times  # a card, and next to its words
 
 
-def test_with_a_few_concerning_ones_g2_says_which_can_wait(models, downloads):  # noqa: F811
-    models.reply = lambda node, provider, text: some_can_wait(text) if node == "rater" else None
-    app = check(TERMS)
-    for text in (page_text(app), pdf_text(downloads[-1])):
-        assert "3 to read first, 2 more worth knowing." in squash(text) and "2 worth knowing" in text
-        assert "Worth knowing" in text
-    assert "picks" not in nodes(models)
-
-
-def test_page_1_only_lists_the_ones_to_read_first(sorted_report, downloads):  # noqa: F811
+def test_page_1_only_lists_the_ones_to_watch_out_for(sorted_report, downloads):  # noqa: F811
     from test_export import reader
     first = squash(reader(downloads[-1]).pages[0].extract_text())
-    in_order(first, ["The whole agreement, paragraph by paragraph", "Read these first", "1. Reason 6.", "2. Reason 4.", "3. Reason 2."])
-    assert "Worth knowing" not in first and "Reason 3." not in first
+    in_order(first, ["The whole agreement, paragraph by paragraph", "Watch out Read the original words too.", "1. Reason 6.", "2. Reason 4.", "3. Reason 2."])
+    assert "Reason 3." not in first and "Reason 5." not in first
 
 
 def test_the_words_of_a_lease_are_not_these(models, downloads):  # noqa: F811
     app = sample(open_app())
     for text in (page_text(app), pdf_text(downloads[-1])):
-        assert "Read these first" not in text and "worth knowing" not in text.lower()
+        for words in ("watch out", "good to know", "what the flags mean", "favorable"):
+            assert words not in text.lower()
         assert "Worst first" in text
 
 
@@ -593,7 +580,7 @@ def test_the_message_of_a_ticked_box_is_at_the_end_too(models, downloads):  # no
     assert not app.exception
     assert page_text(app).endswith(f"{NOT_AN_AGREEMENT} These results may be wrong.\n{UNFINISHED}")
     pdf = pdf_text(downloads[-1])
-    in_order(pdf, ["to read first, ", "How to read this.", NOT_AN_AGREEMENT, UNFINISHED])
+    in_order(pdf, ["to watch out for, ", "How to read this.", NOT_AN_AGREEMENT, UNFINISHED])
     assert pdf.count(NOT_AN_AGREEMENT) == 1
 
 
@@ -609,7 +596,7 @@ def test_the_backup_model_is_told_about_here_too(models):  # noqa: F811
     models.reply = lambda node, provider, text: rate_limit() if provider == "openrouter" else None
     app = check(TERMS)
     assert "a backup model did its work" in page_text(app)
-    assert {label for _, label in map_of(app)} == {"Read first", "Worth knowing"}
+    assert {label for _, label in map_of(app)} == {"Watch out"}
 
 
 def test_when_nothing_works_every_piece_is_still_there(models):  # noqa: F811

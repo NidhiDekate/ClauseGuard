@@ -43,7 +43,6 @@ from splitter import split_lease  # noqa: E402
 
 GOOD_REPLIES = {
     "type": '{"type": "terms and conditions"}',
-    "picks": '{"first": []}',  # not usable, so the app falls back on its own rule
     "reviewer": '{"best": 1, "reason": "it matches"}',
     "calculator": '{"flat_fee": 25, "daily_fee": 5, "grace_period_days": 3}',
     "classifier": '{"label": "concerning", "reason": "This could cost you money."}',
@@ -78,10 +77,17 @@ def rows(prompt_text, special=None, **normal):
                        for i in asked(prompt_text) if special.get(i, {}) is not None])
 
 
+def sorted_flags(prompt_text, worst=(), good=()):
+    """A reply about every flag that has to be sorted. All are watch out, but the ones in good."""
+    ids = [i for i in re.findall(r'<concern id="(.*?)">', prompt_text) if i != "..."]
+    ids = [*worst, *(i for i in ids if i not in worst)]
+    return json.dumps({"levels": [{"id": i, "level": "good_to_know" if i in good else "watch_out"} for i in ids]})
+
+
 def node_for(prompt_text):
     if "You sort documents for ClauseGuard" in prompt_text:
         return "type"
-    if "You choose what to read first for ClauseGuard" in prompt_text:
+    if "You sort the warnings of ClauseGuard" in prompt_text:
         return "picks"
     if asked(prompt_text):
         return "rater"
@@ -96,6 +102,8 @@ def good_reply(node, prompt_text):
     """The normal answer. The app asks about every document, so the fake AI has to know a lease."""
     if node == "type" and guardrails.is_a_lease(prompt_text.split("<document>")[-1]):
         return '{"type": "lease"}'
+    if node == "picks":
+        return sorted_flags(prompt_text)
     return GOOD_REPLIES.get(node) or rows(prompt_text)
 
 

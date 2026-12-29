@@ -146,7 +146,7 @@ def test_the_calls_are_the_ones_of_the_app_and_only_for_what_is_missing(page):
 
 
 def test_it_stops_before_the_limit_makes_no_page_with_gaps_and_goes_on(page):
-    page.cost = 0.03
+    page.cost = 0.02  # less than any call reserves, as with real prices
     out = page.run("--run", "--most", "0.8")
     state = page.read(ec.LOCAL, "label_page_1_answers.json")
     done = len(state["judged"])
