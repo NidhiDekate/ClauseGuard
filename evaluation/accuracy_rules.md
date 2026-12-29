@@ -85,3 +85,39 @@ and the same splitter as the saved answers of today. All three goals must be rea
 
 There is one result, and no second run to get a better one. My guide was written after I saw these
 documents, so only the exam on the 10 locked documents is fully fair.
+
+## The normal customer is the judge
+
+Written on December 29, 2026, before I answered the new page and before anything was scored with it.
+
+The normal customer is now the judge, not the experts. The question is: would you want a warning
+about this before you accept? The old tries still count as failed.
+
+I answer about the 133 paragraphs that the experts marked. I also answer 20 of the 70 others again,
+to see if I answer the same way. The page shows the checked explanation, and the original words
+behind a link. When there is no good explanation, it shows the original words. It does not say
+which paragraph is which, or what the app said.
+
+Then the saved answers of g2 (today) and g3 (with my guide) are scored with my labels. No model is
+called. There are two numbers for each:
+
+- Caught: how many of the warnings I want it gives.
+- Wanted: how many of its warnings I want.
+
+How it is counted:
+
+- A marked paragraph counts once, with my answer from the new page.
+- The others count with my answer from the first page, and the 4 of these that I changed on
+  December 28 stay changed. The 20 second answers only show if I answer the same way.
+- 63 of the 133 others were never asked. So the 50 flags of g2 that I judged stand for all 60, and
+  the 20 paragraphs without a flag stand for all 73.
+- "I can't tell" is left out of both numbers and counted separately.
+- The same numbers for the whole documents, with all 418 paragraphs that the experts did not mark,
+  are shown too. They are an estimate, only to learn, and they do not decide.
+
+g3 wins only if both are true, with the numbers not rounded:
+
+- It catches at most 5 points fewer of the warnings I want than g2.
+- At least 5 points more of its warnings are wanted than with g2.
+
+Otherwise g2 stays. The winner is not published before a test on new documents.

@@ -35,6 +35,7 @@ button:disabled { opacity: .45; cursor: default; }
 .row .right { margin-left: auto; }
 label { display: block; font-weight: 600; margin: 16px 0 6px; }
 input, textarea { font: inherit; width: 100%; padding: 10px 12px; border: 1px solid #7b8798; border-radius: 8px; color: inherit; background: #fff; }
+summary { display: inline-block; margin: 16px 0 12px; color: #1c4a86; text-decoration: underline; cursor: pointer; }
 textarea { min-height: 56px; resize: vertical; }
 .warn { background: #fde4e0; border: 1px solid #e6a79c; color: #5c1409; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
 [hidden] { display: none !important; }
@@ -63,9 +64,13 @@ textarea { min-height: 56px; resize: vertical; }
 <div class="card">
 <div id="paragraph" tabindex="-1" style="outline: none">
 <p class="small" id="from"></p>
+<div id="explanation"><p class="words text"></p></div>
+<details id="original">
+<summary>Show the original words</summary>
 <div id="heading"><p class="small" style="margin: 0">The section is called</p><p class="words"><b></b></p></div>
 <div id="lead"><p class="small" style="margin: 0">This comes before it</p><p class="words lead"></p></div>
 <div><p class="small" id="text-name" style="margin: 0">The paragraph</p><p class="words text"></p></div>
+</details>
 <div id="reason"><p class="small" style="margin: 16px 0 4px">The explanation</p><p class="words reason"></p></div>
 </div>
 <h2 id="question"></h2>
@@ -136,7 +141,11 @@ function draw() {
   fill("heading", item.heading);
   fill("lead", item.lead);
   fill("reason", item.reason);
-  $("#paragraph .text").textContent = item.text;
+  fill("explanation", item.explanation);
+  // without an explanation the original words are the main text, and there is no link
+  $("#original").open = !item.explanation;
+  $("#original summary").hidden = !item.explanation;
+  $("#original .text").textContent = item.text;
   $("#question").textContent = page.question;
   for (const button of document.querySelectorAll(".answers button")) {
     const on = button.dataset.value === mine.answer;
