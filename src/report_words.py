@@ -64,6 +64,7 @@ WORST_FIRST = "Worst first"
 READ_FIRST = "Read these first"
 # right under both of these
 READ_THE_WORDS = "Read the original words too. An explanation can leave out an exception."
+SHOW_THE_WORDS = "Show the original words"  # on the screen. the PDF always shows them
 ALSO = "Worth knowing"
 ALSO_LINE = "These could cost you something too, but they are less urgent."
 NOT_CHECKED = "Not checked"
@@ -117,7 +118,7 @@ class Report(NamedTuple):
     counts: list       # [(level, how many)]
     worst_first: list  # [(heading, [ratings])]. not a lease: one group with no heading, in the order to read
     also: list         # concerning too, but not one to read first. never in a lease
-    also_line: str     # for the PDF, where their text is not
+    also_line: str     # for the PDF
     not_checked: list  # the paragraphs with no label
     rest: list         # neutral and favorable
     rest_line: str
@@ -364,7 +365,7 @@ def _report(ratings, words, numbers, titles, own_numbers, used_backup, checked_a
         ratings=ratings, big=big, big_line=big_line, levels=levels,
         groups=[g for g in groups if g[2] or g[0] != "other"] if in_big else [],
         counts=[(level, n) for level, n in counts if n or level != "unchecked"],
-        worst_first=worst_first, also=also, also_line=f"{ALSO_LINE} Their full text is in your {words.thing}.{number_line}",
+        worst_first=worst_first, also=also, also_line=ALSO_LINE + number_line,
         not_checked=not_checked,
         rest=[r for r in ratings if r.label not in (None, "concerning")],
         rest_line=REST_LINE + number_line,

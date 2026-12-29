@@ -27,7 +27,7 @@ import screen_html
 from agreement_splitter import Piece, split_agreement
 from document_types import OTHER, TERMS as TERMS_TYPE
 from raters import AGREEMENT_HARMS, HARMS, Rating
-from report_words import GROUPS, NOTHING_FOUND, build_agreement_report, build_report
+from report_words import GROUPS, NO_EXPLANATION, NOTHING_FOUND, build_agreement_report, build_report
 from splitter import split_lease
 
 BAD = '''<script>alert("x")</script> <img src=x onerror='alert(1)'> "quotes" & 'more' </div><style>*{display:none}</style>'''
@@ -242,7 +242,7 @@ def test_more_than_12_concerning(models, downloads):  # noqa: F811
     markup = page_html(app)
     big = markup[:markup.index('<details class="cg-fold">')]
     assert big.count('<a class="cg-card s-') == 12
-    [fold] = re.findall(r"<details class=\"cg-fold\"><summary>Worth knowing: 8 paragraphs</summary>.*?</details>", markup)
+    [fold] = re.findall(r'<details class="cg-fold"><summary>Worth knowing: 8 paragraphs</summary>.*?<div class="cg-notes">', markup)
     assert fold.count('<a class="cg-card cg-short s-') == 8
     assert [level for _, level in map_of(app)].count("Worth knowing") == 8
     assert "12 read first\n8 worth knowing\n" in page_text(app)
@@ -275,6 +275,41 @@ def test_a_title_of_300_letters(models, downloads):  # noqa: F811
     app = start(upload(choose(open_app(), "Upload file"), numbered(3).encode(), name))
     assert not app.exception and name in page_text(app)
     assert name in pdf_text(downloads[-1]).replace(" ", "")
+
+
+# --- the explanation and the original words ---
+
+def original_words(markup):
+    """[(is it open, its words)] below each card."""
+    return [(bool(is_open), text_of(words)) for is_open, words in re.findall(
+        r'<details class="cg-original"( open)?><summary>Show the original words</summary>(.*?)</details>', markup)]
+
+
+def test_the_original_words_are_hidden_and_open_without_an_explanation():
+    ratings, pieces = rated(4, "concerning", "right", first=True, text="WE MAY <b>END</b> IT.\nAnd keep $5.")
+    ratings[1] = ratings[1]._replace(reason=NO_EXPLANATION)
+    ratings[2:] = [r._replace(first=False) for r in ratings[2:]]
+    ratings[3] = ratings[3]._replace(reason=NO_EXPLANATION)
+    report = agreement(ratings, pieces)
+    markup = screen_html.main(report)
+    assert (len(report.first), len(report.also)) == (2, 2)
+    assert original_words(markup) == [
+        (n in (2, 4), f"From the agreement\n{n}. WE MAY <b>END</b> IT. And keep $5.") for n in range(1, 5)]
+    assert "<b>END" not in markup and NO_EXPLANATION in text_of(markup)
+    assert not re.search(r"<a [^>]*>(?:(?!</a>).)*<details", markup), "a link inside a link does not work"
+
+
+def test_bad_original_words_stay_text():
+    ratings, pieces = rated(1, "concerning", "right", first=True, text=BAD)
+    markup = screen_html.main(agreement(ratings, pieces))
+    page = Reader(markup)
+    assert page.open == [] and not {"onerror", "src"} & page.names and "script" not in page.tags
+    assert original_words(markup) == [(False, f"From the agreement\n1. {BAD}")]
+
+
+def test_a_lease_has_no_hidden_words():
+    ratings, _ = rated(3, "concerning", "right")
+    assert "cg-original" not in screen_html.main(build_report(ratings, "x"))
 
 
 # --- the clause, its box and its card ---

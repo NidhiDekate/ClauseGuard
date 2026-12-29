@@ -1,5 +1,5 @@
-# A long agreement must stay short to read. 90 paragraphs with 55 concerning gave a PDF
-# of 18 pages, in which nothing stood out.
+# A long agreement must stay easy to read. 90 paragraphs with 55 concerning gave a PDF of 18 pages, in
+# which nothing stood out. Now the original words are below each explanation, small and grey, and it is 16.
 #
 # Models are faked. No network, no cost.
 # Run: python -m pytest tests/test_long_report.py
@@ -20,7 +20,7 @@ import report_pdf
 from agreement_splitter import split_agreement
 from document_types import TERMS
 from raters import Rating
-from report_words import TESTED_ON_TERMS, build_agreement_report
+from report_words import NO_EXPLANATION, TESTED_ON_TERMS, build_agreement_report
 
 FOOTER = r"ClauseGuard report\. Not legal advice\. ?Page \d+ of \d+"
 
@@ -41,13 +41,13 @@ def test_90_paragraphs_with_55_concerning(model):  # noqa: F811
     assert report.headline == "12 paragraphs to read first. All 90 were checked."
     assert report.counts == [("first", 12), ("also", 43), ("neutral", 35), ("favorable", 0)]
     pages = pages_of(report)
-    assert len(pages) <= 10  # 9 before the big number was on page 1
+    assert len(pages) <= 16  # 10 when the ones worth knowing were there without their words
     everything = " ".join(pages)
     [(_, first)] = report.worst_first
     for r in report.ratings:
         times = 2 if r in first else 1 if r.label == "concerning" else 0  # on page 1 too, and only a title for the rest
         assert everything.count(squash(r.reason)) == times, r.id
-        assert (squash(r.text) in everything) == (r in first), r.id
+        assert (squash(r.text) in everything) == (r.label == "concerning"), r.id
         assert f"{report.numbers[r.id]} {squash(report.titles[r.id])}" in everything
 
 
@@ -69,13 +69,13 @@ def test_the_list_starts_on_page_1_with_whole_sentences(model, parts, words):  #
 
 
 def test_the_line_about_the_original_words_adds_one_page_at_most():
-    """The pages are the ones of version 1.1, without that line. The first got one more."""
+    """The pages are the ones of version 1.1, without that line. With the smaller original words it can be fewer."""
     for parts, count, pages in ((25, 12, 8), (15, 12, 6), (5, 7, 5), (1, 2, 2)):
         pieces = split_agreement(long_agreement(parts))
         ratings = [Rating(p.id, p.text, "concerning" if n < count else "neutral", "right" if n < count else None, ("other",),
                           f"Because of rule {n} " + "something costly " * 11, first=n < count or None) for n, p in enumerate(pieces)]
         now = pages_of(build_agreement_report(ratings, pieces, TERMS))
-        assert pages <= len(now) <= pages + 1
+        assert len(now) <= pages + 1
         assert "Read these first Read the original words too. An explanation can leave out an exception. 1." in now[0]
 
 
@@ -86,6 +86,51 @@ def test_the_page_numbers_on_page_1_are_right(model):  # noqa: F811
     for n, r in enumerate(first, 1):
         [page] = re.findall(re.escape(f"{n}. {squash(r.reason)}") + r" Page (\d+)", f"{pages[0]} {pages[1]}")
         assert f"{report.numbers[r.id]} {squash(report.titles[r.id])} {squash(r.reason)}" in pages[int(page) - 1]
+
+
+# --- the original words are not like the explanation ---
+
+def pieces_of_text(pdf):
+    """[[(letters, how big, colour)] for each page]"""
+    out = []
+    for page in PdfReader(io.BytesIO(pdf)).pages:
+        seen, color = [], [None]
+
+        def before(operator, args, *_, color=color):
+            if operator in (b"rg", b"g"):
+                color[0] = tuple(round(float(a), 2) for a in args)
+
+        page.extract_text(visitor_operand_before=before, visitor_text=lambda text, cm, tm, font, size, seen=seen, color=color: (
+            seen.append((text.strip(), size, color[0])) if text.strip() else None))
+        out.append(seen)
+    return out
+
+
+@pytest.mark.parametrize("first", [True, False], ids=["read first", "worth knowing"])
+def test_the_pdf_has_a_label_and_smaller_words(first):
+    pieces = split_agreement("1. RULE 1. YOU PAY for it.\n\n2. RULE 2. YOU PAY for that.")
+    ratings = [Rating(p.id, p.text, "concerning", "right", ("other",), reason, first=first)
+               for p, reason in zip(pieces, ("Plainly said.", NO_EXPLANATION))]
+    report = build_agreement_report(ratings, pieces, TERMS)
+    text = " ".join(pages_of(report))
+    assert f"Plainly said. You give up a right From the agreement {squash(pieces[0].text)}" in text
+    assert f"{NO_EXPLANATION} You give up a right From the agreement {squash(pieces[1].text)}" in text
+    parts = [p for page in pieces_of_text(report_pdf.make_pdf("x", "today", 1.0, report))[1:] for p in page]
+    [explained] = [p for p in parts if "Plainly said." in p[0]]
+    [words] = [p for p in parts if "YOU PAY for it." in p[0]]
+    assert words[1] < explained[1] and words[2] != explained[2], "smaller, and another colour"
+
+
+@pytest.mark.parametrize("first", [True, False], ids=["read first", "worth knowing"])
+def test_the_label_is_never_alone_at_the_end_of_a_page(first):
+    """Many lengths, so that some labels come right at the edge of a page."""
+    for words in range(0, 420, 14):
+        text = "\n\n".join(f"{n}. RULE {n}. You pay." + " word" * (words * n % 700) for n in range(1, 7))
+        pieces = split_agreement(text)
+        ratings = [Rating(p.id, p.text, "concerning", "right", ("other",), "A plain reason. " * 6, first=first) for p in pieces]
+        pages = pages_of(build_agreement_report(ratings, pieces, TERMS))
+        assert sum(page.count("From the agreement") for page in pages) == len(pieces)
+        assert not [page[-60:] for page in pages if page.endswith("From the agreement")], words
 
 
 # --- the last warning is never alone on a page ---

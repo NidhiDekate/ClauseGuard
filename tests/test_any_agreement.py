@@ -425,16 +425,15 @@ def test_the_ones_to_read_first_have_their_text(sorted_report):
 def test_the_others_are_folded_and_a_sentence(sorted_report):
     app, screen, pdf = sorted_report
     pieces = {p.id: p.text for p in split_agreement(TERMS)}
-    [fold] = re.findall(r'<details class="cg-fold"><summary>Worth knowing: 2 paragraphs</summary>.*?</details>', page_html(app))
-    in_order(fold, ["Reason 3.", "Reason 5."])
+    [fold] = re.findall(r'<details class="cg-fold"><summary>Worth knowing: 2 paragraphs</summary>(.*?)<details class="cg-fold">', page_html(app))
+    in_order(fold, ["Reason 3.", "From the agreement", "Reason 5.", "From the agreement"])
     also = pdf[pdf.index("How to read this."):]
     also = also[also.index("Worth knowing"):also.index("Not checked")]
-    in_order(also, ["Reason 3.", "Reason 5."])
-    assert "From the agreement" not in also
+    in_order(also, ["Reason 3.", "From the agreement", "Reason 5.", "From the agreement"])
     levels = {i: level for i, level, _, _ in clauses_of(app)}
     for i in WAIT:
         body = squash(pieces[i]).split(" ", 1)[1]
-        assert levels[f"p-{int(i[-1]) - 1}"] == "also" and body in squash(screen) and body not in pdf
+        assert levels[f"p-{int(i[-1]) - 1}"] == "also" and body in squash(screen) and body in also
 
 
 def test_nothing_concerning_disappears(sorted_report):

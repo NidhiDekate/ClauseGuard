@@ -14,7 +14,7 @@
 import html
 import re
 
-from report_words import ALSO, ALSO_LINE, GROUPS, NOT_CHECKED, NOT_CHECKED_LINE, NOTHING_FOUND, READ_THE_WORDS, REST, reason_of
+from report_words import ALSO, ALSO_LINE, GROUPS, NOT_CHECKED, NOT_CHECKED_LINE, NOTHING_FOUND, READ_THE_WORDS, REST, SHOW_THE_WORDS, reason_of
 
 LOGO = ('<svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" fill="none"><path d="M13 2.5 22.5 6v7c0 5.2-3.9 '
         '9-9.5 10.5C7.4 22 3.5 18.2 3.5 13V6z" fill="#e8651a"></path><path d="M8.5 10h9M8.5 13.5h9M8.5 17h5" '
@@ -118,7 +118,7 @@ def _group_of(report, rating):
 
 
 def _card(report, n, rating, short=False):
-    """One finding. It is a link to its clause."""
+    """One finding. It is a link to its clause. Below it, not in a lease, are the original words after a click."""
     place, title = report.place(rating), report.titles[rating.id]
     if report.words.levels.get("also"):
         under = f"{report.words.headings[rating.harm]}, {safe(place)}"
@@ -129,9 +129,18 @@ def _card(report, n, rating, short=False):
     instead = report.not_explained(rating, "" if place == title else f" in {place}")
     if instead:  # it says the harm and the place already
         under = ""
-    return (f'<a class="cg-card{" cg-short" if short else ""} s-{n}" href="#p-{n}">'
+    card = (f'<a class="cg-card{" cg-short" if short else ""} s-{n}" href="#p-{n}">'
             f'<span class="cg-icon">{icon(_group_of(report, rating))}</span><span class="cg-text">'
             f'<span class="cg-reason">{safe(instead or reason_of(rating))}</span>{under}{same}</span></a>')
+    if not report.words.levels.get("also"):
+        return card
+    return f'<div class="cg-item">{card}{_original(report, rating, is_open=bool(instead))}</div>'
+
+
+def _original(report, rating, is_open):
+    """The words of the agreement. Open from the start when there is no explanation to read."""
+    return (f'<details class="cg-original"{" open" if is_open else ""}><summary>{SHOW_THE_WORDS}</summary><div class="cg-quote">'
+            f'<p class="cg-from">{report.words.source}</p><p>{lines(rating.text)}</p></div></details>')
 
 
 def _plain_card(report, n, rating):

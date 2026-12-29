@@ -126,6 +126,16 @@
 .cg-icon { flex: none; width: 38px; height: 38px; border-radius: 10px; background: #fbe3d3; color: #a63f0a; display: flex; align-items: center; justify-content: center; }
 .cg-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
 .cg-reason { font-size: 18px; line-height: 1.35; font-weight: 600; }
+/* not in a lease: the explanation is the main text, and the original words below it are small and grey */
+.cg-item { background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(15, 34, 64, .1), 0 6px 16px rgba(15, 34, 64, .09); }
+.stMarkdown .cg-item a.cg-card { box-shadow: none; padding-bottom: 10px; }
+.stMarkdown .cg-item a.cg-card:hover { transform: none; }
+.stMarkdown .cg-item .cg-reason { font-size: 16px; line-height: 1.5; font-weight: 400; }
+.cg-original { padding: 2px 18px 12px 70px; }
+.cg-short + .cg-original { padding: 0 14px 10px 58px; }
+.cg-original > summary { cursor: pointer; font-size: 14px; color: #1c4a86; padding: 4px 0; }
+.cg-quote { border-left: 1px solid #aab3c0; margin: 4px 0 6px; padding-left: 12px; font-size: 14px; line-height: 1.5; color: #5c6472; overflow-wrap: anywhere; }
+.cg-from { font-weight: 600; }
 .cg-sub { font-size: 15px; color: #4d5a6e; }
 .stMarkdown a.cg-card.cg-short { padding: 11px 14px; gap: 12px; box-shadow: none; border-radius: 10px; }
 .cg-short .cg-reason { font-size: 16px; font-weight: 500; }
