@@ -44,3 +44,44 @@ The goals of this try. All three must be reached, and only the version with Lega
 There is one result, and no second run to get a better one. Try 2 is counted again with my changed
 answers, only to compare. That does not count as a pass. The two free checks, about whole
 contracts and about groups of extra flags, are only to learn, and this test does not change after them.
+
+## Sorting instead of removing
+
+Written on December 28, 2026, before it was computed. It uses only the saved result of try 3, and
+makes no call.
+
+The idea: a flag that the second look of try 3 would have removed is not removed. It moves from
+"read first" to "worth knowing". Every flag is still shown. The reason: try 3 lost 5 of the 17
+warnings that I want and 10 unfair paragraphs, but it made the list much shorter.
+
+The goals, on the 9 practice documents. As in try 3, only the version with Legal-BERT counts:
+
+- a) Unfair paragraphs shown in either list: 121 or more of 133.
+- b) Warnings that I want shown in either list: 17 of 17.
+- c) Extra flags in "read first": 40 or fewer of 133.
+- d) Unfair paragraphs in "read first": 121 or more of 133.
+- e) The number of flags shown does not go down, so nothing is hidden.
+
+To be honest about it: this test can not fail on accuracy, because nothing is removed. The result of
+try 3 was known when these goals were written, 123 unfair and 34 extra that stay, so it was also
+known that c and d pass. The question it answers is how long "read first" is. My guide was written
+after I saw these documents, so only the exam on the 10 locked documents is fully fair.
+
+## My guide in the main prompt (idea A, try 1 of 3)
+
+Written on December 28, 2026, before any run of this try.
+
+The idea: better rules. The prompt g3 is g2 with one more section, my guide (`warning_guide.txt`).
+When the guide and a general rule disagree, the guide wins. Nothing else in the prompt changes. The
+reason: a second look costs one more call for each flag, and one better prompt would cost almost
+nothing more. The guide is the only thing it gets from me. It sees none of my 129 answers.
+
+It rates the same 266 paragraphs of the 9 practice documents, with the same model, the same groups
+and the same splitter as the saved answers of today. All three goals must be reached:
+
+- Unfair paragraphs caught: 121 or more of 133.
+- Extra flags: 40 or fewer of 133.
+- Warnings that I want and that are still flagged: 15 or more of 17, with my changed answers.
+
+There is one result, and no second run to get a better one. My guide was written after I saw these
+documents, so only the exam on the 10 locked documents is fully fair.
